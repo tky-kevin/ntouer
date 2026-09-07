@@ -1,0 +1,15 @@
+// Platform capabilities are injected at the composition root; UI never imports native plugins.
+export type CapabilityResult = 'unsupported' | 'granted' | 'denied';
+export interface PlatformServices {
+  kind: 'web' | 'android' | 'ios';
+  preferences: { get(key: string): string | null; set(key: string, value: string): void };
+  notifications: { requestPermission(): Promise<CapabilityResult> };
+  backgroundSync: { schedule(): Promise<CapabilityResult> };
+}
+export const platform: PlatformServices = {
+  kind: 'web',
+  preferences: { get: key => localStorage.getItem(key), set: (key, value) => localStorage.setItem(key, value) },
+  // Push registration and native scheduling will be implemented with their own adapters.
+  notifications: { requestPermission: async () => 'unsupported' },
+  backgroundSync: { schedule: async () => 'unsupported' },
+};

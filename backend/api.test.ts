@@ -1,0 +1,30 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { handleRequest } from './index.ts';
+import { createApiClient } from '../packages/api-client/index.ts';
+
+const env = { DATA_SOURCE: 'demo', ALLOWED_ORIGINS: 'capacitor://localhost', NTOU_ENTRY_URL: '', NTOU_EXPECTED_MARKERS: '[]', DISCORD_WEBHOOK_URL: '', NTOU_USERNAME: '', NTOU_PASSWORD: '', MONITOR: { get: async () => null, put: async () => {} } };
+test('API client consumes demo snapshot through HTTP contract', async () => {
+  const client = createApiClient('https://api.example', async (input, init) => handleRequest(new Request(input, init), env));
+  const snapshot = await client.getSnapshot();
+  assert.equal(snapshot.source, 'demo');
+  assert.equal(snapshot.courses.length, 7);
+});
+test('unknown route and invalid method return JSON and never cache; CORS is exact', async () => {
+  const missing = await handleRequest(new Request('https://api.example/api/v9/missing', { headers: { Origin: 'https://evil.example' } }), env);
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get('Cache-Control'), 'no-store');
+  assert.equal(missing.headers.get('Access-Control-Allow-Origin'), null);
+  const denied = await handleRequest(new Request('https://api.example/api/v1/snapshot', { method: 'POST' }), env);
+  assert.equal(denied.status, 405);
+  const preflight = await handleRequest(new Request('https://api.example/api/v1/snapshot', { method: 'OPTIONS', headers: { Origin: 'capacitor://localhost' } }), env);
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), 'capacitor://localhost');
+});
+test('real mode cannot fall back to demo; monitor starts unconfigured', async () => {
+  const real = await handleRequest(new Request('https://api.example/api/v1/snapshot'), { ...env, DATA_SOURCE: 'ntou' });
+  assert.equal(real.status, 503);
+  const response = await handleRequest(new Request('https://api.example/api/v1/status'), env);
+  const result = await response.json() as { data: { stale: boolean; protocol: { status: string } } };
+  assert.equal(result.data.stale, true);
+  assert.equal(result.data.protocol.status, 'not_configured');
+});

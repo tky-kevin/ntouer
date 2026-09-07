@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "ntouer-api",
+  "main": "backend/index.ts",
+  "compatibility_date": "2026-09-07",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": { "DATA_SOURCE": "demo", "NTOU_ENTRY_URL": "", "NTOU_EXPECTED_MARKERS": "[]", "ALLOWED_ORIGINS": "" },
+  "kv_namespaces": [{ "binding": "MONITOR", "id": "360e15b463b847d7b2c621b1830f5523" }],
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "observability": { "enabled": true, "head_sampling_rate": 1 }
+}

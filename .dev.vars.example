@@ -1,0 +1,4 @@
+# Copy to .dev.vars (ignored). Never commit or print real values.
+DISCORD_WEBHOOK_URL=""
+NTOU_USERNAME=""
+NTOU_PASSWORD=""

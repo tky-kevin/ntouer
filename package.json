@@ -1,0 +1,41 @@
+{
+  "name": "ntouer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --experimental-strip-types --test src/lib/model.test.ts src/design-system/palette.test.ts backend/monitoring/health.test.ts backend/api.test.ts",
+    "dev:api": "wrangler dev --port 8787 --test-scheduled",
+    "dev:full": "wrangler dev -c edge/wrangler.jsonc -c wrangler.jsonc",
+    "icons": "node scripts/icons.mjs",
+    "types": "wrangler types --include-runtime false backend/worker-configuration.d.ts --env-interface ApiEnv --strict-vars false && wrangler types --include-runtime false edge/worker-configuration.d.ts --env-interface WebEnv -c edge/wrangler.jsonc",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.workers.json --noEmit && tsc -p tsconfig.edge.json --noEmit",
+    "check:boundaries": "node scripts/check-boundaries.mjs",
+    "check": "npm run check:boundaries && npm test && npm run build",
+    "deploy": "npm run check && wrangler deploy && wrangler deploy -c edge/wrangler.jsonc"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.0",
+    "@fontsource/noto-sans-tc": "^5.3.0",
+    "lucide-react": "^1.42.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20260907.1",
+    "@types/node": "^26.4.1",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.7",
+    "sharp": "^0.35.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.2.2",
+    "vite-plugin-pwa": "^1.3.0",
+    "wrangler": "^4.129.0"
+  },
+  "engines": {
+    "node": ">=24.11.0"
+  }
+}

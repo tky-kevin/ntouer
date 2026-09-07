@@ -1,0 +1,215 @@
+---
+name: 海大人 NTOUer
+description: 近黑編排、清楚的校園資訊與醒目的時間數字
+colors:
+  canvas: "#101820"
+  surface: "#19242e"
+  text: "#edf3f5"
+  muted: "#a7b5bf"
+  accent: "#80d8f7"
+  on-accent: "#101820"
+  line: "#384650"
+  danger: "#ff9187"
+  coral-canvas: "#151515"
+  coral-surface: "#222222"
+  coral-text: "#f3f0ea"
+  coral-muted: "#b8b5af"
+  coral-accent: "#ff6257"
+  coral-on-accent: "#151515"
+  coral-line: "#41403e"
+  amber-canvas: "#171614"
+  amber-surface: "#25231f"
+  amber-text: "#f4f0e7"
+  amber-muted: "#bcb5a7"
+  amber-accent: "#f5ba58"
+  amber-on-accent: "#171614"
+  amber-line: "#454137"
+  violet-canvas: "#17151e"
+  violet-surface: "#25212f"
+  violet-text: "#f1eef7"
+  violet-muted: "#b6aec5"
+  violet-accent: "#baa4ff"
+  violet-on-accent: "#17151e"
+  violet-line: "#443b54"
+typography:
+  display:
+    fontFamily: "Barlow Condensed, sans-serif"
+    fontSize: "clamp(104px,10vw,128px)"
+    fontWeight: 700
+    lineHeight: 1
+    letterSpacing: "-.025em"
+  headline:
+    fontFamily: "Noto Sans TC, sans-serif"
+    fontSize: "28px"
+    fontWeight: 700
+    lineHeight: 1.3
+    letterSpacing: "-.02em"
+  section:
+    fontFamily: "Noto Sans TC, sans-serif"
+    fontSize: "22px"
+    fontWeight: 700
+    lineHeight: 1.4
+    letterSpacing: "-.02em"
+  title:
+    fontFamily: "Noto Sans TC, sans-serif"
+    fontSize: "16px"
+    fontWeight: 700
+    lineHeight: 1.6
+  body:
+    fontFamily: "Noto Sans TC, sans-serif"
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.65
+  label:
+    fontFamily: "Noto Sans TC, sans-serif"
+    fontSize: "12px"
+    fontWeight: 400
+  data:
+    fontFamily: "ui-monospace, Cascadia Code, Consolas, monospace"
+    fontSize: "11px"
+    letterSpacing: ".035em"
+rounded:
+  control: "2px"
+  dialog: "0px"
+spacing:
+  "1": "4px"
+  "2": "8px"
+  "3": "12px"
+  "4": "16px"
+  "5": "20px"
+  "6": "24px"
+  "8": "32px"
+  "10": "40px"
+  "12": "48px"
+components:
+  button-primary:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.on-accent}"
+    rounded: "{rounded.control}"
+    padding: "10px 18px"
+  button-secondary:
+    backgroundColor: "transparent"
+    textColor: "{colors.text}"
+    rounded: "{rounded.control}"
+    padding: "10px 18px"
+  button-secondary-hover:
+    backgroundColor: "{colors.surface}"
+  input:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.control}"
+    padding: "11px 12px"
+  navigation:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.muted}"
+  navigation-selected:
+    textColor: "{colors.accent}"
+  agenda:
+    backgroundColor: "transparent"
+    textColor: "{colors.text}"
+    padding: "14px 2px"
+  agenda-hover:
+    backgroundColor: "{colors.surface}"
+  dialog:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.dialog}"
+    padding: "24px"
+---
+
+# Design System: 海大人 NTOUer
+
+## Overview
+
+**Creative North Star: "近黑校園編排"**
+
+以近黑底、醒目的數字與細分隔線，建立偏技術編排的校園資訊介面。延續已確認的 Futuremode 式編排方向：中文字體保持清楚一致，大型數字承擔資訊強調，功能文字使用實心字。
+
+色彩由使用者選擇：提供四組現成調色盤與一組可保存的自訂調色盤，海港冰藍為預設。元件以平面、俐落、可掃讀為主，讓學生快速讀取課程、時間與操作。
+
+**Key Characteristics:**
+
+- 近黑畫布、單一語意強調色與細線分區。
+- 固定中文標題層級，窄體大數字與等寬時間互補。
+- 原生捲動、短促回饋、貼底導覽與清楚的鍵盤焦點。
+
+規範取自 `src/design-system/tokens.css`、`src/design-system/components.tsx` 與 `src/styles.css`；元件使用方式見 `src/App.tsx`。前置資料記錄現有 token；修改實作後同步更新本文件與 sidecar。
+
+## Colors
+
+### Primary
+
+海港冰藍以 `accent` 標示倒數、主操作、選取與焦點，`on-accent` 承擔其上方文字。炭黑朱紅、墨黑琥珀與午夜紫以各自的整組前綴 token 切換畫布、表面、文字、弱化文字、強調色與線條；不只替換單一點綴色。
+
+自訂允許以選色器或六位 HEX 編輯背景與強調色，先在局部預覽，套用後保存。`palette.ts` 自動產生文字、表面、分隔線、錯誤色及原生明暗模式；文字與強調色對背景／表面至少 4.5:1，主操作文字亦至少 4.5:1。必要時調整強調色明暗，並明示實際色碼。切回現成調色盤會移除自訂覆寫；無效色碼不可套用。
+
+### Neutral
+
+`canvas` 是頁面與貼底導覽底色；`surface` 承擔欄位、對話框及互動列的懸停底色；`text` 與 `muted` 區別主要資訊及附註；`line` 分隔行程、表格與容器。狀態色 `danger` 用於設定保存失敗訊息，四組主題共用。
+
+## Typography
+
+中文使用 Noto Sans TC；大數字使用 Barlow Condensed；日期、時間與資料標記使用系統等寬字體。數字採等寬數字排列，便於比較。
+
+標準層級固定為頁面標題（28px）、區塊標題（22px）、項目標題（16px）、內文（14px）、補充資訊（12px）。標題在小螢幕不降級；h3 行高為 1.5，行程項目標題行高為 1.6。
+
+緊湊操作與資料保留實作中的例外：一般按鈕為 13px，精簡按鈕／導覽為 12px，資料標記與部分附註為 11px，徽章與行程種類為 10px；手機密集課表的房間與節次時間可至 9px。這些例外不改寫標題層級。
+
+倒數以 display 層級搭配描邊 DAYS；手機數字為 96px，359px 以下為 88px，單位對應 38px／32px。縮短倒數上下留白，保留固定標題層級。成績概況數字為 80px，手機為 68px；它們是資料強調，不是新的頁面標題。
+
+次要倒數依「名稱、數字與單位、日期」排列，數字使用 34px，和主要數字一樣靠左；自訂配色的局部預覽數字為 72px、描邊單位為 32px，避免預覽搶占編輯空間。
+
+## Layout
+
+共用容器最大寬度為 1120px，頁面左右留白為 40px；760px 以下改為 22px，359px 以下改為 16px。間距以四點尺度為基礎，實際網格另保留必要的緊湊值。
+
+首頁在寬螢幕使用雙欄與 64px 欄距；行事曆使用雙欄與 48px 欄距，兩者在 760px 以下改為單欄。這些是各頁的配置，其他頁面依資料關係安排；課表保留五個工作日網格及可捲動容器。
+
+底部四項導覽貼齊視窗底端，預留 76px 導覽高度及裝置安全區；內容底部留白避免遮住最後一列。900px 以上導覽圖示與文字並排，較窄時上下排列。
+
+頂部標題列以 sticky 常駐上方，含標題與設定入口；使用不透明畫布色與底部細線，不加模糊。桌面高度 77px、手機 69px，內容上方留 16px；根捲動容器以 scroll-padding-top 預留標題列空間，避免鍵盤定位被遮住。
+
+頁面、彈窗與課表容器隱藏捲軸外觀，但保留原生捲動；不得以 overflow: hidden 取代隱藏捲軸。滑鼠滾輪、觸控、鍵盤與焦點帶入仍可操作。
+
+## Elevation & Depth
+
+介面以平面與色階區分深度，現有元件沒有投影。細邊框界定區塊；原生對話框以半透明黑色遮罩隔開背景，提示訊息使用反相文字／底色。不要為一般資訊列增加浮起效果。
+
+## Shapes
+
+主要控件保留近直角的小圓角；所有對話框使用直角（0px）。細分隔線維持 1px；日曆活動點與背景星點使用圓形。大多數資訊由開放編排與線條分區，不必逐項套入卡片。
+
+## Components
+
+共用 React 元件為 `SectionHeading`、`AgendaList`、`EmptyState`、`Modal`、`ModalPresence`、`PalettePicker` 與 `FilledNavIcon`；按鈕、欄位、導覽、篩選與快捷入口由共用 CSS 組合。sidecar 是純 HTML/CSS 預覽，不是另一套執行元件庫。
+
+按鈕狀態集中於 `src/design-system/controls.css`，並在 `ControlStates` 展示。主操作預設為強調色底，滑入改為前景色底／畫布色文字，按下反相；其他按鈕滑入使用表面色，按下使用強調色與對應前景，並位移 1px。鍵盤焦點使用 2px 外框、3px 偏移；選中保留勾選／實心圖標／既有選取語意；停用透明度 .45、無滑入或按下回饋。滑入僅用於可懸停的精準指標，避免觸控後狀態黏住。
+
+原本無框的文字、圖標、行程列與分頁按鈕不新增邊界方框或內框；只有原有框線的按鈕做框線色變化。鍵盤焦點提示仍保留。標準按鈕最小高度 46px，精簡型 44px。
+
+欄位：可見標籤置於上方，表面色底、細框與小圓角，最小高度為 44px；提示字使用弱化色，游標使用強調色。欄位焦點為 2px 強調色外框及 4px 偏移。必填、日期範圍與長度限制使用原生表單能力；自訂色碼無效時顯示錯誤框與訊息。尚無非同步 loading 或文字欄位 disabled 視覺，勿加入虛假的等待狀態。
+
+導覽與篩選：導覽選中項使用實心圖標、強調色與較粗文字，未選中為描邊圖標，不使用短線指示；類型篩選維持底線標記。分別搭配 `aria-current` 與 `aria-pressed`。圖示按鈕須提供名稱，圖示與標籤保持對齊。
+
+行程列：時間、標題／地點、類型與右上箭頭形成一致閱讀順序；細線分列、整列可點選，懸停使用表面色。桌面最小列高為 85px，手機為 76px；長標題可換行，極窄螢幕隱藏類型但保留主要資訊。
+
+空白狀態：短強調線、項目標題與補充句構成輕量提示。對話框使用原生 dialog 管理焦點、Escape 關閉與背景阻擋，關閉後歸還焦點；內容過長時內部捲動。
+
+倒數：使用者可勾選多項並指定一個主要倒數，主要項使用窄體大數字及描邊 DAYS；其餘按日期排序，以緊湊雙欄呈現。選擇保存於本機；過期項隱藏，主要項過期時使用其餘第一項。可全部取消，保留明確空白狀態。星點背景保持低對比且不接收操作。
+
+互動保留原生捲動；按壓回饋為 120ms，頁面進入為 220ms，位移僅 6px。直角彈窗進場 260ms、退場 160ms，使用輕微位移／縮放及透明度，遮罩同步淡入淡出；不加彈跳或模糊。`ModalPresence` 保留退場內容至動畫結束，涵蓋關閉、Escape、點擊遮罩、表單送出及內部導覽；期間阻擋重複操作，結束後還原焦點與捲動。減少動態設定停用動畫與轉場。
+
+## Do's and Don'ts
+
+### Do:
+
+- Do 使用語意 token，讓現成及自訂配色共用同一套元件。
+- Do 維持頁面、區塊與項目標題層級；跨頁沿用共用元件。
+- Do 保留可見標籤、鍵盤焦點與減少動態支援。
+
+### Don't:
+
+- Don't 把裝飾性的描邊字用於操作名稱或內文。
+- Don't 用巨大品牌字取代目前精簡的頁面標題。
+- Don't 把首頁的雙欄編排或單一頁面的構圖限制套用到所有頁面。
+- Don't 讓自訂色彩犧牲文字可讀性；調整色碼時明示結果。

@@ -1,0 +1,22 @@
+import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
+
+export default defineConfig({
+  server: { proxy: { '/api': 'http://127.0.0.1:8787' } },
+  plugins: [VitePWA({
+    registerType: 'prompt',
+    includeAssets: ['icons/*.png'],
+    manifest: {
+      id: '/', name: '海大人 NTOUer', short_name: '海大人', lang: 'zh-TW',
+      description: '海大人的課表、成績與校園行程', start_url: '/', scope: '/', display: 'standalone',
+      theme_color: '#101820', background_color: '#101820',
+      icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }],
+    },
+    workbox: {
+      globPatterns: ['**/*.{js,css,html,png,woff2}'],
+      navigateFallbackDenylist: [/^\/api(?:\/|$)/],
+      // No runtime caching: API responses and credentials must never enter Cache Storage.
+      runtimeCaching: [], cleanupOutdatedCaches: true,
+    },
+  })],
+});

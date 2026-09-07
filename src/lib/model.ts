@@ -1,0 +1,24 @@
+import type { CampusEvent, Course } from '../../packages/contracts/index.ts';
+export type AgendaItem = { id: string; title: string; start: string; end: string; room: string; kind: '課程' | '校務' | '活動' | '個人'; description: string; date: string };
+export function parseDate(value: string) { return new Date(`${value}T12:00:00`); }
+export function dateKey(date: Date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; }
+export function shiftDate(value: string, days: number) { const d = parseDate(value); d.setDate(d.getDate() + days); return dateKey(d); }
+export function daysUntil(from: string, to: string) { return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000); }
+export function weekStart(value: string) { const day = parseDate(value).getDay(); return shiftDate(value, -(day === 0 ? 6 : day - 1)); }
+export function agendaFor(date: string, events: CampusEvent[], courses: Course[], term: { start: string; end: string }): AgendaItem[] {
+  const classes: AgendaItem[] = date < term.start || date > term.end ? [] : courses.filter(c => c.day === parseDate(date).getDay()).map(c => ({ ...c, id: `${c.id}-${date}`, date, kind: '課程', description: `${c.teacher} · ${c.credits} 學分。本課程及教室為模擬資料。` }));
+  return [...classes, ...events.filter(e => e.date === date).map(e => ({ ...e, kind: e.category }))].sort((a, b) => a.start.localeCompare(b.start));
+}
+export function monthCells(month: string): (string | null)[] {
+  const first = parseDate(`${month}-01`);
+  const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const offset = (first.getDay() + 6) % 7;
+  const cells: (string | null)[] = [...Array(offset).fill(null), ...Array.from({ length: count }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`)];
+  while (cells.length % 7) cells.push(null);
+  return cells;
+}
+export function shiftMonth(month: string, amount: number) { const d = parseDate(`${month}-01`); d.setMonth(d.getMonth() + amount); return dateKey(d).slice(0, 7); }
+export function gradeSummary(rows: { score: number; credits: number }[]) {
+  const credits = rows.reduce((sum, r) => sum + r.credits, 0);
+  return { credits, earned: rows.filter(r => r.score >= 60).reduce((sum, r) => sum + r.credits, 0), average: credits ? (rows.reduce((sum, r) => sum + r.score * r.credits, 0) / credits).toFixed(1) : '—' };
+}
