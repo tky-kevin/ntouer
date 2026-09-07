@@ -1,0 +1,25 @@
+import { load } from 'cheerio';
+import { aisUrl, ProtocolError, type AisPage } from './http.ts';
+
+// parse5 (Cheerio default) matches browsers: the FIRST duplicate attribute wins.
+export function formFields(html: string, hiddenOnly = false): URLSearchParams {
+  const $ = load(html); const form = $('form').first();
+  if (!form.length) throw new ProtocolError('FORM_CHANGED');
+  const fields = new URLSearchParams();
+  for (const element of form.find('input[name],select[name],textarea[name]').toArray()) {
+    const control = $(element), kind = (control.attr('type') || 'text').toLowerCase();
+    if (control.is('[disabled]') || /^(submit|button|image|reset|file)$/.test(kind) || hiddenOnly && kind !== 'hidden') continue;
+    if (/^(checkbox|radio)$/.test(kind) && !control.is('[checked]')) continue;
+    const value = control.val(); fields.set(control.attr('name')!, Array.isArray(value) ? value[0] || '' : value || '');
+  }
+  return fields;
+}
+export function loginForm(page: AisPage) {
+  const $ = load(page.html); const account = $('input[name=M_PORTAL_LOGIN_ACNT]');
+  const form = account.closest('form'); const captcha = $('#importantImg').attr('src');
+  if (!account.length || !form.length || !captcha || !form.find('input[name=LoginPWD]').length || !form.find('input[name=M_PW2]').length) throw new ProtocolError('LOGIN_FORM_CHANGED');
+  return { fields: formFields($.html(form), true), action: aisUrl(form.attr('action') || '', page.url).href, captcha: aisUrl(captcha, page.url).href };
+}
+export function requireAuthenticated(page: AisPage) {
+  if (load(page.html)('#LoginPWD').length || /Default(?:Q)?\.aspx$/i.test(new URL(page.url).pathname)) throw new ProtocolError('SESSION_EXPIRED');
+}

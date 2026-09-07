@@ -20,4 +20,5 @@ test('agenda merges real dates, recurring classes and all-day events', () => {
 test('average is credit-weighted and earned credits exclude failed courses', () => {
   assert.deepEqual(gradeSummary([{ score: 90, credits: 3 }, { score: 50, credits: 1 }]), { credits: 4, earned: 3, average: '80.0' });
   assert.equal(gradeSummary([]).average, '—');
+  assert.equal(gradeSummary([{ score: null, credits: 3 }, { score: 90, credits: 2 }]).average, '90.0');
 });

@@ -16,7 +16,13 @@ flowchart LR
 
 前後端分離部署，前端靜態檔不包含教務 adapter。Web Worker 僅轉送 `/api/*`，不解析資料。原生 App 可以設定公開的 HTTPS API base URL；CORS 使用精確 allowlist，不使用 `*`。CORS 不是認證，正式學籍 API 必須另有完整使用者 session。
 
-目前 `/api/v1/snapshot` 由 backend demo adapter 回傳課程／活動／成績與學期，UI 仍標示模擬資料。真實 adapter 未完成，`DATA_SOURCE` 非 `demo` 會回傳 503，不自動降級成假成功。
+`/api/v1/auth/login` 由 Workers 處理排隊、WebForms、驗證碼辨識與校方登入；`/api/v1/snapshot` 使用該使用者的教務 session，讀取自己的選課清單與課表。`/api/v1/demo` 是獨立示範入口，正式模式未登入回傳 401，不替換為示範資料。
+
+登入協定參考使用者提供的 NTOU-Course-Watcher。開發端以原有 ddddocr 做唯讀核對；Cloudflare 端以 Workers AI 辨識驗證碼，只傳圖片，不传帳密／Cookie／學籍資料。關閉模型思考輸出，嚴格接受四位英數字，最多三次辨識；帳密錯誤或未知回應立即停止。
+
+Session cookie 為 Secure、HttpOnly、SameSite=Lax、__Host- 前綴。D1 只存 token SHA-256 與 AES-GCM 加密 payload（帳號識別／Cookie），不存密碼／成績。30 分鐘硬到期，登出立即刪除，Cron 清除過期列；AES 金鑰由 Cloudflare secret 提供，替換會使既有 session 失效。同 session 查詢使用 D1 原子鎖，避免 WebForms 狀態互相覆蓋。登入有 IP／帳號限流與 JSON／Origin 檢查。Native 首版預期使用 cookie jar；Bearer token／安全儲存 adapter 尚未實作。
+
+課表的七日、節次與教室皆取自回應；尚未取得官方學期起訖日與停課校曆，start／end 回傳 null，UI 說明每週推算。授權測試帳號沒有回傳成績列：已確認身份與查詢鏈，`gradesStatus=no_records_returned`；非空成績表尚無實測樣本，遇到該版型回傳 unavailable，不能聲稱完整成績解析已完成。
 
 ## 平台移植
 
@@ -37,7 +43,7 @@ SW 使用等待啟用的更新策略，關閉所有舊頁後更新，避免自�
 
 ## 監測邊界
 
-Cron 每 15 分鐘探測一次。現階段僅有公開入口結構探測框架：需設定已實測的 URL 與標記；缺少設定回報 not_configured。登入後課表／成績探測必須等協定實作與測試帳號就緒。
+Cron 每 15 分鐘探測公開入口，已設定實測的 Default.aspx 與六個表單標記，Discord secret 已啟用。登入後協定是使用者請求時驗證，沒有拿使用者密碼做定時登入；校方單一帳號重登入可能干擾使用者，定時登入 canary 須另配專用測試帳號。
 
 單次失敗先記錄，連續兩次才告警；異常每 6 小時最多提醒一次，恢復另通知。Webhook 失敗保留 pending，下次 Cron 重試；只送固定錯誤碼、時間和檢查範圍，不送 HTML／帳號。Discord mentions 關閉。
 

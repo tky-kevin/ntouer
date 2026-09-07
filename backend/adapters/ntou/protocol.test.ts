@@ -1,0 +1,81 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { URL } from 'node:url';
+import { AisSession, aisUrl, readLimited } from './http.ts';
+import { login } from './login.ts';
+import { formFields } from './forms.ts';
+import { parseCourseList, parseGrades, parseSchedule } from './academic.ts';
+import { CookieJar } from 'tough-cookie';
+import { seal, unseal, hash, readToken } from '../../auth/session.ts';
+
+const fixture = readFileSync(new URL('../../fixtures/ntou-login.html', import.meta.url), 'utf8');
+const html = (value: string) => new Response(value, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+test('login performs queue handshake and submits fresh hidden state, canonical names and cookies', async () => {
+  const calls: string[] = [];
+  const session = new AisSession(async (url, init) => {
+    const path = new URL(String(url)).pathname; calls.push(path);
+    if (path === '/DefaultQ.aspx') { const response = html("location.href='Default.aspx';"); response.headers.append('Set-Cookie', 'session=synthetic; Path=/; Secure'); return response; }
+    assert.match(new Headers(init?.headers).get('Cookie') || '', /session=synthetic/);
+    if (path === '/Default.aspx' && init?.method === 'GET') return html(fixture);
+    if (path.includes('Captcha')) return new Response('fake-png', { headers: { 'Content-Type': 'image/png' } });
+    if (init?.method === 'POST') {
+      const fields = new URLSearchParams(String(init.body));
+      assert.equal(fields.get('M_PORTAL_LOGIN_ACNT'), 'STUDENT');
+      assert.equal(fields.get('LoginPWD'), 'synthetic-password');
+      assert.equal(fields.get('M_PW2'), 'AB12');
+      assert.equal(fields.get('__VIEWSTATE'), 'synthetic-state');
+      assert.equal(fields.has('Account Text'), false);
+      return html("<script>location.href='MainFrame.aspx';</script>");
+    }
+    return html('<frameset><frame src="MenuTree.aspx"></frameset>');
+  });
+  await login(session, 'student', 'synthetic-password', async () => 'ab12');
+  assert.equal(calls[0], '/DefaultQ.aspx'); assert.equal(calls.at(-1), '/MainFrame.aspx');
+});
+test('function declarations never count as success and unknown failures do not retry passwords', async () => {
+  let posts = 0;
+  const session = new AisSession(async (url, init) => {
+    if (String(url).includes('DefaultQ')) return html("location.href='Default.aspx';");
+    if (String(url).includes('Captcha')) return new Response('image', { headers: { 'Content-Type': 'image/png' } });
+    if (init?.method === 'POST') { posts++; return html('<script>function doLogin() {}</script>'); }
+    return html(fixture);
+  });
+  await assert.rejects(login(session, 'student', 'wrong', async () => 'AB12'), /LOGIN_REJECTED/);
+  assert.equal(posts, 1);
+});
+test('queue, foreign redirects and oversized bodies stop safely', async () => {
+  await assert.rejects(login(new AisSession(async () => html('waiting')), 'student', 'secret', async () => 'AB12'), /UPSTREAM_QUEUE/);
+  assert.throws(() => aisUrl('https://ais.ntou.edu.tw.evil.example/'), /UPSTREAM_URL_REJECTED/);
+  assert.throws(() => aisUrl('https://user:password@ais.ntou.edu.tw/'), /UPSTREAM_URL_REJECTED/);
+  await assert.rejects(new AisSession(async () => new Response(null, { status: 302, headers: { Location: 'https://evil.example/' } })).page('/DefaultQ.aspx'), /UPSTREAM_URL_REJECTED/);
+  await assert.rejects(readLimited(new Response('12345'), 4), /RESPONSE_TOO_LARGE/);
+});
+test('observed timetable layout yields exact times, rooms and Sunday, never demo times', () => {
+  const page = readFileSync(new URL('../../fixtures/ntou-timetable.html', import.meta.url), 'utf8');
+  const parsed = parseSchedule(page, parseCourseList(page));
+  assert.equal(parsed.courses.length, 2);
+  assert.equal(parsed.courses[0].start, '08:20'); assert.equal(parsed.courses[0].end, '09:10');
+  assert.equal(parsed.courses[1].day, 0); assert.equal(parsed.courses[1].room, 'ROOM02');
+  assert.throws(() => parseCourseList(page.replace('課號', 'changed')), /COURSE_LIST_CHANGED/);
+  assert.throws(() => parseSchedule(page.replace('<br>ROOM01', ''), parseCourseList(page)), /TIMETABLE_CHANGED/);
+});
+test('unobserved grade tables are unavailable and identity mismatches are rejected', () => {
+  const empty = '<span id="M_STNO">STUDENT</span><span id="M_AVG_MARK"></span><span id="M_CRD"></span>';
+  assert.equal(parseGrades(empty, 'student').status, 'no_records_returned');
+  assert.equal(parseGrades(empty + '<div class="dataTables_wrapper"><table></table></div>', 'student').status, 'unavailable');
+  assert.throws(() => parseGrades(empty, 'someoneelse'), /STUDENT_IDENTITY_MISMATCH/);
+});
+test('session encryption is randomized and authenticated; tokens are not stored in plaintext', async () => {
+  const secret = btoa('a'.repeat(32)); const payload = { username: 'STUDENT', cookies: await new CookieJar().serialize() };
+  const first = await seal(payload, secret), second = await seal(payload, secret);
+  assert.notEqual(first, second); assert.equal(first.includes('STUDENT'), false);
+  assert.deepEqual(await unseal(first, secret), payload);
+  await assert.rejects(unseal(first, btoa('b'.repeat(32))));
+  assert.notEqual(await hash('token'), 'token');
+  assert.equal(readToken(new Request('https://app.example', { headers: { Cookie: '__Host-ntouer-session=invalid' } })), null);
+});
+test('form collection preserves selected controls and excludes disabled and submit controls', () => {
+  const values = formFields('<form><input type="hidden" name="state" value="fresh"><input name="off" disabled><input type="checkbox" name="unchecked"><select name="term"><option value="old">old</option><option selected value="new">new</option></select><input type="submit" name="QUERY_BTN1"></form>');
+  assert.equal(values.get('term'), 'new'); assert.equal(values.has('QUERY_BTN1'), false); assert.equal(values.has('off'), false); assert.equal(values.has('unchecked'), false);
+});

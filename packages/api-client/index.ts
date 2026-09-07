@@ -1,18 +1,29 @@
 import type { AcademicSnapshot, ApiResult } from '../contracts/index.ts';
+export class ApiClientError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) { super(message); this.code = code; }
+}
 
 // No React, browser storage, school protocol or Cloudflare dependencies here.
 export function createApiClient(baseUrl = '', transport: typeof fetch = fetch) {
+  async function request<T>(path: string, init: RequestInit = {}, timeout = 120000): Promise<T> {
+    const options = {
+      ...init, credentials: 'include' as const, headers: { Accept: 'application/json', ...init.headers }, cache: 'no-store' as const,
+      signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout),
+    };
+    const response = await transport(`${baseUrl.replace(/\/$/, '')}${path}`, options);
+    if (!response.headers.get('content-type')?.includes('application/json')) throw new ApiClientError('API_RESPONSE_INVALID', '服務回應格式異常');
+    const result: ApiResult<T> = await response.json();
+    if (!response.ok || 'error' in result) throw new ApiClientError('error' in result ? result.error.code : 'API_UNAVAILABLE', 'error' in result ? result.error.message : '服務暫時無法使用');
+    return result.data;
+  }
   return {
-    async getSnapshot(signal?: AbortSignal): Promise<AcademicSnapshot> {
-      const response = await transport(`${baseUrl.replace(/\/$/, '')}/api/v1/snapshot`, {
-        headers: { Accept: 'application/json' }, cache: 'no-store',
-        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
-      });
-      if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('API_RESPONSE_INVALID');
-      const result: ApiResult<AcademicSnapshot> = await response.json();
-      if (!response.ok || 'error' in result) throw new Error('error' in result ? result.error.code : 'API_UNAVAILABLE');
-      if (!result.data || !Array.isArray(result.data.courses) || !Array.isArray(result.data.calendarEvents) || !result.data.term || !result.data.gradeTerms) throw new Error('API_RESPONSE_INVALID');
-      return result.data;
+    async getSnapshot(signal?: AbortSignal, demo = false): Promise<AcademicSnapshot> {
+      const data = await request<AcademicSnapshot>(demo ? '/api/v1/demo' : '/api/v1/snapshot', { signal });
+      if (!data || !Array.isArray(data.courses) || !Array.isArray(data.calendarEvents) || !data.term || !data.gradeTerms) throw new ApiClientError('API_RESPONSE_INVALID', '資料格式異常');
+      return data;
     },
+    login: (username: string, password: string) => request<{ authenticated: boolean }>('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) }),
+    logout: () => request('/api/v1/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }),
   };
 }

@@ -1,0 +1,83 @@
+import type { ApiErrorCode } from '../packages/contracts/index.ts';
+import { demoAdapter } from './adapters/academic.ts';
+import { AisSession, ProtocolError, readLimited } from './adapters/ntou/http.ts';
+import { login } from './adapters/ntou/login.ts';
+import { cloudflareOcr } from './adapters/ntou/ocr.ts';
+import { academicSnapshot } from './adapters/ntou/academic.ts';
+import { createSession, deleteSession, expiredCookie, getSession, hash, readToken, seal } from './auth/session.ts';
+import type { MonitorEnvironment } from './monitoring/health.ts';
+
+type RequestEnvironment = MonitorEnvironment & Pick<ApiEnv, 'DATA_SOURCE' | 'ALLOWED_ORIGINS'> & Partial<Pick<ApiEnv, 'DB' | 'AI' | 'LOGIN_LIMITER' | 'SESSION_ENCRYPTION_KEY' | 'PUBLIC_WEB_ORIGIN'>>;
+export async function handleRequest(request: Request, env: RequestEnvironment): Promise<Response> {
+  const requestId = crypto.randomUUID(), url = new URL(request.url), origin = request.headers.get('Origin');
+  const allowed = env.ALLOWED_ORIGINS.split(',').map(value => value.trim()).filter(Boolean);
+  const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin', 'X-Request-Id': requestId });
+  if (origin && allowed.includes(origin)) {
+    headers.set('Access-Control-Allow-Origin', origin); headers.set('Access-Control-Allow-Credentials', 'true');
+    headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS'); headers.set('Access-Control-Allow-Headers', 'Content-Type');
+  }
+  const json = (data: unknown, status = 200) => Response.json({ data, requestId }, { status, headers });
+  const error = (code: ApiErrorCode, message: string, status: number) => Response.json({ error: { code, message }, requestId }, { status, headers });
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+  const authRoute = ['/api/v1/auth/login', '/api/v1/auth/logout'].includes(url.pathname);
+  if (request.method !== (authRoute ? 'POST' : 'GET')) { headers.set('Allow', authRoute ? 'POST, OPTIONS' : 'GET, OPTIONS'); return error('METHOD_NOT_ALLOWED', '不支援此方法', 405); }
+  // JSON-only plus exact Origin check prevent browser login/logout CSRF.
+  if (authRoute && (origin && origin !== url.origin && origin !== env.PUBLIC_WEB_ORIGIN && !allowed.includes(origin) || !request.headers.get('Content-Type')?.startsWith('application/json'))) return error('FORBIDDEN', '請求來源不符', 403);
+  try {
+    switch (url.pathname) {
+      case '/api/v1/health': return json({ status: 'ok', service: 'ntouer-api' });
+      case '/api/v1/status': {
+        const state = await env.MONITOR.get('protocol:v1', 'json');
+        const stale = !state || Date.now() - Date.parse(state.check.checkedAt) > 45 * 60 * 1000;
+        return json({ protocol: state?.check ?? { status: 'not_configured', scope: 'public-entry' }, stale, authenticatedProtocol: 'on_demand', notificationsConfigured: Boolean(env.DISCORD_WEBHOOK_URL) });
+      }
+      case '/api/v1/demo': return json(await demoAdapter.snapshot());
+      case '/api/v1/auth/login': {
+        if (!env.DB || !env.AI || !env.SESSION_ENCRYPTION_KEY || !env.LOGIN_LIMITER) return error('UPSTREAM_NOT_CONFIGURED', '登入服務尚未設定', 503);
+        if (!(await env.LOGIN_LIMITER.limit({ key: `ip:${request.headers.get('CF-Connecting-IP') || 'local'}` })).success) return error('RATE_LIMITED', '登入次數過多，請稍後再試', 429);
+        let body: { username?: unknown; password?: unknown };
+        try { body = JSON.parse(new TextDecoder().decode(await readLimited(new Response(request.body), 4096))); }
+        catch { return error('INVALID_REQUEST', '請輸入有效帳密', 400); }
+        if (!body || typeof body.username !== 'string' || typeof body.password !== 'string' || !/^[a-z0-9]{4,32}$/i.test(body.username) || !body.password || body.password.length > 256) return error('INVALID_REQUEST', '請輸入有效帳密', 400);
+        const username = body.username.toUpperCase();
+        if (!(await env.LOGIN_LIMITER.limit({ key: `account:${await hash(username)}` })).success) return error('RATE_LIMITED', '登入次數過多，請稍後再試', 429);
+        const ais = new AisSession(); await login(ais, username, body.password, cloudflareOcr(env.AI));
+        body.password = ''; // Never persist credentials.
+        const previous = readToken(request); if (previous) await deleteSession(env.DB, previous);
+        const created = await createSession(env.DB, env.SESSION_ENCRYPTION_KEY, { username, cookies: await ais.jar.serialize() });
+        headers.set('Set-Cookie', created.cookie); return json({ authenticated: true, expiresIn: 1800 });
+      }
+      case '/api/v1/auth/logout': {
+        const token = readToken(request); if (token && env.DB) await deleteSession(env.DB, token);
+        headers.set('Set-Cookie', expiredCookie); return json({ authenticated: false });
+      }
+      case '/api/v1/snapshot': {
+        const token = readToken(request);
+        if (!token && env.DATA_SOURCE === 'demo') return json(await demoAdapter.snapshot());
+        if (!token) return error('UNAUTHORIZED', '請先登入教務系統', 401);
+        if (!env.DB || !env.SESSION_ENCRYPTION_KEY) return error('UPSTREAM_NOT_CONFIGURED', '登入服務尚未設定', 503);
+        const stored = await getSession(env.DB, env.SESSION_ENCRYPTION_KEY, token);
+        if (!stored) { headers.set('Set-Cookie', expiredCookie); return error('UNAUTHORIZED', '登入已過期，請重新登入', 401); }
+        const tokenHash = await hash(token), now = Math.floor(Date.now() / 1000);
+        const lock = await env.DB.prepare('UPDATE sessions SET busy_until = ? WHERE token_hash = ? AND busy_until < ? RETURNING token_hash').bind(now + 120, tokenHash, now).first();
+        if (!lock) return error('RATE_LIMITED', '資料正在同步，請稍後重試', 429);
+        const ais = new AisSession(fetch, stored.cookies);
+        try {
+          const snapshot = await academicSnapshot(ais, stored.username);
+          await env.DB.prepare('UPDATE sessions SET payload = ? WHERE token_hash = ?').bind(await seal({ username: stored.username, cookies: await ais.jar.serialize() }, env.SESSION_ENCRYPTION_KEY), tokenHash).run();
+          return json(snapshot);
+        } catch (failure) {
+          if (failure instanceof ProtocolError && failure.code === 'SESSION_EXPIRED') { await deleteSession(env.DB, token); headers.set('Set-Cookie', expiredCookie); return error('UNAUTHORIZED', '教務登入已過期，請重新登入', 401); }
+          throw failure;
+        } finally { await env.DB.prepare('UPDATE sessions SET busy_until = 0 WHERE token_hash = ?').bind(tokenHash).run(); }
+      }
+      default: return error('NOT_FOUND', '找不到此 API', 404);
+    }
+  } catch (failure) {
+    const code = failure instanceof ProtocolError ? failure.code : 'INTERNAL_ERROR';
+    console.error(JSON.stringify({ event: 'api_error', requestId, code }));
+    if (code === 'LOGIN_REJECTED') return error('LOGIN_REJECTED', '登入未成功，請確認帳密後重試', 401);
+    if (code === 'CAPTCHA_FAILED') return error('CAPTCHA_FAILED', '驗證碼辨識未成功，請重試', 503);
+    return error('UPSTREAM_UNAVAILABLE', '教務服務暫時無法完成請求，請稍後重試', 502);
+  }
+}

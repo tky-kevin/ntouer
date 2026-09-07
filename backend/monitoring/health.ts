@@ -1,4 +1,5 @@
 import type { ProtocolCheck } from '../../packages/contracts/index.ts';
+import { sendDiscord } from './discord.ts';
 
 export async function checkProtocol(entryUrl: string, markersJson: string, transport: typeof fetch = fetch): Promise<ProtocolCheck> {
   const result = (status: ProtocolCheck['status'], code: string): ProtocolCheck => ({ status, code, checkedAt: new Date().toISOString(), scope: 'public-entry' });
@@ -32,7 +33,7 @@ export async function checkProtocol(entryUrl: string, markersJson: string, trans
 
 export type MonitorState = { check: ProtocolCheck; failures: number; incident: boolean; notifiedAt: string | null; delivery: 'pending' | 'sent' | 'not_configured' };
 // Narrow the storage port to the operations used here; the runtime KV binding satisfies it.
-export type MonitorEnvironment = Omit<ApiEnv, 'MONITOR'> & {
+export type MonitorEnvironment = Pick<ApiEnv, 'NTOU_ENTRY_URL' | 'NTOU_EXPECTED_MARKERS' | 'DISCORD_WEBHOOK_URL'> & {
   MONITOR: { get(key: string, type: 'json'): Promise<MonitorState | null>; put(key: string, value: string): Promise<void> };
 };
 export function transition(previous: MonitorState | null, check: ProtocolCheck) {
@@ -57,16 +58,7 @@ export async function runMonitor(env: MonitorEnvironment) {
       if (pendingRecovery) state.incident = true;
     } else {
       try {
-        const url = new URL(env.DISCORD_WEBHOOK_URL);
-        if (url.protocol !== 'https:' || url.hostname !== 'discord.com' || !url.pathname.startsWith('/api/webhooks/')) throw new Error('INVALID_WEBHOOK');
-        url.searchParams.set('wait', 'true');
-        const response = await fetch(url, {
-          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ content: `NTOUer 教務入口${alert === 'incident' ? '異常' : '恢復'}：${check.code}（${check.checkedAt}）。檢查範圍：公開入口，非登入後課表／成績。`, allowed_mentions: { parse: [] } }),
-        });
-        await response.body?.cancel();
-        if (!response.ok) throw new Error('WEBHOOK_FAILED');
+        await sendDiscord(env.DISCORD_WEBHOOK_URL, `NTOUer 教務入口${alert === 'incident' ? '異常' : '恢復'}：${check.code}（${check.checkedAt}）。檢查範圍：公開入口，非登入後課表／成績。`);
         state.delivery = 'sent'; state.notifiedAt = check.checkedAt;
       } catch {
         state.delivery = 'pending';

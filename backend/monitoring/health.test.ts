@@ -31,7 +31,7 @@ test('Discord failure persists pending incident and retries recovery', async () 
   const env = {
     DATA_SOURCE: 'demo', ALLOWED_ORIGINS: '', NTOU_USERNAME: '', NTOU_PASSWORD: '',
     NTOU_ENTRY_URL: 'https://example.ntou.edu.tw', NTOU_EXPECTED_MARKERS: '["form"]',
-    DISCORD_WEBHOOK_URL: 'https://discord.com/api/webhooks/test/redacted',
+    DISCORD_WEBHOOK_URL: 'https://discord.com/api/webhooks/123/redacted',
     MONITOR: { get: async () => state, put: async (_key: string, value: string) => { state = JSON.parse(value); } },
   };
   const original = globalThis.fetch;
