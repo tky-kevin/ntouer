@@ -3,7 +3,7 @@
 ## 產品與平台
 - 第一版是 PWA，部署 Cloudflare。Android／iOS 後續以 Capacitor 共用 Web UI；不得把原生 SDK 混入頁面。
 - PRODUCT.md 是產品範圍，DESIGN.md 是現有視覺規範。避免為架構修改重做視覺。
-- 本版仍是 demo API。不得把模擬課程、成績或健康檢查標成真實同步。
+- 真實登入／課表由後端提供，示範資料只用獨立 demo API。不得將尚未回傳的成績、校曆或健康檢查標成成功。
 
 ## 相依方向（CI 檢查）
 - `src/`：UI、呈現邏輯；只經 `packages/api-client` 讀取遠端資料。
@@ -16,10 +16,11 @@
 - 新增 API 使用 `/api/v1`，有明確狀態碼、requestId、錯誤碼；不相容變更另開版本。
 
 ## 教務協定與安全
-- 使用者帳密只用於已授權帳號的唯讀登入／課表／成績驗證；不選課、不更改資料、不繞過 CAPTCHA/MFA。
+- 使用者帳密只用於已授權帳號的唯讀登入／課表／成績驗證；不選課、不更改資料。依使用者指定的 Course-Watcher 流程由後端辨識驗證碼並正常提交，不跳過校方驗證；MFA 等額外要求需使用者完成。
+- OCR provider 僅接收驗證碼圖片，禁止將帳密、Cookie、學籍頁或任意使用者圖片傳入；辨識最多三次，未知登入失敗停止。
 - 帳密、Cookie、token、Discord webhook、未去識別的 HTML/HAR 不得提交、記錄或回傳前端。用 `.dev.vars`、Cloudflare secrets。
 - VITE_* 全屬公開值，禁止放 secrets；localStorage／SW Cache 不保存帳密、session 或學生成績。
-- 真正登入功能上線前須完成 session 隔離、過期／登出撤銷、加密金鑰管理、CSRF、速率限制與最小資料保存設計。
+- Session 使用 D1 保存 AES-GCM 加密的使用者識別／教務 Cookie，token 僅存 hash；30 分鐘硬到期、登出撤銷、同 session 同步加鎖。密碼不保存；修改時須維持 CSRF、限流與資料最小化。
 - 對上游使用固定 allowlist、timeout、回應大小上限、有限重試。協定 parser 改動必須附去識別 fixture 與 regression test。
 - 區分網路可達、公開入口結構、登入、課表、成績健康；HTTP 200 不代表協定正常。
 - 錯誤時不回傳 demo 冒充成功。不得將個人資訊或 secrets 放進 Discord。

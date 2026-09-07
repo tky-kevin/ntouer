@@ -1,23 +1,57 @@
-import { useEffect, useState } from 'react';
-import { createApiClient } from '../packages/api-client/index';
+import { useEffect, useState, type FormEvent } from 'react';
+import { ApiClientError, createApiClient } from '../packages/api-client/index';
 import type { AcademicSnapshot } from '../packages/contracts/index';
 import { App } from './App';
-
 const api = createApiClient(import.meta.env.VITE_API_BASE_URL || '');
 export function Bootstrap() {
   const [data, setData] = useState<AcademicSnapshot>();
-  const [failed, setFailed] = useState(false);
+  const [phase, setPhase] = useState<'loading' | 'login' | 'error'>('loading');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    const controller = new AbortController();
-    setFailed(false);
-    api.getSnapshot(controller.signal).then(setData).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    const controller = new AbortController(); setPhase('loading');
+    api.getSnapshot(controller.signal).then(setData).catch(error => {
+      if (controller.signal.aborted) return;
+      setPhase(error instanceof ApiClientError && error.code === 'UNAUTHORIZED' ? 'login' : 'error');
+      setMessage(error instanceof ApiClientError ? error.message : '請確認網路連線後重試。');
+    });
     return () => controller.abort();
   }, [attempt]);
-  if (data) return <App snapshot={data} />;
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (busy) return;
+    const form = event.currentTarget; const values = new FormData(form);
+    setBusy(true); setMessage('');
+    try {
+      await api.login(String(values.get('username')).trim(), String(values.get('password')));
+      form.reset(); setAttempt(n => n + 1);
+    } catch (error) { setMessage(error instanceof ApiClientError ? error.message : '連線中斷，請稍後重試。'); }
+    finally { setBusy(false); }
+  }
+  async function signOut() {
+    try { await api.logout(); setData(undefined); setMessage(''); setPhase('login'); }
+    catch { setMessage('登出未完成，請恢復連線後重試。'); setData(undefined); setPhase('error'); }
+  }
+  async function demo() {
+    setBusy(true); setMessage('');
+    try { setData(await api.getSnapshot(undefined, true)); }
+    catch { setMessage('無法載入預覽，請確認網路連線。'); }
+    finally { setBusy(false); }
+  }
+  if (data) return <App snapshot={data} onLogout={signOut} />;
   return <div className="app-shell"><header className="app-header"><h1>海大人</h1></header><main className="page-content">
-    <div className="empty-state" role={failed ? 'alert' : 'status'}><h2>{failed ? '目前無法載入資料' : '正在載入校園資訊'}</h2>
-      <p>{failed ? '請確認網路連線後重試。離線時可開啟 App，但不會保存成績等個人資料。' : '請稍候。'}</p>
-      {failed && <button className="button button-primary" onClick={() => setAttempt(value => value + 1)}>重新載入</button>}
-    </div></main></div>;
+    {phase === 'login' ? <section className="login-panel"><h2>登入教務系統</h2><p className="secondary">使用海大教學務系統帳密，查看自己的課表與成績。</p>
+      <form className="event-form" onSubmit={signIn}>
+        <label className="field">學號<input name="username" autoComplete="username" autoCapitalize="none" required maxLength={32} disabled={busy}/></label>
+        <label className="field">密碼<input name="password" type="password" autoComplete="current-password" required maxLength={256} disabled={busy}/></label>
+        {message && <p className="error-note" role="alert">{message}</p>}
+        <button className="button button-primary full-width" disabled={busy}>{busy ? '正在登入，請稍候…' : '登入'}</button>
+      </form><p className="footnote">密碼只用於這次登入，不會儲存。登入狀態最長保留 30 分鐘。</p>
+      <button className="text-button" onClick={demo} disabled={busy}>先看示範資料</button>
+    </section> : <div className="empty-state" role={phase === 'error' ? 'alert' : 'status'}>
+      <h2>{phase === 'error' ? '目前無法載入資料' : '正在同步校園資訊'}</h2>
+      <p>{phase === 'error' ? message : '正在向教務系統查詢，請稍候。'}</p>
+      {phase === 'error' && <><button className="button button-primary" onClick={() => setAttempt(n => n + 1)}>重新載入</button><button className="text-button" onClick={() => { setPhase('login'); setMessage(''); }}>返回登入</button></>}
+    </div>}
+  </main></div>;
 }

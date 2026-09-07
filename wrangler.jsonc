@@ -3,9 +3,51 @@
   "name": "ntouer-api",
   "main": "backend/index.ts",
   "compatibility_date": "2026-09-07",
-  "compatibility_flags": ["nodejs_compat"],
-  "vars": { "DATA_SOURCE": "demo", "NTOU_ENTRY_URL": "", "NTOU_EXPECTED_MARKERS": "[]", "ALLOWED_ORIGINS": "" },
-  "kv_namespaces": [{ "binding": "MONITOR", "id": "360e15b463b847d7b2c621b1830f5523" }],
-  "triggers": { "crons": ["*/15 * * * *"] },
-  "observability": { "enabled": true, "head_sampling_rate": 1 }
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "vars": {
+    "DATA_SOURCE": "ntou",
+    "NTOU_ENTRY_URL": "https://ais.ntou.edu.tw/Default.aspx",
+    "NTOU_EXPECTED_MARKERS": "[\"name=\\\"M_PORTAL_LOGIN_ACNT\\\"\",\"name=\\\"LoginPWD\\\"\",\"name=\\\"M_PW2\\\"\",\"name=\\\"__VIEWSTATE\\\"\",\"name=\\\"__EVENTVALIDATION\\\"\",\"id=\\\"LGOIN_BTN\\\"\"]",
+    "ALLOWED_ORIGINS": "",
+    "PUBLIC_WEB_ORIGIN": "https://ntouer-web.tky-kevintang.workers.dev"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "MONITOR",
+      "id": "360e15b463b847d7b2c621b1830f5523"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "*/15 * * * *"
+    ]
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
+  "ai": {
+    "binding": "AI",
+    "remote": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ntouer-sessions",
+      "database_id": "096d0a92-aca0-404b-9392-b5a7dc3c2419",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "LOGIN_LIMITER",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 5,
+        "period": 60
+      }
+    }
+  ]
 }

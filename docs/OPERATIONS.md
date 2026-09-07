@@ -1,33 +1,27 @@
 # 部署與維運
 
-## 初始化
-```sh
-npm ci
-cp .dev.vars.example .dev.vars
-npm run types
-npm run check
-```
+Node.js 24，首次 npm ci，複製 .dev.vars.example 為 .dev.vars（不要覆蓋已有值）。本機帳密僅供授權 smoke test，不上傳 production。SESSION_ENCRYPTION_KEY 必須是隨機 32 bytes 的 base64。
 
-Windows 可用 `Copy-Item .dev.vars.example .dev.vars`，已有檔案時不要覆蓋。填入 DISCORD_WEBHOOK_URL、NTOU_USERNAME、NTOU_PASSWORD；禁止上傳聊天或 Git。未填 webhook 時通知不可用；帳密就緒後仍須完成協定開發才能登入。
-
-本機兩個終端分別執行 `npm run dev:api`、`npm run dev`；Vite 透過 proxy 連本機 API。正式殼驗證先 build 再 `npm run dev:full`。單跑 Vite preview 不提供 API。
+本機兩個終端執行 npm run dev:api、npm run dev。Vite 透過 proxy 連 API，本機 .dev.vars 的 PUBLIC_WEB_ORIGIN 設為 http://127.0.0.1:5173。Workers AI 為遠端 binding，開發辨識亦使用 Cloudflare 額度。npm run dev:full 用正式 assets 與 service binding。
 
 ## Cloudflare
 
-- `wrangler.jsonc`：API、KV、Cron；`edge/wrangler.jsonc`：Web assets、API binding。
-- KV `MONITOR` 僅存公開探測結果與告警狀態，不存學籍資料。
-- 帳密只供本機協定開發；協定完成前不用上傳生產。
-- 設定 Discord production secret：`npx wrangler secret put DISCORD_WEBHOOK_URL`，在互動提示中貼入值。
-- `NTOU_ENTRY_URL`、`NTOU_EXPECTED_MARKERS` 要在協定實測後填入 config。每個 marker 是公開入口必須存在的結構文字，不能含 session token。
-- `npm run deploy` 先檢查再部署 API → Web；需 Cloudflare 登入。CI 目前只驗證，不持有 Cloudflare token、不自動部署。
-- 本 repo 綁定既有私人帳號的 KV id。其他帳號使用時先建立自己的 namespace 再換 id。
+wrangler.jsonc 管理 API、MONITOR KV、sessions D1、AI、登入限流與十五分鐘 Cron。edge/wrangler.jsonc 管理 Web assets 及 API binding。
 
-驗證：Web `/`、manifest、SW；`/api/v1/health`；`/api/v1/status`。Cron 傳播可能需要時間，沒有結果時 stale=true。production 未設定 URL／markers 時維持 not_configured，這不是已啟用教務監控。
+Production secrets：DISCORD_WEBHOOK_URL、SESSION_ENCRYPTION_KEY，使用 wrangler secret put 互動輸入。密碼不作 production secret。輪替加密 key 會使既有登入失效。MONITOR 不存學籍資料；D1 僅保留加密 session。
 
-本機排程驗證（只使用本機 KV；若填真 webhook 會送通知）：API dev 開啟 `--test-scheduled` 後請求 `/__scheduled?cron=*/15%20*%20*%20*%20*`。自動測試使用假的 transport，沒有對學校或 Discord 送訊息。
+首次建立 D1 後執行 npx wrangler d1 migrations apply ntouer-sessions --remote；本機改用 --local。本 repo 的 KV／D1 id 綁定現有 Cloudflare 帳號，移轉時須建立自己的資源並修改設定。
 
-回復：`npx wrangler rollback` 與 `npx wrangler rollback -c edge/wrangler.jsonc`，依此次部署影響決定回復哪個 Worker，API 必須保持向後相容。不要刪 KV 來回復程式。
+npm run types、npm run check，再執行兩個 Worker deploy --dry-run。npm run deploy 先檢查再部署 API → Web。CI 只驗證，不持有 Cloudflare token。
+
+驗證 Web、manifest、SW、/api/v1/health、/api/v1/status。node scripts/smoke-auth.mjs https://ntouer-web.tky-kevintang.workers.dev 使用本機授權帳密，僅輸出狀態與筆數，驗證登入、同步、登出及撤銷。避免頻繁執行造成學校帳號限流。
+
+公開入口 URL 與六個標記已設定，Discord secret 已配置並實際送測成功。排程結果尚未到達或過期時 stale=true；authenticatedProtocol 為 on_demand，不代表排程登入監測。
+
+本機排程可透過 dev:api 的 /__scheduled 測試；若填真 webhook，故障與恢復會實際送訊息。單元測試不發送外部請求。scripts/configure-discord.mjs 會送出測試通知並上傳 secret，不要當成一般檢查重跑。
+
+回復使用 npx wrangler rollback 與 npx wrangler rollback -c edge/wrangler.jsonc；不要刪除資料庫或 KV。PWA 舊視窗關閉後下次開啟取得更新。
 
 ## GitHub
 
-使用私人 `tky-kevin/ntouer`，main 為預設分支。CI 包含架構邊界、單元測試、TypeScript、PWA build、兩個 Worker dry-run。PR template、CODEOWNERS 與 AGENTS.md 提供規則；GitHub 伺服器端分支保護是否可用取決於帳號方案，文件規則不等同強制保護。
+私人 repo tky-kevin/ntouer，main 已啟用分支保護：PR、必要 check、嚴格更新、禁止 force push／刪除、包含管理員。核准數為零。CI 檢查架構邊界、測試、TypeScript、PWA build、API／Web dry-run。規則另見 AGENTS.md、CODEOWNERS 與 PR template。

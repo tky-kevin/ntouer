@@ -22,9 +22,17 @@ test('unknown route and invalid method return JSON and never cache; CORS is exac
 });
 test('real mode cannot fall back to demo; monitor starts unconfigured', async () => {
   const real = await handleRequest(new Request('https://api.example/api/v1/snapshot'), { ...env, DATA_SOURCE: 'ntou' });
-  assert.equal(real.status, 503);
+  assert.equal(real.status, 401);
   const response = await handleRequest(new Request('https://api.example/api/v1/status'), env);
   const result = await response.json() as { data: { stale: boolean; protocol: { status: string } } };
   assert.equal(result.data.stale, true);
   assert.equal(result.data.protocol.status, 'not_configured');
+});
+test('browser cross-origin and non-JSON login/logout are rejected before touching credentials', async () => {
+  for (const path of ['login', 'logout']) {
+    const response = await handleRequest(new Request(`https://api.example/api/v1/auth/${path}`, { method: 'POST', headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' }, body: '{}' }), env);
+    assert.equal(response.status, 403);
+    const form = await handleRequest(new Request(`https://api.example/api/v1/auth/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'username=x' }), env);
+    assert.equal(form.status, 403);
+  }
 });

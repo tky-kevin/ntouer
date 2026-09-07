@@ -5,8 +5,8 @@ export function dateKey(date: Date) { return `${date.getFullYear()}-${String(dat
 export function shiftDate(value: string, days: number) { const d = parseDate(value); d.setDate(d.getDate() + days); return dateKey(d); }
 export function daysUntil(from: string, to: string) { return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000); }
 export function weekStart(value: string) { const day = parseDate(value).getDay(); return shiftDate(value, -(day === 0 ? 6 : day - 1)); }
-export function agendaFor(date: string, events: CampusEvent[], courses: Course[], term: { start: string; end: string }): AgendaItem[] {
-  const classes: AgendaItem[] = date < term.start || date > term.end ? [] : courses.filter(c => c.day === parseDate(date).getDay()).map(c => ({ ...c, id: `${c.id}-${date}`, date, kind: '課程', description: `${c.teacher} · ${c.credits} 學分。本課程及教室為模擬資料。` }));
+export function agendaFor(date: string, events: CampusEvent[], courses: Course[], term: { start: string | null; end: string | null }): AgendaItem[] {
+  const classes: AgendaItem[] = (term.start !== null && date < term.start) || (term.end !== null && date > term.end) ? [] : courses.filter(c => c.day === parseDate(date).getDay()).map(c => ({ ...c, id: `${c.id}-${date}`, date, kind: '課程', description: `${c.teacher} · ${c.credits} 學分。` }));
   return [...classes, ...events.filter(e => e.date === date).map(e => ({ ...e, kind: e.category }))].sort((a, b) => a.start.localeCompare(b.start));
 }
 export function monthCells(month: string): (string | null)[] {
@@ -18,7 +18,7 @@ export function monthCells(month: string): (string | null)[] {
   return cells;
 }
 export function shiftMonth(month: string, amount: number) { const d = parseDate(`${month}-01`); d.setMonth(d.getMonth() + amount); return dateKey(d).slice(0, 7); }
-export function gradeSummary(rows: { score: number; credits: number }[]) {
+export function gradeSummary(rows: { score: number | null; credits: number }[]) {
   const credits = rows.reduce((sum, r) => sum + r.credits, 0);
-  return { credits, earned: rows.filter(r => r.score >= 60).reduce((sum, r) => sum + r.credits, 0), average: credits ? (rows.reduce((sum, r) => sum + r.score * r.credits, 0) / credits).toFixed(1) : '—' };
+  return { credits, earned: rows.filter(r => r.score !== null && r.score >= 60).reduce((sum, r) => sum + r.credits, 0), average: rows.some(r => r.score !== null && r.credits > 0) ? (rows.reduce((sum, r) => sum + (r.score ?? 0) * r.credits, 0) / rows.filter(r => r.score !== null).reduce((sum, r) => sum + r.credits, 0)).toFixed(1) : '—' };
 }
