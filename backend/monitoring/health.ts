@@ -33,7 +33,7 @@ export async function checkProtocol(entryUrl: string, markersJson: string, trans
 
 export type MonitorState = { check: ProtocolCheck; failures: number; incident: boolean; notifiedAt: string | null; delivery: 'pending' | 'sent' | 'not_configured' };
 // Narrow the storage port to the operations used here; the runtime KV binding satisfies it.
-export type MonitorEnvironment = Pick<ApiEnv, 'NTOU_ENTRY_URL' | 'NTOU_EXPECTED_MARKERS' | 'DISCORD_WEBHOOK_URL'> & {
+export type MonitorEnvironment = { NTOU_ENTRY_URL: string; NTOU_EXPECTED_MARKERS: string; DISCORD_WEBHOOK_URL: string } & {
   MONITOR: { get(key: string, type: 'json'): Promise<MonitorState | null>; put(key: string, value: string): Promise<void> };
 };
 export function transition(previous: MonitorState | null, check: ProtocolCheck) {

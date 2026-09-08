@@ -1,4 +1,4 @@
-import type { CaptchaSolver } from './login.ts';
+import type { CaptchaSolver } from '../../adapters/ntou/login.ts';
 
 export function cloudflareOcr(ai: Ai): CaptchaSolver {
   return async (bytes, contentType) => {

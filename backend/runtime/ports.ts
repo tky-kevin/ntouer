@@ -1,0 +1,22 @@
+import type { CaptchaSolver } from '../adapters/ntou/login.ts';
+import type { MonitorEnvironment } from '../monitoring/health.ts';
+
+// Storage sees encrypted payloads and token hashes only. Lock acquisition must be atomic.
+export interface SessionStore {
+  insert(hash: string, payload: string, expiresAt: number): Promise<void>;
+  get(hash: string, now: number): Promise<{ payload: string } | null>;
+  delete(hash: string): Promise<void>;
+  acquire(hash: string, now: number, until: number): Promise<boolean>;
+  update(hash: string, payload: string): Promise<void>;
+  release(hash: string): Promise<void>;
+  prune(now: number): Promise<void>;
+}
+export type Runtime = MonitorEnvironment & {
+  DATA_SOURCE: string;
+  ALLOWED_ORIGINS: string;
+  PUBLIC_WEB_ORIGIN?: string;
+  SESSION_ENCRYPTION_KEY?: string;
+  sessions?: SessionStore;
+  solveCaptcha?: CaptchaSolver;
+  LOGIN_LIMITER?: { limit(input: { key: string }): Promise<{ success: boolean }> };
+};

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handleRequest } from './index.ts';
+import { handleRequest } from './api.ts';
 import { createApiClient } from '../packages/api-client/index.ts';
 
 const env = { DATA_SOURCE: 'demo', ALLOWED_ORIGINS: 'capacitor://localhost', NTOU_ENTRY_URL: '', NTOU_EXPECTED_MARKERS: '[]', DISCORD_WEBHOOK_URL: '', NTOU_USERNAME: '', NTOU_PASSWORD: '', MONITOR: { get: async () => null, put: async () => {} } };

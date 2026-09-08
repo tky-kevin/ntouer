@@ -1,3 +1,4 @@
+import type { SessionStore } from '../runtime/ports.ts';
 import type { SerializedCookieJar } from 'tough-cookie';
 
 export const SESSION_COOKIE = '__Host-ntouer-session';
@@ -21,16 +22,16 @@ export function readToken(request: Request): string | null {
   const token = request.headers.get('Cookie')?.split(';').map(value => value.trim()).find(value => value.startsWith(SESSION_COOKIE + '='))?.slice(SESSION_COOKIE.length + 1);
   return token && /^[a-f0-9]{64}$/.test(token) ? token : null;
 }
-export async function createSession(db: D1Database, secret: string, payload: SessionPayload) {
+export async function createSession(db: SessionStore, secret: string, payload: SessionPayload) {
   const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2, '0')).join('');
   const expires = Math.floor(Date.now() / 1000) + TTL;
-  await db.prepare('INSERT INTO sessions (token_hash, payload, expires_at) VALUES (?, ?, ?)').bind(await hash(token), await seal(payload, secret), expires).run();
+  await db.insert(await hash(token), await seal(payload, secret), expires);
   return { token, cookie: `${SESSION_COOKIE}=${token}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${TTL}` };
 }
-export async function getSession(db: D1Database, secret: string, token: string): Promise<SessionPayload | null> {
-  const row = await db.prepare('SELECT payload FROM sessions WHERE token_hash = ? AND expires_at > ?').bind(await hash(token), Math.floor(Date.now() / 1000)).first<{ payload: string }>();
+export async function getSession(db: SessionStore, secret: string, token: string): Promise<SessionPayload | null> {
+  const row = await db.get(await hash(token), Math.floor(Date.now() / 1000));
   if (!row) return null;
   try { return await unseal(row.payload, secret); } catch { return null; }
 }
-export async function deleteSession(db: D1Database, token: string) { await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await hash(token)).run(); }
+export async function deleteSession(db: SessionStore, token: string) { await db.delete(await hash(token)); }
 export const expiredCookie = `${SESSION_COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0`;

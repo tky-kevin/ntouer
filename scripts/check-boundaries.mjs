@@ -21,3 +21,17 @@ function scan(directory) {
 scan('src'); scan('packages');
 if (violations.length) { console.error(violations.join('\n')); process.exit(1); }
 console.log('Architecture boundaries passed.');
+
+// Shared backend must compile without either deployment SDK. Runtime ports are type-only.
+function scanBackend(directory) {
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const file = path.join(directory, entry.name).replaceAll('\\', '/');
+    if (entry.isDirectory()) { scanBackend(file); continue; }
+    if (!file.endsWith('.ts') || file.endsWith('.d.ts') || file.includes('.test.') || file.startsWith('backend/runtime/') || file === 'backend/index.ts') continue;
+    const source = fs.readFileSync(file, 'utf8');
+    if (/\b(?:ApiEnv|D1Database|KVNamespace|ExportedHandler)\b|CF-Connecting-IP/.test(source) || /from\s*['"][^'"]*(?:runtime\/(?:cloudflare|node)|cloudflare:|node:|@cloudflare\/)/.test(source)) {
+      throw new Error(file + ': deployment-specific dependency outside runtime');
+    }
+  }
+}
+scanBackend('backend');
