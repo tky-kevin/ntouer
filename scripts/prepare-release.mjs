@@ -24,14 +24,24 @@ try {
   const checks = JSON.parse(execFileSync('gh', ['api', `repos/tky-kevin/ntouer/commits/${sha}/check-runs`], { encoding: 'utf8' }));
   if (!checks.check_runs.some(check => check.name === 'check' && check.conclusion === 'success')) blockers.push('GitHub check has not passed for candidate');
 } catch { blockers.push('Could not verify GitHub check'); }
+function previousDeployment(name) {
+  try {
+    const deployments = JSON.parse(execFileSync(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'deployments', 'list', '--name', name, '--json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
+    const latest = deployments.sort((a, b) => Date.parse(a.created_on) - Date.parse(b.created_on)).at(-1);
+    if (!latest) throw new Error('No previous deployment');
+    return { name, createdAt: latest.created_on, versions: latest.versions };
+  } catch { blockers.push(`Could not verify rollback Worker ${name}`); return { name }; }
+}
+const legacyWeb = previousDeployment('ntouer-web'), legacyApi = previousDeployment('ntouer-api');
 const plan = {
   state: 'awaiting-user-confirmation', sha, preparedAt: new Date().toISOString(),
-  production: 'https://ntouer.stusite.me', staging: origin, blockers,
-  requiredBeforeApproval: ['Green GitHub check for this SHA', 'Review migration impact and rollback in docs/RELEASES.md', 'stusite.me zone active; preserve existing DNS; review custom-domain cutover'],
+  production: 'https://app.ntouer.workers.dev', productionApi: 'https://api.ntouer.workers.dev', staging: origin, stagingApi: 'https://api-staging.ntouer.workers.dev', blockers,
+  requiredBeforeApproval: ['Green GitHub check for this SHA', 'Review migration impact and rollback in docs/RELEASES.md', 'Verify approved ntouer account subdomain and app/api workers.dev targets'],
   changes: git('log', '-5', '--format=%h %s').split('\n'),
   storage: 'Adopt published preferences v1 without transformation; no new server migration. Domain change does not transfer local preferences.',
   releaseProcedure: 'Follow docs/RELEASES.md only after explicit user approval for this SHA.',
-  rollback: 'Keep old Web Worker; record live production versions/config and D1 bookmark before approved deployment. Restore API version AND previous PUBLIC_WEB_ORIGIN. Never drop client or server data.',
+  secretsRequiredAfterApproval: ['api: DISCORD_WEBHOOK_URL', 'api: SESSION_ENCRYPTION_KEY'],
+  rollback: { legacyWeb, legacyApi, url: 'https://ntouer-web.ntouer.workers.dev', steps: ['Keep legacy Workers intact; app/api are first deployments with no previous version.', 'On rollback stop new api Cron and restore legacy ntouer-api Cron (*/15 * * * *).', 'Use legacy Web URL, or approved legacy assets with app service binding pointed to ntouer-api.', 'Do not revert account subdomain or drop client/server data.'] },
 };
 mkdirSync('artifacts', { recursive: true });
 writeFileSync('artifacts/release-plan.json', JSON.stringify(plan, null, 2) + '\n');

@@ -1,33 +1,31 @@
-# 環境分離候選發布準備（尚未批准）
+# 2026-09-08 候選發布準備（尚未批准）
 
-狀態：只部署測試版；正式 API／Web、DNS 與 custom domain 尚未改動。最終候選 SHA 與測試版一致性由 `npm run release:prepare` 記錄。
+正式目標：app.ntouer.workers.dev / api.ntouer.workers.dev；測試版：staging.ntouer.workers.dev / api-staging.ntouer.workers.dev。使用者已核准且完成帳號子網域改名，正式程式仍不部署。stusite.me 方案取消。
 
-發布內容：隔離 staging 資源、公開 Cron 執行證據與告警狀態、Discord 回執驗證、staging-only 故障演練、已發布瀏覽器偏好的無損版本採納、正式發布與 migration 規則。無新增正式 SQL 或 secret；既有 production session key 保持使用。
+候選包含環境隔離、可驗證 Cron／Discord、正式 Git／部署／migration 規則，以及教務已知的選課清單／課表不一致處理。精確候選 SHA、CI 與測試版一致性由 npm run release:prepare 記錄。
 
 ## 已核對的回復基準
 
-2026-09-08 讀取 Cloudflare deployment history：
-
 | 項目 | 基準 |
 | --- | --- |
-| 正式 API Worker | ntouer-api |
+| 舊正式 API | ntouer-api |
 | API version | 770d7643-d1c3-4a29-862a-6f9e965a5231 |
-| 舊 Web Worker | ntouer-web |
-| 舊 Web version | e1fe4f13-49b8-4ac6-bd07-9b0d54e17c1d |
-| 舊入口／PUBLIC_WEB_ORIGIN | https://ntouer-web.tky-kevintang.workers.dev |
-| 新 Web Worker／預定 domain | ntouer / ntouer.stusite.me |
-| 正式 DB | ntouer-sessions；只含加密且短期的 session |
-| 已發布 SQL | migrations/0001_sessions.sql，禁止改寫 |
+| 舊正式 Web | ntouer-web |
+| Web version | e1fe4f13-49b8-4ac6-bd07-9b0d54e17c1d |
+| 帳號改名後的舊入口 | https://ntouer-web.ntouer.workers.dev |
+| 舊正式 Cron | */15 * * * * |
+| 正式 DB／已發布 SQL | ntouer-sessions / 0001_sessions.sql |
 
-核准發布當下再讀一次版本，若與上述不同，更新方案後確認候選。API 回復指定上表 version，核對 vars 回到舊 origin。新 Web 第一次發布沒有舊 version，保留 ntouer-web 作可用舊入口；新域名解除或修復需明確處理，不假設 Worker rollback 自動回退 DNS。
+核准發布當下再讀版本；不同則更新方案。app/api 首次部署没有舊 version，保留上述舊程式／入口作回復。正式新舊 Cron 切換與 service binding 回復見 docs/RELEASES.md。不得為回復本專案而再次改整個帳號子網域。
 
-本次沒有資料轉換，不需還原 D1。未來若需 D1 資料回復，不得意外恢復已撤銷 session；維護窗口內應使登入狀態失效並重新登入。瀏覽器 migration 只增加版本標記；舊版仍使用原 ntouer.preferences.v1，不需要清空偏好。
+本次無 SQL 變動、無學生成績持久化；偏好 v1 僅補版本標記。新 api Worker 需要配置兩個 secrets，尚未執行；不能假設 Worker 改名自動複製 secrets。
 
-## 發布前尚需完成
+## 課表已知異常的處理
 
-- 2026-09-08 測試版唯讀 smoke 登入成功、登出／撤銷成功，但 snapshot 因 `TIMETABLE_CHANGED` 失敗。進一步只讀檢查確認：選課清單有 10 門，課表有 4 節對應的課號／課名不在清單，不能臆填教師或學分。此項是正式發布阻擋；需上游資料一致或有經驗證的協定處理後再跑完整 smoke。公開入口 Cron 健康不解除此阻擋。
-- 網域擁有者將 stusite.me 加入 Cloudflare，核對現有 DNS／MX／TXT，完成註冊商 nameserver 設定並等待 active。目前 OAuth 無新增 zone 權限（HTTP 403），未建立 zone。
-- 使用者核准精確候選 commit、短暫 origin 切換窗口與上列回復方法，才可部署正式 API → Web/custom domain。
-- 網域換 origin 不自動搬移既有 localStorage，需重新登入／設定；舊網址的資料保留。
+此前唯讀驗證發現四個課表格子不在選課清單。使用者確認是教務系統已知問題：修課依選課清單；時段依課表；不一致時沿用登入 session 唯讀查課程詳情，以開課序號或課碼／班別對回選課清單。仍對不上才略過格子並記錄不含個資的結構化異常。
 
-檢查命令與發布後 smoke 步驟見 [RELEASES.md](../docs/RELEASES.md)。本文件不是正式發布紀錄，也不代表發布核准。
+已加入去識別 fixture 與回歸測試：保留無時段的已選課、同一明細去重、錯誤／未選課／歧義時略過、登入過期仍拒絕、格子略過不影響成績／校曆。公開回傳 timetable=partial 與略過數量；不假填教師／學分，也不把無關格子當成已選課。
+
+最終授權 smoke 與 release:prepare 結果另存 artifacts。正式發布仍須使用者對精確 SHA 和回復方案明確確認。
+
+測試版實際驗證：10 門已選課、26 個已知時段、4 個明細仍無法對應的格子略過，115-1 至 113-1 共五學期成績與 47 筆校曆成功；登出撤銷回 401。手機 390px／桌面 1440px 以合成資料確認部分課表提示、無時段已選課仍列入清單。41 個自動測試與四個 Worker dry-run 通過。新 api-staging 的實際 Cron／Discord 再驗證見 docs/monitoring-validation-workers-dev-2026-09-08.json。

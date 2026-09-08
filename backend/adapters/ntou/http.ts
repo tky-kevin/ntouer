@@ -35,11 +35,11 @@ export class AisSession {
     this.transport = transport;
     this.jar = stored ? CookieJar.deserializeSync(stored) : new CookieJar();
   }
-  async request(path: string, fields?: URLSearchParams): Promise<{ url: string; bytes: Uint8Array; type: string }> {
+  async request(path: string, fields?: URLSearchParams, timeoutMs = 20000): Promise<{ url: string; bytes: Uint8Array; type: string }> {
     let url = aisUrl(path), body = fields, method = fields ? 'POST' : 'GET';
     const remaining = this.deadline - Date.now();
     if (remaining <= 0) throw new ProtocolError('UPSTREAM_TIMEOUT');
-    const signal = AbortSignal.timeout(Math.min(20000, remaining));
+    const signal = AbortSignal.timeout(Math.min(timeoutMs, 20000, remaining));
     for (let redirects = 0; redirects < 6; redirects++) {
       const headers = new Headers({ 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36', Accept: 'text/html,image/*' });
       const cookie = await this.jar.getCookieString(url.href); if (cookie) headers.set('Cookie', cookie);
@@ -65,8 +65,8 @@ export class AisSession {
     }
     throw new ProtocolError('TOO_MANY_REDIRECTS');
   }
-  async page(path: string, fields?: URLSearchParams): Promise<AisPage> {
-    const response = await this.request(path, fields);
+  async page(path: string, fields?: URLSearchParams, timeoutMs = 20000): Promise<AisPage> {
+    const response = await this.request(path, fields, timeoutMs);
     if (!response.type.includes('text/html')) throw new ProtocolError('UPSTREAM_CONTENT_CHANGED');
     const charset = /charset\s*=\s*([\w-]+)/i.exec(response.type)?.[1] || 'utf-8';
     return { url: response.url, html: new TextDecoder(charset).decode(response.bytes) };

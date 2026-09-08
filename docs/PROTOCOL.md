@@ -33,3 +33,5 @@ D1 僅存 token 雜湊及 AES-GCM 加密的上游 session；不存密碼。過�
 Snapshot 新增 syncedAt、sessionExpiresAt、calendar 狀態／來源／excludedDates；CampusEvent 支援 endDate 與 sourceUrl。前端手動同步失敗保留上次資料並顯示錯誤，401 或硬到期清除私人畫面。成績／校曆失敗可各自回報 unavailable，不能冒充空資料成功。
 
 Cloudflare 對公開校曆來源曾發生連線失敗；live fetch 失敗時僅允許使用該學期已核對官方副本，delivery=verified-copy，checkedAt 保持實際核對日期，UI 顯示副本及日期。未知學年期仍為 unavailable。
+
+課表對應：選課清單是修課依據，課表只提供時段。對不上時以原 session GET 固定 TKE2240_03.aspx?PKNO 明細，依 M_PKNO、M_COSID、M_GRADE 對回選課清單。年級班別正規化（例如 2年A班 → 2A）；開課序號不能誤用清單的行號「序號」。同一明細每次同步僅查一次，最多八筆、總預算十二秒、單筆四秒；超限、未知、格式變更或歧義只略過該格子並寫結構化原因，登入過期仍中止。enrolledCourses 保留全部已選課，courses 只含可確認的時段，timetable 標示部分結果。不記錄原始頁面或課碼／課名。

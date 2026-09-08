@@ -17,3 +17,7 @@ Cloudflare Cron → scheduled entry → 共用 monitor → 固定 allowlist 的�
 核心自動測試使用 fake fetch／KV，覆盖失敗、恢復、投遞重試、回執與演練隔離，不接觸真實服務。KV 是最終一致儲存，不保證通知 exactly-once；若 webhook 成功後程序在寫 KV 前中斷，可能重複。当前單一 Cron 低頻監測接受此限制，日後有硬性 exactly-once 需求才引入更強協調。
 
 Discord transport 使用 `redirect: manual` 並拒絕非成功狀態，不跟隨轉址。2026-09-08 真實 Worker 演練中，原 `redirect: error` 在發送時拋出 TypeError；改為上述處理後取得實際回執。保留 HTTP／transport／receipt 的固定錯誤分類，禁止記錄含 webhook 的原始錯誤。
+
+2026-09-08 後續帳號子網域經使用者核准改為 ntouer；測試 Worker 改名為 api-staging/staging，舊 ntouer-api-staging Cron 已停用。原演練 JSON 保留當時事實；新名稱驗證另存 monitoring-validation-workers-dev-2026-09-08.json。
+
+既有正式 Cron 亦曾唯讀確認：2026-09-08T06:45:58.066Z，scheduledTime=1788849957000、cron=*/15 * * * *、outcome=ok、version=770d7643-d1c3-4a29-862a-6f9e965a5231，寫入 public-entry healthy/OK。此證據不代表正式 Discord transport 修正已部署；正式程式仍保持原版本。
