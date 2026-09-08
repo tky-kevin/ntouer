@@ -1,4 +1,5 @@
 export type Course = { id: string; code?: string; title: string; room: string; teacher: string; day: number; start: string; end: string; credits: number };
+export type EnrolledCourse = { id: string; code: string; title: string; teacher: string; credits: number; section?: string; openingId?: string };
 export type CampusEvent = { id: string; title: string; date: string; endDate?: string; sourceUrl?: string; start: string; end: string; room: string; category: '校務' | '活動' | '個人'; description: string };
 export type Grade = { code?: string; title: string; credits: number; score: number | null; scoreLabel?: string; type: string };
 export type AcademicSnapshot = {
@@ -6,6 +7,8 @@ export type AcademicSnapshot = {
   referenceDate: string;
   term: { id: string; start: string | null; end: string | null };
   courses: Course[];
+  enrolledCourses?: EnrolledCourse[];
+  timetable?: { status: 'available' | 'partial'; ignoredCells: number; reconciledCells: number };
   calendarEvents: CampusEvent[];
   gradeTerms: Record<string, Grade[]>;
   scheduleSlots?: { label: string; start: string; end: string }[];

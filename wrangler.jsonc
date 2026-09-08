@@ -52,13 +52,13 @@
   ],
   "env": {
     "production": {
-      "name": "ntouer-api",
+      "name": "api",
       "vars": {
         "DATA_SOURCE": "ntou",
         "NTOU_ENTRY_URL": "https://ais.ntou.edu.tw/Default.aspx",
         "NTOU_EXPECTED_MARKERS": "[\"name=\\\"M_PORTAL_LOGIN_ACNT\\\"\",\"name=\\\"LoginPWD\\\"\",\"name=\\\"M_PW2\\\"\",\"name=\\\"__VIEWSTATE\\\"\",\"name=\\\"__EVENTVALIDATION\\\"\",\"id=\\\"LGOIN_BTN\\\"\"]",
         "ALLOWED_ORIGINS": "",
-        "PUBLIC_WEB_ORIGIN": "https://ntouer.stusite.me",
+        "PUBLIC_WEB_ORIGIN": "https://app.ntouer.workers.dev",
         "RELEASE_CHANNEL": "production",
         "RELEASE_SHA": "unreleased"
       },
@@ -94,16 +94,18 @@
             "period": 60
           }
         }
-      ]
+      ],
+      "workers_dev": true,
+      "preview_urls": false
     },
     "staging": {
-      "name": "ntouer-api-staging",
+      "name": "api-staging",
       "vars": {
         "DATA_SOURCE": "ntou",
         "NTOU_ENTRY_URL": "https://ais.ntou.edu.tw/Default.aspx",
         "NTOU_EXPECTED_MARKERS": "[\"name=\\\"M_PORTAL_LOGIN_ACNT\\\"\",\"name=\\\"LoginPWD\\\"\",\"name=\\\"M_PW2\\\"\",\"name=\\\"__VIEWSTATE\\\"\",\"name=\\\"__EVENTVALIDATION\\\"\",\"id=\\\"LGOIN_BTN\\\"\"]",
         "ALLOWED_ORIGINS": "",
-        "PUBLIC_WEB_ORIGIN": "https://ntouer-staging.tky-kevintang.workers.dev",
+        "PUBLIC_WEB_ORIGIN": "https://staging.ntouer.workers.dev",
         "RELEASE_CHANNEL": "staging",
         "RELEASE_SHA": "unreleased"
       },
@@ -139,7 +141,9 @@
             "period": 60
           }
         }
-      ]
+      ],
+      "workers_dev": true,
+      "preview_urls": false
     }
   }
 }

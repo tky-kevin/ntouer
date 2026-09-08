@@ -31,7 +31,7 @@ export async function checkProtocol(entryUrl: string, markersJson: string, trans
   } catch { return result('unhealthy', 'NETWORK_OR_TIMEOUT'); }
 }
 
-export type MonitorRun = { trigger: 'cloudflare-cron' | 'node-timer' | 'manual'; scheduledAt?: string; cron?: string };
+export type MonitorRun = { trigger: 'cloudflare-cron' | 'node-timer' | 'manual'; scheduledAt?: string; cron?: string; release?: string };
 export type MonitorState = { run?: MonitorRun & { id: string; completedAt: string }; lastNotification?: { kind: 'incident' | 'recovery'; messageId: string; sentAt: string }; history?: { runId: string; at: string; status: string; failures: number; alert: string | null; messageId?: string }[]; check: ProtocolCheck; failures: number; incident: boolean; notifiedAt: string | null; delivery: 'pending' | 'sent' | 'not_configured' };
 // Narrow the storage port to the operations used here; the runtime KV binding satisfies it.
 export type MonitorEnvironment = { NTOU_ENTRY_URL: string; NTOU_EXPECTED_MARKERS: string; DISCORD_WEBHOOK_URL: string; RELEASE_CHANNEL?: string; DRILL_ID?: string } & {

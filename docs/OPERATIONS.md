@@ -14,7 +14,7 @@ Production secrets：DISCORD_WEBHOOK_URL、SESSION_ENCRYPTION_KEY，使用 wrang
 
 npm run types、npm run check，再執行兩個 Worker deploy --dry-run。npm run deploy 只部署測試版 API → Web；正式版依 docs/RELEASES.md 準備並等待核准。CI 只驗證，不持有 Cloudflare token。
 
-驗證 Web、manifest、SW、/api/v1/health、/api/v1/status。node scripts/smoke-auth.mjs https://ntouer-web.tky-kevintang.workers.dev 使用本機授權帳密，僅輸出狀態與筆數，驗證登入、同步、登出及撤銷。避免頻繁執行造成學校帳號限流。
+驗證 Web、manifest、SW、/api/v1/health、/api/v1/status。node scripts/smoke-auth.mjs https://ntouer-web.ntouer.workers.dev 使用本機授權帳密，僅輸出狀態與筆數，驗證登入、同步、登出及撤銷。避免頻繁執行造成學校帳號限流。
 
 公開入口 URL 與六個標記已設定，Discord secret 已配置並實際送測成功。排程結果尚未到達或過期時 stale=true；authenticatedProtocol 為 on_demand，不代表排程登入監測。
 
@@ -26,7 +26,7 @@ npm run types、npm run check，再執行兩個 Worker deploy --dry-run。npm ru
 
 私人 repo tky-kevin/ntouer，main 已啟用分支保護：PR、必要 check、嚴格更新、禁止 force push／刪除、包含管理員。核准數為零。CI 檢查架構邊界、測試、TypeScript、PWA build、API／Web dry-run。規則另見 AGENTS.md、CODEOWNERS 與 PR template。
 
-真實資料閉環 smoke：node scripts/smoke-auth.mjs https://ntouer-web.tky-kevintang.workers.dev --require-complete，確認課表、非空成績、校曆、登入期限與登出撤銷。僅用已授權且確有成績的測試帳號執行。
+真實資料閉環 smoke：node scripts/smoke-auth.mjs https://ntouer-web.ntouer.workers.dev --require-complete，確認課表、非空成績、校曆、登入期限與登出撤銷。僅用已授權且確有成績的測試帳號執行。
 
 校曆備援：backend/adapters/calendar-copy.ts 是 2026-09-08 核對的公開校曆副本。更新時從 CALENDAR_URL 下載公開表格、核對公告修訂、以 parseCalendar 產生各學期內容，更新 checkedAt 並經 PR／測試部署；不要在未重新核對時只改日期。來源可達時優先 live；失敗時顯示副本來源與日期，不宣稱即時。新學年須更新 URL、fixture 與副本，禁止將舊事件平移年份。
 

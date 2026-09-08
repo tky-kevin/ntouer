@@ -27,7 +27,7 @@
   },
   "env": {
     "production": {
-      "name": "ntouer",
+      "name": "app",
       "assets": {
         "directory": "../dist",
         "binding": "ASSETS",
@@ -40,18 +40,14 @@
       "services": [
         {
           "binding": "API",
-          "service": "ntouer-api"
+          "service": "api"
         }
       ],
-      "routes": [
-        {
-          "pattern": "ntouer.stusite.me",
-          "custom_domain": true
-        }
-      ]
+      "workers_dev": true,
+      "preview_urls": false
     },
     "staging": {
-      "name": "ntouer-staging",
+      "name": "staging",
       "assets": {
         "directory": "../dist-staging",
         "binding": "ASSETS",
@@ -64,9 +60,11 @@
       "services": [
         {
           "binding": "API",
-          "service": "ntouer-api-staging"
+          "service": "api-staging"
         }
-      ]
+      ],
+      "workers_dev": true,
+      "preview_urls": false
     }
   }
 }

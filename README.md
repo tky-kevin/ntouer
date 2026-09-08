@@ -58,13 +58,17 @@ npm run dev:full # 正式 build + Workers 本機服務
 - [教務協定開發與 API](docs/PROTOCOL.md)
 - [部署與維運](docs/OPERATIONS.md)
 
-`npm run check` 執行架構邊界、測試與建置；`npm run deploy` 依序部署 Cloudflare API 與 Web。
+`npm run check` 執行架構邊界、已發布 migration 基線、測試與建置；`npm run deploy` 只部署測試版 API → Web。正式版使用 `npm run release:prepare` 準備候選，取得使用者確認後才能發布；見 [發布與回復規則](docs/RELEASES.md)。
 
 ## 線上版本
 
-- PWA：https://ntouer-web.tky-kevintang.workers.dev
+- 測試 Web：https://staging.ntouer.workers.dev
+- 測試 API：https://api-staging.ntouer.workers.dev
+- 正式 Web：https://app.ntouer.workers.dev（程式尚待核准發布）
+- 正式 API：https://api.ntouer.workers.dev（程式尚待核准發布）
+- 既有正式入口：https://ntouer-web.ntouer.workers.dev（切換前保留）
 - 私人 GitHub：https://github.com/tky-kevin/ntouer
 
-正式登入與示範模式分開；公開入口探測及 Discord 已配置。詳見部署與協定文件。
+正式登入與示範模式分開。測試版已完成 [真實 Cron／Discord 演練](docs/monitoring-validation-2026-09-08.md)，僅覆蓋公開入口；正式版監測修正仍待核准部署。選課清單是修課依據；無法對應的課表格子經同 session 課程明細核對後才略過，回傳部分課表狀態。候選驗證見 [候選狀態與回復基準](releases/2026-09-08-preparation.md)。
 
 Node 薄 runtime 可執行 npm run dev:node；範圍、設定與尚未支援項目見 [Runtime 文件](docs/RUNTIMES.md)。

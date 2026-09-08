@@ -68,7 +68,7 @@ export async function handleRequest(request: Request, env: Runtime, context: { c
         if (!lock) return error('RATE_LIMITED', '資料正在同步，請稍後重試', 429);
         const ais = new AisSession(fetch, stored.cookies);
         try {
-          const snapshot = await academicSnapshot(ais, stored.username);
+          const snapshot = await academicSnapshot(ais, stored.username, requestId);
           await env.sessions.update(tokenHash, await seal({ username: stored.username, cookies: await ais.jar.serialize() }, env.SESSION_ENCRYPTION_KEY));
           return json({ ...snapshot, sessionExpiresAt: new Date(stored.expiresAt * 1000).toISOString() });
         } catch (failure) {

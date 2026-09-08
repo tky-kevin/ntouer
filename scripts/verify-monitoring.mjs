@@ -5,7 +5,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 if (!process.argv.includes('--staging')) throw new Error('Use --staging; production drills are forbidden.');
 const config = JSON.parse(readFileSync('wrangler.jsonc', 'utf8')).env.staging;
-if (config.name !== 'ntouer-api-staging') throw new Error('Unexpected staging target');
+if (config.name !== 'api-staging') throw new Error('Unexpected staging target');
+const health = await fetch(config.vars.PUBLIC_WEB_ORIGIN + '/api/v1/health').then(response => response.json());
+const release = health.data?.release;
 const cli = (...args) => execFileSync(process.execPath, ['node_modules/wrangler/bin/wrangler.js', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const { token } = JSON.parse(cli('auth', 'token', '--json'));
 const base = `https://api.cloudflare.com/client/v4/accounts/558c473a0afeb040dbb573dced160d50/storage/kv/namespaces/${config.kv_namespaces[0].id}/values/`;
@@ -26,7 +28,7 @@ async function receipt(id, kind) {
   return true;
 }
 let lastId;
-const report = { environment: 'staging', startedAt: new Date().toISOString(), scope: 'public-entry', steps: [] };
+const report = { environment: 'staging', worker: config.name, release, startedAt: new Date().toISOString(), scope: 'public-entry', steps: [] };
 async function waitFor(label, predicate, timeout = 6 * 60_000) {
   const end = Date.now() + timeout;
   while (Date.now() < end) {
@@ -35,6 +37,7 @@ async function waitFor(label, predicate, timeout = 6 * 60_000) {
       lastId = value.run.id;
       console.log(JSON.stringify({ phase: label, at: value.check.checkedAt, trigger: value.run.trigger, status: value.check.status, failures: value.failures }));
       if (value.run.trigger !== 'cloudflare-cron') throw new Error('Expected real Cloudflare Cron');
+      if (value.run.release !== release) { if (label === 'baseline') { await sleep(15_000); continue; } throw new Error('Unexpected scheduled release; check legacy Cron retirement'); }
       if (predicate(value)) {
         report.steps.push({ phase: label, run: value.run, check: value.check, failures: value.failures, delivery: value.delivery });
         return value;
