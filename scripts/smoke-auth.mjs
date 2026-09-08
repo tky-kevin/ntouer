@@ -12,7 +12,7 @@ const cookie = login.headers.get('Set-Cookie')?.split(';')[0];
 try {
   const snapshot = await fetch(base + '/api/v1/snapshot', { headers: { Cookie: cookie }, signal: AbortSignal.timeout(120000) });
   const data = await snapshot.json();
-  console.log(JSON.stringify({ step: 'snapshot', status: snapshot.status, code: data.error?.code, source: data.data?.source, meetings: data.data?.courses?.length, slots: data.data?.scheduleSlots?.length, gradesStatus: data.data?.gradesStatus, gradeTerms: Object.keys(data.data?.gradeTerms || {}), calendarStatus: data.data?.calendar?.status, calendarEvents: data.data?.calendarEvents?.length, hasSessionExpiry: Boolean(data.data?.sessionExpiresAt) }));
+  console.log(JSON.stringify({ step: 'snapshot', status: snapshot.status, code: data.error?.code, source: data.data?.source, meetings: data.data?.courses?.length, slots: data.data?.scheduleSlots?.length, gradesStatus: data.data?.gradesStatus, gradeTerms: Object.keys(data.data?.gradeTerms || {}), calendarStatus: data.data?.calendar?.status, calendarEvents: data.data?.calendarEvents?.length, calendarDelivery: data.data?.calendar?.delivery, hasSessionExpiry: Boolean(data.data?.sessionExpiresAt) }));
   if (!snapshot.ok || data.data.source !== 'ntou' || process.argv.includes('--require-complete') && (data.data.gradesStatus !== 'available' || data.data.calendar?.status !== 'available' || !data.data.sessionExpiresAt)) process.exitCode = 1;
 } finally {
   const logout = await fetch(base + '/api/v1/auth/logout', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: '{}' });

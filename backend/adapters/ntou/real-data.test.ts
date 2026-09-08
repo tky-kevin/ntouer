@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {URL} from 'node:url';
-import {parseCalendar,fetchCalendar} from '../calendar.ts';
+import {parseCalendar,fetchCalendar,loadCalendar} from '../calendar.ts';
 import {parseGrades,loadGradeDetail} from './grades.ts';
 import {AisSession} from './http.ts';
 const grades=readFileSync(new URL('../../fixtures/ntou-grades.html',import.meta.url),'utf8');
@@ -38,4 +38,11 @@ test('official calendar spans semesters, month ranges and explicit class suspens
 test('calendar fetch rejects non-HTML and status failures rather than claiming empty calendar',async()=>{
  await assert.rejects(fetchCalendar('115-1',async()=>new Response('oops',{status:503})),/CALENDAR_UNAVAILABLE/);
  await assert.rejects(fetchCalendar('115-1',async()=>new Response('{}',{headers:{'Content-Type':'application/json'}})),/CALENDAR_UNAVAILABLE/);
+});
+
+test('calendar fallback has explicit provenance and never applies to an unreviewed term', async()=>{
+ const down:typeof fetch=async()=>{throw new Error('offline');};
+ const copy=await loadCalendar('115-1',down);assert.equal(copy?.delivery,'verified-copy');assert.equal(copy?.checkedAt.slice(0,10),'2026-09-08');
+ assert.equal(await loadCalendar('116-1',down),null);
+ const live=await loadCalendar('115-1',async()=>new Response(calendar,{headers:{'content-type':'text/html'}}));assert.equal(live?.delivery,'live');
 });

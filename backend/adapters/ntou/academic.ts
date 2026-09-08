@@ -1,6 +1,6 @@
 import { parseGrades, queryGrades } from './grades.ts';
 export { parseGrades } from './grades.ts';
-import { fetchCalendar } from '../calendar.ts';
+import { loadCalendar } from '../calendar.ts';
 import { load } from 'cheerio';
 import type { AcademicSnapshot, Course } from '../../../packages/contracts/index.ts';
 import { AisSession, ProtocolError } from './http.ts';
@@ -65,9 +65,9 @@ export async function academicSnapshot(session: AisSession, username: string): P
   } catch (error) {
     if (error instanceof ProtocolError && ['SESSION_EXPIRED', 'STUDENT_IDENTITY_MISMATCH'].includes(error.code)) throw error;
   }
-  const calendar = await fetchCalendar(`${year}-${semester}`).catch(() => null);
+  const calendar = await loadCalendar(`${year}-${semester}`);
   const referenceDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   return { source: 'ntou', referenceDate, term: { id: `${year}-${semester}`, start: calendar?.start ?? null, end: calendar?.end ?? null }, courses: schedule.courses,
-    syncedAt: new Date().toISOString(), calendar: calendar ? { status: 'available', sourceUrl: calendar.sourceUrl, checkedAt: calendar.checkedAt, excludedDates: calendar.excludedDates } : { status: 'unavailable', excludedDates: [] },
+    syncedAt: new Date().toISOString(), calendar: calendar ? { status: 'available', delivery: calendar.delivery, sourceUrl: calendar.sourceUrl, checkedAt: calendar.checkedAt, excludedDates: calendar.excludedDates } : { status: 'unavailable', excludedDates: [] },
     calendarEvents: calendar?.events ?? [], gradeTerms: grades.terms, gradesStatus: grades.status, scheduleSlots: schedule.slots };
 }

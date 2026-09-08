@@ -1,3 +1,4 @@
+import { calendarCopies } from './calendar-copy.ts';
 import { load } from 'cheerio';
 import type { CampusEvent } from '../../packages/contracts/index.ts';
 import { ProtocolError, readLimited } from './ntou/http.ts';
@@ -53,6 +54,16 @@ export function parseCalendar(html: string, term: string): SchoolCalendar {
 }
 export async function fetchCalendar(term:string, transport:typeof fetch=fetch) {
   const response=await transport(CALENDAR_URL,{redirect:'error',signal:AbortSignal.timeout(10000)});
-  if(!response.ok || !response.headers.get('content-type')?.includes('text/html')) { await response.body?.cancel();throw new ProtocolError('CALENDAR_UNAVAILABLE'); }
+  if(!response.ok || !response.headers.get('content-type')?.includes('text/html')) { await response.body?.cancel();throw new ProtocolError(`CALENDAR_UNAVAILABLE_${response.status}`); }
   return parseCalendar(new TextDecoder().decode(await readLimited(response)),term);
+}
+
+export async function loadCalendar(term: string, transport: typeof fetch = fetch): Promise<(SchoolCalendar & { delivery: 'live' | 'verified-copy' }) | null> {
+  try { return { ...await fetchCalendar(term, transport), delivery: 'live' }; }
+  catch (error) {
+    const copy = calendarCopies[term];
+    console.warn(JSON.stringify({ event: 'calendar_fetch_failed', code: error instanceof ProtocolError ? error.code : 'CALENDAR_NETWORK_ERROR', fallback: Boolean(copy) }));
+    // Only explicitly reviewed terms may use a bundled copy; never project it into another year.
+    return copy ? { ...structuredClone(copy), delivery: 'verified-copy' } : null;
+  }
 }

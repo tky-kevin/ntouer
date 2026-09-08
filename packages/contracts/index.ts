@@ -11,7 +11,7 @@ export type AcademicSnapshot = {
   scheduleSlots?: { label: string; start: string; end: string }[];
   syncedAt?: string;
   sessionExpiresAt?: string;
-  calendar?: { status: 'available' | 'unavailable'; sourceUrl?: string; checkedAt?: string; excludedDates: string[] };
+  calendar?: { status: 'available' | 'unavailable'; delivery?: 'live' | 'verified-copy'; sourceUrl?: string; checkedAt?: string; excludedDates: string[] };
   gradesStatus?: 'available' | 'no_records_returned' | 'unavailable';
 };
 export type ApiErrorCode = 'NOT_FOUND' | 'METHOD_NOT_ALLOWED' | 'UPSTREAM_NOT_CONFIGURED' | 'INTERNAL_ERROR' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'INVALID_REQUEST' | 'RATE_LIMITED' | 'LOGIN_REJECTED' | 'CAPTCHA_FAILED' | 'UPSTREAM_UNAVAILABLE';

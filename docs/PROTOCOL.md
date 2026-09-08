@@ -31,3 +31,5 @@ D1 僅存 token 雜湊及 AES-GCM 加密的上游 session；不存密碼。過�
 開發 trace 只放 ignored artifacts，測試 fixture 必須合成或去識別。禁止提交帳密、學號、Cookie、原始頁面；成績 fixture 使用實測版型與合成內容，校曆 fixture 僅含公開資料。
 
 Snapshot 新增 syncedAt、sessionExpiresAt、calendar 狀態／來源／excludedDates；CampusEvent 支援 endDate 與 sourceUrl。前端手動同步失敗保留上次資料並顯示錯誤，401 或硬到期清除私人畫面。成績／校曆失敗可各自回報 unavailable，不能冒充空資料成功。
+
+Cloudflare 對公開校曆來源曾發生連線失敗；live fetch 失敗時僅允許使用該學期已核對官方副本，delivery=verified-copy，checkedAt 保持實際核對日期，UI 顯示副本及日期。未知學年期仍為 unavailable。
