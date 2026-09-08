@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "ntouer-api",
+  "name": "ntouer-api-local",
   "main": "backend/index.ts",
   "compatibility_date": "2026-09-07",
   "compatibility_flags": [
@@ -11,18 +11,18 @@
     "NTOU_ENTRY_URL": "https://ais.ntou.edu.tw/Default.aspx",
     "NTOU_EXPECTED_MARKERS": "[\"name=\\\"M_PORTAL_LOGIN_ACNT\\\"\",\"name=\\\"LoginPWD\\\"\",\"name=\\\"M_PW2\\\"\",\"name=\\\"__VIEWSTATE\\\"\",\"name=\\\"__EVENTVALIDATION\\\"\",\"id=\\\"LGOIN_BTN\\\"\"]",
     "ALLOWED_ORIGINS": "",
-    "PUBLIC_WEB_ORIGIN": "https://ntouer-web.tky-kevintang.workers.dev"
+    "PUBLIC_WEB_ORIGIN": "http://127.0.0.1:5173",
+    "RELEASE_CHANNEL": "local",
+    "RELEASE_SHA": "unreleased"
   },
   "kv_namespaces": [
     {
       "binding": "MONITOR",
-      "id": "360e15b463b847d7b2c621b1830f5523"
+      "id": "85e0f68c379f4e359130461a12b1b518"
     }
   ],
   "triggers": {
-    "crons": [
-      "*/15 * * * *"
-    ]
+    "crons": []
   },
   "observability": {
     "enabled": true,
@@ -35,19 +35,111 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "ntouer-sessions",
-      "database_id": "096d0a92-aca0-404b-9392-b5a7dc3c2419",
+      "database_name": "ntouer-sessions-staging",
+      "database_id": "4a20205e-3263-45d3-ae55-ed113aa9323c",
       "migrations_dir": "migrations"
     }
   ],
   "ratelimits": [
     {
       "name": "LOGIN_LIMITER",
-      "namespace_id": "1001",
+      "namespace_id": "1002",
       "simple": {
         "limit": 5,
         "period": 60
       }
     }
-  ]
+  ],
+  "env": {
+    "production": {
+      "name": "ntouer-api",
+      "vars": {
+        "DATA_SOURCE": "ntou",
+        "NTOU_ENTRY_URL": "https://ais.ntou.edu.tw/Default.aspx",
+        "NTOU_EXPECTED_MARKERS": "[\"name=\\\"M_PORTAL_LOGIN_ACNT\\\"\",\"name=\\\"LoginPWD\\\"\",\"name=\\\"M_PW2\\\"\",\"name=\\\"__VIEWSTATE\\\"\",\"name=\\\"__EVENTVALIDATION\\\"\",\"id=\\\"LGOIN_BTN\\\"\"]",
+        "ALLOWED_ORIGINS": "",
+        "PUBLIC_WEB_ORIGIN": "https://ntouer.stusite.me",
+        "RELEASE_CHANNEL": "production",
+        "RELEASE_SHA": "unreleased"
+      },
+      "kv_namespaces": [
+        {
+          "binding": "MONITOR",
+          "id": "360e15b463b847d7b2c621b1830f5523"
+        }
+      ],
+      "triggers": {
+        "crons": [
+          "*/15 * * * *"
+        ]
+      },
+      "ai": {
+        "binding": "AI",
+        "remote": true
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "ntouer-sessions",
+          "database_id": "096d0a92-aca0-404b-9392-b5a7dc3c2419",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "ratelimits": [
+        {
+          "name": "LOGIN_LIMITER",
+          "namespace_id": "1001",
+          "simple": {
+            "limit": 5,
+            "period": 60
+          }
+        }
+      ]
+    },
+    "staging": {
+      "name": "ntouer-api-staging",
+      "vars": {
+        "DATA_SOURCE": "ntou",
+        "NTOU_ENTRY_URL": "https://ais.ntou.edu.tw/Default.aspx",
+        "NTOU_EXPECTED_MARKERS": "[\"name=\\\"M_PORTAL_LOGIN_ACNT\\\"\",\"name=\\\"LoginPWD\\\"\",\"name=\\\"M_PW2\\\"\",\"name=\\\"__VIEWSTATE\\\"\",\"name=\\\"__EVENTVALIDATION\\\"\",\"id=\\\"LGOIN_BTN\\\"\"]",
+        "ALLOWED_ORIGINS": "",
+        "PUBLIC_WEB_ORIGIN": "https://ntouer-staging.tky-kevintang.workers.dev",
+        "RELEASE_CHANNEL": "staging",
+        "RELEASE_SHA": "unreleased"
+      },
+      "kv_namespaces": [
+        {
+          "binding": "MONITOR",
+          "id": "85e0f68c379f4e359130461a12b1b518"
+        }
+      ],
+      "triggers": {
+        "crons": [
+          "* * * * *"
+        ]
+      },
+      "ai": {
+        "binding": "AI",
+        "remote": true
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "ntouer-sessions-staging",
+          "database_id": "4a20205e-3263-45d3-ae55-ed113aa9323c",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "ratelimits": [
+        {
+          "name": "LOGIN_LIMITER",
+          "namespace_id": "1002",
+          "simple": {
+            "limit": 5,
+            "period": 60
+          }
+        }
+      ]
+    }
+  }
 }

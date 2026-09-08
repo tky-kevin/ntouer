@@ -1,0 +1,7 @@
+{
+  "clientVersion": 1,
+  "clientKey": "ntouer.preferences.v1",
+  "serverMigrations": {
+    "migrations/0001_sessions.sql": "32130ff9f9c62c4a19088ad34cb66b290f81fcf4bb46bf749f1a39f3399ccc2e"
+  }
+}

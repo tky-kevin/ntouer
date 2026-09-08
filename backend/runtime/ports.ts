@@ -12,6 +12,7 @@ export interface SessionStore {
   prune(now: number): Promise<void>;
 }
 export type Runtime = MonitorEnvironment & {
+  RELEASE_SHA?: string;
   DATA_SOURCE: string;
   ALLOWED_ORIGINS: string;
   PUBLIC_WEB_ORIGIN?: string;

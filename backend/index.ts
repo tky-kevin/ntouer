@@ -1,8 +1,8 @@
 import { handleRequest } from './api.ts';
-import { cloudflareRuntime } from './runtime/cloudflare/index.ts';
+import { cloudflareRuntime, scheduledRuntime } from './runtime/cloudflare/index.ts';
 import { runScheduled } from './scheduled.ts';
 export { handleRequest };
 export default {
   fetch(request, env) { return handleRequest(request, cloudflareRuntime(env), { clientIp: request.headers.get('CF-Connecting-IP') || 'unknown' }); },
-  scheduled(_event, env) { return runScheduled(cloudflareRuntime(env)); },
+  async scheduled(event, env) { return runScheduled(await scheduledRuntime(env), { trigger: 'cloudflare-cron', cron: event.cron, scheduledAt: new Date(event.scheduledTime).toISOString() }); },
 } satisfies ExportedHandler<ApiEnv>;

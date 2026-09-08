@@ -7,4 +7,4 @@ import './design-system/tokens.css';
 import './styles.css';
 import './design-system/controls.css';
 import { Bootstrap } from './Bootstrap';
-createRoot(document.getElementById('root')!).render(<React.StrictMode><Bootstrap /></React.StrictMode>);
+createRoot(document.getElementById('root')!).render(<React.StrictMode><>{import.meta.env.MODE === 'staging' && <aside className="release-banner">測試版 · 資料可能重建</aside>}<Bootstrap /></></React.StrictMode>);

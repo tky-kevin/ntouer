@@ -1,3 +1,4 @@
+import { preferences } from './storage.ts';
 // Platform capabilities are injected at the composition root; UI never imports native plugins.
 export type CapabilityResult = 'unsupported' | 'granted' | 'denied';
 export interface PlatformServices {
@@ -8,7 +9,7 @@ export interface PlatformServices {
 }
 export const platform: PlatformServices = {
   kind: 'web',
-  preferences: { get: key => localStorage.getItem(key), set: (key, value) => localStorage.setItem(key, value) },
+  preferences: { get: key => preferences(localStorage).get(key), set: (key, value) => preferences(localStorage).set(key, value) },
   // Push registration and native scheduling will be implemented with their own adapters.
   notifications: { requestPermission: async () => 'unsupported' },
   backgroundSync: { schedule: async () => 'unsupported' },

@@ -23,11 +23,18 @@ export async function handleRequest(request: Request, env: Runtime, context: { c
   if (authRoute && (origin && origin !== url.origin && origin !== env.PUBLIC_WEB_ORIGIN && !allowed.includes(origin) || !request.headers.get('Content-Type')?.startsWith('application/json'))) return error('FORBIDDEN', '請求來源不符', 403);
   try {
     switch (url.pathname) {
-      case '/api/v1/health': return json({ status: 'ok', service: 'ntouer-api' });
+      case '/api/v1/health': return json({ status: 'ok', service: 'ntouer-api', channel: env.RELEASE_CHANNEL || 'local', release: env.RELEASE_SHA || 'local' });
       case '/api/v1/status': {
         const state = await env.MONITOR.get('protocol:v1', 'json');
         const stale = !state || Date.now() - Date.parse(state.check.checkedAt) > 45 * 60 * 1000;
-        return json({ protocol: state?.check ?? { status: 'not_configured', scope: 'public-entry' }, stale, authenticatedProtocol: 'on_demand', notificationsConfigured: Boolean(env.DISCORD_WEBHOOK_URL) });
+        return json({
+          channel: env.RELEASE_CHANNEL || 'local', lastRun: state?.run ?? null,
+          consecutiveFailures: state?.failures ?? 0, incident: state?.incident ?? false,
+          notification: { delivery: state?.delivery ?? 'not_configured', lastSentAt: state?.notifiedAt ?? null, kind: state?.lastNotification?.kind ?? null },
+          coverage: { publicEntry: true, login: false, timetable: false, grades: false },
+          protocol: state?.check ?? { status: 'not_configured', scope: 'public-entry' },
+          stale, authenticatedProtocol: 'on_demand', notificationsConfigured: Boolean(env.DISCORD_WEBHOOK_URL),
+        });
       }
       case '/api/v1/demo': return json(await demoAdapter.snapshot());
       case '/api/v1/auth/login': {

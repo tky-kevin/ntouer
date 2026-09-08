@@ -1,0 +1,119 @@
+{
+  "environment": "staging",
+  "startedAt": "2026-09-08T06:28:20.519Z",
+  "scope": "public-entry",
+  "steps": [
+    {
+      "phase": "baseline",
+      "run": {
+        "trigger": "cloudflare-cron",
+        "cron": "* * * * *",
+        "scheduledAt": "2026-09-08T06:27:57.000Z",
+        "id": "7824db9e-9285-4f78-9709-911ddb7c8358",
+        "completedAt": "2026-09-08T06:27:59.400Z"
+      },
+      "check": {
+        "status": "healthy",
+        "code": "OK",
+        "checkedAt": "2026-09-08T06:27:58.414Z",
+        "scope": "public-entry"
+      },
+      "failures": 0,
+      "delivery": "sent"
+    },
+    {
+      "phase": "first-failure",
+      "run": {
+        "trigger": "cloudflare-cron",
+        "cron": "* * * * *",
+        "scheduledAt": "2026-09-08T06:29:57.000Z",
+        "id": "3dd111ae-6ce4-4bf1-b00b-2457842f1322",
+        "completedAt": "2026-09-08T06:29:58.417Z"
+      },
+      "check": {
+        "status": "unhealthy",
+        "code": "PROTOCOL_MARKERS_CHANGED",
+        "checkedAt": "2026-09-08T06:29:58.417Z",
+        "scope": "public-entry"
+      },
+      "failures": 1,
+      "delivery": "sent"
+    },
+    {
+      "phase": "incident",
+      "run": {
+        "trigger": "cloudflare-cron",
+        "cron": "* * * * *",
+        "scheduledAt": "2026-09-08T06:30:57.000Z",
+        "id": "86921881-8c9b-4960-9e7e-4e9b411c3d5c",
+        "completedAt": "2026-09-08T06:30:58.342Z"
+      },
+      "check": {
+        "status": "unhealthy",
+        "code": "PROTOCOL_MARKERS_CHANGED",
+        "checkedAt": "2026-09-08T06:30:58.024Z",
+        "scope": "public-entry"
+      },
+      "failures": 2,
+      "delivery": "sent"
+    },
+    {
+      "phase": "suppressed-repeat",
+      "run": {
+        "trigger": "cloudflare-cron",
+        "cron": "* * * * *",
+        "scheduledAt": "2026-09-08T06:31:57.000Z",
+        "id": "4dd6c312-d0a1-4dd0-9089-5b6507539c5f",
+        "completedAt": "2026-09-08T06:31:58.184Z"
+      },
+      "check": {
+        "status": "unhealthy",
+        "code": "PROTOCOL_MARKERS_CHANGED",
+        "checkedAt": "2026-09-08T06:31:58.184Z",
+        "scope": "public-entry"
+      },
+      "failures": 3,
+      "delivery": "sent"
+    },
+    {
+      "phase": "recovery",
+      "run": {
+        "trigger": "cloudflare-cron",
+        "cron": "* * * * *",
+        "scheduledAt": "2026-09-08T06:33:57.000Z",
+        "id": "f54a5e7e-826a-4791-b859-02964c198ec2",
+        "completedAt": "2026-09-08T06:33:58.513Z"
+      },
+      "check": {
+        "status": "healthy",
+        "code": "OK",
+        "checkedAt": "2026-09-08T06:33:58.242Z",
+        "scope": "public-entry"
+      },
+      "failures": 0,
+      "delivery": "sent"
+    },
+    {
+      "phase": "stable",
+      "run": {
+        "trigger": "cloudflare-cron",
+        "cron": "* * * * *",
+        "scheduledAt": "2026-09-08T06:34:57.000Z",
+        "id": "06a438b5-a06c-4a2b-9b01-34825388f3ca",
+        "completedAt": "2026-09-08T06:34:58.052Z"
+      },
+      "check": {
+        "status": "healthy",
+        "code": "OK",
+        "checkedAt": "2026-09-08T06:34:58.052Z",
+        "scope": "public-entry"
+      },
+      "failures": 0,
+      "delivery": "sent"
+    }
+  ],
+  "incidentReceiptVerified": true,
+  "recoveryReceiptVerified": true,
+  "completedAt": "2026-09-08T06:35:38.735Z",
+  "result": "passed"
+}
