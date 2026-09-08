@@ -41,6 +41,7 @@ try:
                     fields['QUERY_TYPE'] = 'RB_TYPE_3'
             page = ais.request('POST', page.url, data=fields)
             if '/GRD/' in page.url:
+                (target / 'grade-query.html').write_text(page.text, encoding='utf-8')
                 soup = parse_html(page.text)
                 detail = soup.select_one('#DataGrid td[onclick]')
                 if not detail or credentials['username'].upper() not in detail.get('onclick', '').upper():
@@ -48,6 +49,11 @@ try:
                 scripts = '\n'.join(s.get_text() for s in soup.select('script'))
                 viewpage = re.search(r"viewpage\s*=\s*['\"]([^'\"]+)", scripts)
                 page = ais.request('POST', urljoin(page.url, viewpage[1]), data={'Mode': 'DETAIL', 'STNO': credentials['username'].upper(), 'QUERY_TYPE': '3' if '--all' in sys.argv else '1', 'QUERY_VALUE': '1142'})
+        if page is not None and '/GRD/' in page.url and '--query' in sys.argv:
+            fields = form_fields(parse_html(page.text))
+            fields['__EVENTTARGET'] = 'ReQuery'
+            fields['__EVENTARGUMENT'] = ''
+            page = ais.request('POST', page.url, data=fields)
         (target / 'selected.html').write_text(page.text, encoding='utf-8')
         soup = parse_html(page.text)
         print(json.dumps({'path': urlparse(page.url).path, 'forms': form_inventory(page.text),

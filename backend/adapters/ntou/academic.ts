@@ -1,6 +1,9 @@
+import { parseGrades, queryGrades } from './grades.ts';
+export { parseGrades } from './grades.ts';
+import { loadCalendar } from '../calendar.ts';
 import { load } from 'cheerio';
-import type { AcademicSnapshot, Course, Grade } from '../../../packages/contracts/index.ts';
-import { AisSession, ProtocolError, aisUrl } from './http.ts';
+import type { AcademicSnapshot, Course } from '../../../packages/contracts/index.ts';
+import { AisSession, ProtocolError } from './http.ts';
 import { formFields, requireAuthenticated } from './forms.ts';
 import { openMenu } from './menu.ts';
 
@@ -44,15 +47,6 @@ export function parseSchedule(html: string, list: ReturnType<typeof parseCourseL
   }
   return { courses, slots };
 }
-export function parseGrades(html: string, username: string): { terms: Record<string, Grade[]>; status: NonNullable<AcademicSnapshot['gradesStatus']> } {
-  const $ = load(html);
-  if ($('#M_STNO').text().trim().toUpperCase() !== username.toUpperCase()) throw new ProtocolError('STUDENT_IDENTITY_MISMATCH');
-  // This authorized account currently returns no grade grid. Do not invent rows or a parser
-  // for unobserved score columns. Fail explicitly when a nonempty layout is encountered.
-  if ($('.dataTables_wrapper table').length) return { terms: {}, status: 'unavailable' };
-  if (!$('#M_AVG_MARK').length || !$('#M_CRD').length) throw new ProtocolError('GRADES_CHANGED');
-  return { terms: {}, status: 'no_records_returned' };
-}
 export async function academicSnapshot(session: AisSession, username: string): Promise<AcademicSnapshot> {
   // Sequential requests: the upstream stores query/view state in the same ASP.NET session.
   const timetable = await openMenu(session, ['教務系統', '選課系統', '學生個人選課清單課表列印']);
@@ -67,20 +61,13 @@ export async function academicSnapshot(session: AisSession, username: string): P
   const schedule = parseSchedule(schedulePage.html, list);
   let grades: ReturnType<typeof parseGrades> = { terms: {}, status: 'unavailable' };
   try {
-    const entry = await openMenu(session, ['教務系統', '成績系統', '查詢各式成績']);
-    const queryFields = formFields(entry.html); queryFields.set('QUERY_TYPE', 'RB_TYPE_3'); queryFields.set('QUERY_BTN1', '查詢');
-    const query = await session.page(entry.url, queryFields); requireAuthenticated(query);
-    const $ = load(query.html); const ownDetail = $('#DataGrid td[onclick]').toArray().find(e => ($(e).attr('onclick') || '').includes(`STNO|${username.toUpperCase()}'`));
-    if (!ownDetail) throw new ProtocolError('STUDENT_IDENTITY_MISMATCH');
-    const scripts = $('script').toArray().map(e => $(e).text()).join('\n');
-    const view = /viewpage\s*=\s*['"]([^'"]+)/.exec(scripts)?.[1];
-    if (!view) throw new ProtocolError('GRADES_CHANGED');
-    const detail = await session.page(aisUrl(view, query.url).href, new URLSearchParams({ Mode: 'DETAIL', STNO: username.toUpperCase(), QUERY_TYPE: '3' }));
-    requireAuthenticated(detail); grades = parseGrades(detail.html, username);
+    grades = await queryGrades(session, username);
   } catch (error) {
     if (error instanceof ProtocolError && ['SESSION_EXPIRED', 'STUDENT_IDENTITY_MISMATCH'].includes(error.code)) throw error;
   }
+  const calendar = await loadCalendar(`${year}-${semester}`);
   const referenceDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  return { source: 'ntou', referenceDate, term: { id: `${year}-${semester}`, start: null, end: null }, courses: schedule.courses,
-    calendarEvents: [], gradeTerms: grades.terms, gradesStatus: grades.status, scheduleSlots: schedule.slots };
+  return { source: 'ntou', referenceDate, term: { id: `${year}-${semester}`, start: calendar?.start ?? null, end: calendar?.end ?? null }, courses: schedule.courses,
+    syncedAt: new Date().toISOString(), calendar: calendar ? { status: 'available', delivery: calendar.delivery, sourceUrl: calendar.sourceUrl, checkedAt: calendar.checkedAt, excludedDates: calendar.excludedDates } : { status: 'unavailable', excludedDates: [] },
+    calendarEvents: calendar?.events ?? [], gradeTerms: grades.terms, gradesStatus: grades.status, scheduleSlots: schedule.slots };
 }

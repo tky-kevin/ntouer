@@ -28,10 +28,10 @@ export async function createSession(db: SessionStore, secret: string, payload: S
   await db.insert(await hash(token), await seal(payload, secret), expires);
   return { token, cookie: `${SESSION_COOKIE}=${token}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${TTL}` };
 }
-export async function getSession(db: SessionStore, secret: string, token: string): Promise<SessionPayload | null> {
+export async function getSession(db: SessionStore, secret: string, token: string): Promise<(SessionPayload & { expiresAt: number }) | null> {
   const row = await db.get(await hash(token), Math.floor(Date.now() / 1000));
   if (!row) return null;
-  try { return await unseal(row.payload, secret); } catch { return null; }
+  try { return { ...await unseal(row.payload, secret), expiresAt: row.expiresAt }; } catch { return null; }
 }
 export async function deleteSession(db: SessionStore, token: string) { await db.delete(await hash(token)); }
 export const expiredCookie = `${SESSION_COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0`;

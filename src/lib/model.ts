@@ -1,13 +1,13 @@
 import type { CampusEvent, Course } from '../../packages/contracts/index.ts';
-export type AgendaItem = { id: string; title: string; start: string; end: string; room: string; kind: '課程' | '校務' | '活動' | '個人'; description: string; date: string };
+export type AgendaItem = { id: string; title: string; start: string; end: string; room: string; kind: '課程' | '校務' | '活動' | '個人'; description: string; date: string; sourceUrl?: string };
 export function parseDate(value: string) { return new Date(`${value}T12:00:00`); }
 export function dateKey(date: Date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; }
 export function shiftDate(value: string, days: number) { const d = parseDate(value); d.setDate(d.getDate() + days); return dateKey(d); }
 export function daysUntil(from: string, to: string) { return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000); }
 export function weekStart(value: string) { const day = parseDate(value).getDay(); return shiftDate(value, -(day === 0 ? 6 : day - 1)); }
-export function agendaFor(date: string, events: CampusEvent[], courses: Course[], term: { start: string | null; end: string | null }): AgendaItem[] {
-  const classes: AgendaItem[] = (term.start !== null && date < term.start) || (term.end !== null && date > term.end) ? [] : courses.filter(c => c.day === parseDate(date).getDay()).map(c => ({ ...c, id: `${c.id}-${date}`, date, kind: '課程', description: `${c.teacher} · ${c.credits} 學分。` }));
-  return [...classes, ...events.filter(e => e.date === date).map(e => ({ ...e, kind: e.category }))].sort((a, b) => a.start.localeCompare(b.start));
+export function agendaFor(date: string, events: CampusEvent[], courses: Course[], term: { start: string | null; end: string | null }, excludedDates: string[] = []): AgendaItem[] {
+  const classes: AgendaItem[] = excludedDates.includes(date) || (term.start !== null && date < term.start) || (term.end !== null && date > term.end) ? [] : courses.filter(c => c.day === parseDate(date).getDay()).map(c => ({ ...c, id: `${c.id}-${date}`, date, kind: '課程', description: `${c.teacher} · ${c.credits} 學分。` }));
+  return [...classes, ...events.filter(e => e.date <= date && (e.endDate || e.date) >= date).map(e => ({ ...e, date, kind: e.category }))].sort((a, b) => a.start.localeCompare(b.start));
 }
 export function monthCells(month: string): (string | null)[] {
   const first = parseDate(`${month}-01`);
