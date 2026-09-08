@@ -33,3 +33,8 @@
 - 協定、告警、授權、cache 邊界必須有行為測試。UI 變更驗證桌面／手機、載入／失敗／離線。
 - 保留 requestId 與結構化事件，不記錄原始 request／response body 或 credential。
 - 部署順序 API → Web；機密只經 secret 管理。未完成串接／通知設定要明確記錄於交付與文件。
+
+## Runtime 可移植性
+- Cloudflare 僅是部署實作；backend 共用邏輯不得引入 ApiEnv、D1、Workers AI 或 Node 專屬 API。平台程式放 backend/runtime，各入口只組合依賴。
+- 不為未實作的自架需求建立通用框架。Node 目前單程序記憶體 runtime，完整自架部署延後。
+- SessionStore 保留原子鎖、到期與撤銷語意；Node 不信任代理標頭。新增 runtime 必須通過純 Node 型別與 HTTP contract 測試。

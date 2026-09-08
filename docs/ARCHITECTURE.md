@@ -54,3 +54,6 @@ KV 是 eventual consistency，此設計適用單一低頻 Cron，通知為 best 
 - [Cloudflare Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
 - [Capacitor workflow](https://capacitorjs.com/docs/basics/workflow)
 - [Vite PWA](https://vite-pwa-org.netlify.app/guide/)
+
+## Runtime 邊界
+Cloudflare 是正式部署 adapter，另有 Node 單程序 runtime。API、教務協定及 session 加密共用；D1、Workers AI 與入口位址辨識隔離於 runtime。詳見 [RUNTIMES.md](RUNTIMES.md)，完整自架部署在第一版穩定後進行。

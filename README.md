@@ -66,3 +66,5 @@ npm run dev:full # 正式 build + Workers 本機服務
 - 私人 GitHub：https://github.com/tky-kevin/ntouer
 
 正式登入與示範模式分開；公開入口探測及 Discord 已配置。詳見部署與協定文件。
+
+Node 薄 runtime 可執行 npm run dev:node；範圍、設定與尚未支援項目見 [Runtime 文件](docs/RUNTIMES.md)。
