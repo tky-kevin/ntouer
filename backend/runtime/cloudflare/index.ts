@@ -14,3 +14,18 @@ export function d1Sessions(db: D1Database): SessionStore {
 export function cloudflareRuntime(env: ApiEnv): Runtime {
   return { ...env, sessions: d1Sessions(env.DB), solveCaptcha: cloudflareOcr(env.AI) };
 }
+
+export async function scheduledRuntime(env: ApiEnv): Promise<Runtime> {
+  const runtime = cloudflareRuntime(env);
+  if (env.RELEASE_CHANNEL !== 'staging') return runtime;
+  const drill = await env.MONITOR.get<{ id: string; expiresAt: number }>('monitor-drill:v1', 'json');
+  const now = Date.now();
+  if (drill && /^[a-z0-9-]{1,64}$/.test(drill.id) && drill.expiresAt > now && drill.expiresAt - now <= 15 * 60 * 1000) {
+    let markers: unknown;
+    try { markers = JSON.parse(env.NTOU_EXPECTED_MARKERS); } catch { return runtime; }
+    if (!Array.isArray(markers) || !markers.every(marker => typeof marker === 'string')) return runtime;
+    runtime.DRILL_ID = drill.id;
+    runtime.NTOU_EXPECTED_MARKERS = JSON.stringify([...markers, `__NTOUER_DRILL_${drill.id}__`]);
+  }
+  return runtime;
+}

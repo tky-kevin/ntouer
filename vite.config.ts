@@ -1,13 +1,13 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   server: { proxy: { '/api': 'http://127.0.0.1:8787' } },
   plugins: [VitePWA({
     registerType: 'prompt',
     includeAssets: ['icons/*.png'],
     manifest: {
-      id: '/', name: '海大人 NTOUer', short_name: '海大人', lang: 'zh-TW',
+      id: '/', name: mode === 'staging' ? '海大人 NTOUer 測試版' : '海大人 NTOUer', short_name: mode === 'staging' ? '海大人測試' : '海大人', lang: 'zh-TW',
       description: '海大人的課表、成績與校園行程', start_url: '/', scope: '/', display: 'standalone',
       theme_color: '#101820', background_color: '#101820',
       icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }],
@@ -19,4 +19,4 @@ export default defineConfig({
       runtimeCaching: [], cleanupOutdatedCaches: true,
     },
   })],
-});
+}));

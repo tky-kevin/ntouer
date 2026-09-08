@@ -1,0 +1,39 @@
+// Read-only release preparation. This command never deploys, tags, or migrates production.
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+const sha = git('rev-parse', 'HEAD');
+const blockers = [];
+if (git('status', '--porcelain')) blockers.push('Working tree is not clean');
+if (git('branch', '--show-current') !== 'main') blockers.push('Candidate must be on main');
+git('fetch', 'origin', 'main');
+if (git('rev-parse', 'origin/main') !== sha) blockers.push('Candidate differs from origin/main');
+const origin = JSON.parse(readFileSync('wrangler.jsonc', 'utf8')).env.staging.vars.PUBLIC_WEB_ORIGIN;
+const health = await fetch(origin + '/api/v1/health').then(r => r.json());
+const status = await fetch(origin + '/api/v1/status').then(r => r.json());
+let web;
+try { web = await fetch(origin + '/release.json?candidate=' + sha).then(r => r.json()); } catch { /* missing marker remains a blocker */ }
+if (health.data?.release !== sha) blockers.push('Staging does not run candidate SHA');
+if (web?.sha !== sha || web?.channel !== 'staging') blockers.push('Staging Web does not run candidate SHA');
+if (status.data?.stale || status.data?.protocol?.status !== 'healthy' || status.data?.incident || status.data?.lastRun?.trigger !== 'cloudflare-cron') blockers.push('Staging Cron is not fresh and healthy');
+try {
+  const smoke = JSON.parse(readFileSync('artifacts/smoke-auth.json', 'utf8'));
+  if (smoke.target !== origin || smoke.sha !== sha || !smoke.passed || !smoke.requireComplete || Date.now() - Date.parse(smoke.checkedAt) > 24 * 60 * 60 * 1000) blockers.push('Complete authorized staging data smoke has not passed for candidate');
+} catch { blockers.push('Missing authorized staging data smoke report'); }
+try {
+  const checks = JSON.parse(execFileSync('gh', ['api', `repos/tky-kevin/ntouer/commits/${sha}/check-runs`], { encoding: 'utf8' }));
+  if (!checks.check_runs.some(check => check.name === 'check' && check.conclusion === 'success')) blockers.push('GitHub check has not passed for candidate');
+} catch { blockers.push('Could not verify GitHub check'); }
+const plan = {
+  state: 'awaiting-user-confirmation', sha, preparedAt: new Date().toISOString(),
+  production: 'https://ntouer.stusite.me', staging: origin, blockers,
+  requiredBeforeApproval: ['Green GitHub check for this SHA', 'Review migration impact and rollback in docs/RELEASES.md', 'stusite.me zone active; preserve existing DNS; review custom-domain cutover'],
+  changes: git('log', '-5', '--format=%h %s').split('\n'),
+  storage: 'Adopt published preferences v1 without transformation; no new server migration. Domain change does not transfer local preferences.',
+  releaseProcedure: 'Follow docs/RELEASES.md only after explicit user approval for this SHA.',
+  rollback: 'Keep old Web Worker; record live production versions/config and D1 bookmark before approved deployment. Restore API version AND previous PUBLIC_WEB_ORIGIN. Never drop client or server data.',
+};
+mkdirSync('artifacts', { recursive: true });
+writeFileSync('artifacts/release-plan.json', JSON.stringify(plan, null, 2) + '\n');
+console.log(JSON.stringify(plan, null, 2));
+if (blockers.length) process.exitCode = 1;

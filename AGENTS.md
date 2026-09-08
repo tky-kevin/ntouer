@@ -33,6 +33,8 @@
 - 協定、告警、授權、cache 邊界必須有行為測試。UI 變更驗證桌面／手機、載入／失敗／離線。
 - 保留 requestId 與結構化事件，不記錄原始 request／response body 或 credential。
 - 部署順序 API → Web；機密只經 secret 管理。未完成串接／通知設定要明確記錄於交付與文件。
+- 測試版可直接迭代／部署；正式版 `ntouer.stusite.me` 只準備發布內容、驗證與回復方案，取得使用者對候選 commit 的明確確認才部署或切網域。main 合併不是發布核准；詳見 docs/RELEASES.md。
+- 已公開的伺服器／使用者端儲存格式變更須附升級遷移及舊版回歸測試，不能要求清空資料。測試版未發布格式可重建；升正式版前補齊從上一正式版的遷移。
 
 ## Runtime 可移植性
 - Cloudflare 僅是部署實作；backend 共用邏輯不得引入 ApiEnv、D1、Workers AI 或 Node 專屬 API。平台程式放 backend/runtime，各入口只組合依賴。

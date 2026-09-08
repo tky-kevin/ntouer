@@ -259,3 +259,6 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent);
 
 .grade-table .grade-status { font-family: inherit; font-size: 14px; line-height: 1.6; white-space: normal; }
 .sync-status a { color: var(--accent); }
+
+.release-banner { position: relative; z-index: 30; padding: 10px 22px; background: var(--accent); color: var(--canvas); font-size: 14px; text-align: center; }
+.release-banner a { color: inherit; font-weight: 700; }

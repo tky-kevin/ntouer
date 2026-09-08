@@ -31,25 +31,29 @@ export async function checkProtocol(entryUrl: string, markersJson: string, trans
   } catch { return result('unhealthy', 'NETWORK_OR_TIMEOUT'); }
 }
 
-export type MonitorState = { check: ProtocolCheck; failures: number; incident: boolean; notifiedAt: string | null; delivery: 'pending' | 'sent' | 'not_configured' };
+export type MonitorRun = { trigger: 'cloudflare-cron' | 'node-timer' | 'manual'; scheduledAt?: string; cron?: string };
+export type MonitorState = { run?: MonitorRun & { id: string; completedAt: string }; lastNotification?: { kind: 'incident' | 'recovery'; messageId: string; sentAt: string }; history?: { runId: string; at: string; status: string; failures: number; alert: string | null; messageId?: string }[]; check: ProtocolCheck; failures: number; incident: boolean; notifiedAt: string | null; delivery: 'pending' | 'sent' | 'not_configured' };
 // Narrow the storage port to the operations used here; the runtime KV binding satisfies it.
-export type MonitorEnvironment = { NTOU_ENTRY_URL: string; NTOU_EXPECTED_MARKERS: string; DISCORD_WEBHOOK_URL: string } & {
+export type MonitorEnvironment = { NTOU_ENTRY_URL: string; NTOU_EXPECTED_MARKERS: string; DISCORD_WEBHOOK_URL: string; RELEASE_CHANNEL?: string; DRILL_ID?: string } & {
   MONITOR: { get(key: string, type: 'json'): Promise<MonitorState | null>; put(key: string, value: string): Promise<void> };
 };
 export function transition(previous: MonitorState | null, check: ProtocolCheck) {
   const failures = check.status === 'unhealthy' ? (previous?.failures ?? 0) + 1 : 0;
   const incident = check.status === 'healthy' ? false : failures >= 2 || (previous?.incident ?? false);
   const dueReminder = !previous?.notifiedAt || Date.parse(check.checkedAt) - Date.parse(previous.notifiedAt) >= 6 * 60 * 60 * 1000;
-  const alert = check.status === 'not_configured' ? null
+  const alert: 'incident' | 'recovery' | null = check.status === 'not_configured' ? null
     : incident && (!previous?.incident || previous.delivery !== 'sent' || dueReminder) ? 'incident'
     : !incident && previous?.incident ? 'recovery' : null;
-  return { state: { check, failures, incident, notifiedAt: previous?.notifiedAt ?? null, delivery: previous?.delivery ?? 'pending' } satisfies MonitorState, alert };
+  return { state: { check, failures, incident, notifiedAt: previous?.notifiedAt ?? null, delivery: previous?.delivery ?? 'pending' } as MonitorState, alert };
 }
 
-export async function runMonitor(env: MonitorEnvironment) {
+export async function runMonitor(env: MonitorEnvironment, run: MonitorRun = { trigger: 'manual' }) {
+  const runId = crypto.randomUUID();
   const previous = await env.MONITOR.get('protocol:v1', 'json');
   const check = await checkProtocol(env.NTOU_ENTRY_URL, env.NTOU_EXPECTED_MARKERS);
   const { state, alert } = transition(previous, check);
+  let messageId: string | undefined;
+  state.lastNotification = previous?.lastNotification;
   // Recovery remains pending until delivered; a failed webhook is retried next cron.
   const pendingRecovery = previous?.incident && check.status === 'healthy';
   if (alert) {
@@ -58,15 +62,19 @@ export async function runMonitor(env: MonitorEnvironment) {
       if (pendingRecovery) state.incident = true;
     } else {
       try {
-        await sendDiscord(env.DISCORD_WEBHOOK_URL, `NTOUer 教務入口${alert === 'incident' ? '異常' : '恢復'}：${check.code}（${check.checkedAt}）。檢查範圍：公開入口，非登入後課表／成績。`);
+        messageId = await sendDiscord(env.DISCORD_WEBHOOK_URL, `NTOUer [${env.RELEASE_CHANNEL || 'local'}]${env.DRILL_ID ? ` [監測演練 ${env.DRILL_ID}]` : ''} 教務入口${alert === 'incident' ? '異常' : '恢復'}：${check.code}（${check.checkedAt}）。檢查範圍：公開入口，非登入後課表／成績。`);
         state.delivery = 'sent'; state.notifiedAt = check.checkedAt;
-      } catch {
+        state.lastNotification = { kind: alert, messageId, sentAt: check.checkedAt };
+      } catch (error) {
         state.delivery = 'pending';
         if (pendingRecovery) state.incident = true;
-        console.error(JSON.stringify({ event: 'monitor_notification_failed' }));
+        const code = error instanceof Error && /^(INVALID_WEBHOOK|WEBHOOK_RECEIPT_INVALID|WEBHOOK_TRANSPORT_INVOCATION|WEBHOOK_TRANSPORT_FAILED|WEBHOOK_HTTP_\d{3}|RESPONSE_TOO_LARGE)$/.test(error.message) ? error.message : error instanceof Error ? error.name : 'unknown';
+        console.error(JSON.stringify({ event: 'monitor_notification_failed', code }));
       }
     }
   }
+  state.run = { ...run, id: runId, completedAt: new Date().toISOString() };
+  state.history = [...(previous?.history || []), { runId, at: check.checkedAt, status: check.status, failures: state.failures, alert, ...(messageId ? { messageId } : {}) }].slice(-12);
   await env.MONITOR.put('protocol:v1', JSON.stringify(state));
   console.log(JSON.stringify({ event: 'protocol_check', ...state }));
 }

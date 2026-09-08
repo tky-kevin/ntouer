@@ -2,8 +2,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkProtocol, transition, runMonitor, type MonitorState } from './health.ts';
 import type { ProtocolCheck } from '../../packages/contracts/index.ts';
+import { sendDiscord } from './discord.ts';
 
 const check = (status: ProtocolCheck['status'], minutes = 0): ProtocolCheck => ({ status, code: status, scope: 'public-entry', checkedAt: new Date(Date.UTC(2026, 8, 7, 0, minutes)).toISOString() });
+test('Discord rejects redirects and requires a bounded valid receipt', async () => {
+  const webhook = 'https://discord.com/api/webhooks/123/redacted';
+  await assert.rejects(sendDiscord(webhook, 'test', async (_url, init) => {
+    assert.equal(init?.redirect, 'manual');
+    return new Response(null, { status: 302, headers: { Location: 'https://example.com' } });
+  }), /WEBHOOK_HTTP_302/);
+  for (const response of [new Response(null, { status: 204 }), Response.json(null), Response.json({ id: 123 }), new Response('x'.repeat(16385))]) {
+    await assert.rejects(sendDiscord(webhook, 'test', async () => response), /WEBHOOK_RECEIPT_INVALID/);
+  }
+  await assert.rejects(sendDiscord('https://example.com', 'test', async () => { throw new Error('must not call'); }), /INVALID_WEBHOOK/);
+});
 test('alert after two failures; suppress duplicates; recover; remind after six hours', () => {
   const first = transition(null, check('unhealthy'));
   assert.equal(first.alert, null);
@@ -37,7 +49,7 @@ test('Discord failure persists pending incident and retries recovery', async () 
   const original = globalThis.fetch;
   let attempts = 0;
   globalThis.fetch = async url => {
-    if (String(url).includes('discord.com')) { attempts++; return new Response(null, { status: attempts === 1 ? 500 : 204 }); }
+    if (String(url).includes('discord.com')) { attempts++; return attempts === 1 ? new Response(null, { status: 500 }) : Response.json({ id: '123456' }); }
     return new Response('<form>', { headers: { 'Content-Type': 'text/html' } });
   };
   try {
@@ -48,5 +60,33 @@ test('Discord failure persists pending incident and retries recovery', async () 
     assert.equal(state?.incident, false);
     assert.equal(state?.delivery, 'sent');
     assert.equal(attempts, 2);
+  } finally { globalThis.fetch = original; }
+});
+
+test('Cron state records real receipt and suppresses repeat incident and recovery with fake providers', async () => {
+  let saved: MonitorState | null = null;
+  let healthy = false, messages = 0;
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('discord.com')) {
+      messages++;
+      assert.deepEqual(JSON.parse(String(init?.body)).allowed_mentions, { parse: [] });
+      return Response.json({ id: String(messages) });
+    }
+    return new Response(healthy ? '<form>' : 'maintenance', { headers: { 'Content-Type': 'text/html' } });
+  };
+  const env = { NTOU_ENTRY_URL: 'https://example.ntou.edu.tw', NTOU_EXPECTED_MARKERS: '["form"]', DISCORD_WEBHOOK_URL: 'https://discord.com/api/webhooks/123/redacted', RELEASE_CHANNEL: 'staging', MONITOR: { get: async () => saved, put: async (_key: string, value: string) => { saved = JSON.parse(value); } } };
+  const run = () => runMonitor(env, { trigger: 'cloudflare-cron', cron: '* * * * *', scheduledAt: new Date().toISOString() });
+  const state = () => saved as unknown as MonitorState;
+  try {
+    await run(); assert.equal(messages, 0);
+    await run(); assert.equal(messages, 1); assert.equal(state().lastNotification?.messageId, '1');
+    await run(); assert.equal(messages, 1);
+    healthy = true;
+    await run(); assert.equal(messages, 2); assert.equal(state().lastNotification?.kind, 'recovery');
+    await run(); assert.equal(messages, 2);
+    assert.equal(state().run?.trigger, 'cloudflare-cron');
+    assert.equal(state().history?.length, 5);
+    assert.equal(new Set(state().history?.map(item => item.runId)).size, 5);
   } finally { globalThis.fetch = original; }
 });

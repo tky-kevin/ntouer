@@ -18,7 +18,7 @@ let running = false;
 const timer = process.env.ENABLE_SCHEDULER === 'true' ? setInterval(async () => {
   if (running) return;
   running = true;
-  try { await runScheduled(runtime); } catch { console.error('scheduled_job_failed'); }
+  try { await runScheduled(runtime, { trigger: 'node-timer' }); } catch { console.error('scheduled_job_failed'); }
   finally { running = false; }
 }, 15 * 60 * 1000) : undefined;
 server.listen(port, '127.0.0.1', () => console.log(`NTOUer Node API: http://127.0.0.1:${port} (ephemeral storage, OCR not configured)`));
