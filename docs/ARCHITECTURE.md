@@ -57,3 +57,13 @@ KV 是 eventual consistency，此設計適用單一低頻 Cron，通知為 best 
 
 ## Runtime 邊界
 Cloudflare 是正式部署 adapter，另有 Node 單程序 runtime。API、教務協定及 session 加密共用；D1、Workers AI 與入口位址辨識隔離於 runtime。詳見 [RUNTIMES.md](RUNTIMES.md)，完整自架部署在第一版穩定後進行。
+
+## 修改時如何判斷是否抽象
+
+以下是檢視訊號，不是強制重構條件：小功能牽動不相關責任；相同 provider 呼叫或會演變的驗證、錯誤轉換、解析散落多處；模組混合多種變動原因；修 bug 常改到無關程式；核心邏輯難以隔離外部服務測試。條件分支或檔案數量本身不是問題，先看這些程式是否應一起變動。
+
+優先處理當前修改碰到的邊界。例如 HTTP 請求與錯誤映射留在 API 邊界，複雜流程或解析在需要獨立測試時抽出；簡短的協調與 parser 可以暫時同檔。不要為了指定檔名的「單一職責」拆出只有轉呼叫的層。
+
+Provider 細節集中在 adapter 或 runtime，UI 只接觸乾淨 API。OCR、通知、儲存與限流的替換應侷限於邊界；依現有需要使用小型介面或函式／transport 注入，不要求現在備齊第二套實作。Cloudflare 與 Node 共用已抽出的契約，但允許能力尚未配置並明確回報；目前狀態見 [RUNTIMES.md](RUNTIMES.md)。
+
+較大修改的 PR 用幾句話說明新增耦合放在哪裡、責任如何分配，以及核心測試如何隔離外部服務。有實際影響時才補充 Android／iOS 或 runtime 移植的取捨；不必逐項回答固定問卷，也不為這份提醒擴大修改範圍。
