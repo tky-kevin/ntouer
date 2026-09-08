@@ -5,7 +5,7 @@ export function memorySessions(): SessionStore {
   const rows = new Map<string, { payload: string; expires: number; busy: number }>();
   return {
     async insert(hash, payload, expires) { if (rows.has(hash)) throw new Error('Duplicate session'); rows.set(hash, { payload, expires, busy: 0 }); },
-    async get(hash, now) { const row = rows.get(hash); return row && row.expires > now ? { payload: row.payload } : null; },
+    async get(hash, now) { const row = rows.get(hash); return row && row.expires > now ? { payload: row.payload, expiresAt: row.expires } : null; },
     async delete(hash) { rows.delete(hash); },
     async acquire(hash, now, until) { const row = rows.get(hash); if (!row || row.expires <= now || row.busy >= now) return false; row.busy = until; return true; },
     async update(hash, payload) { const row = rows.get(hash); if (row) row.payload = payload; },

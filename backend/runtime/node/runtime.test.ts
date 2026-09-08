@@ -13,7 +13,7 @@ test('session port preserves encryption, revocation, expiry and atomic locking',
   const payload = { username: 'SYNTHETIC', cookies: await new CookieJar().serialize() };
   const session = await createSession(store, secret, payload);
   const id = await hash(session.token), now = Math.floor(Date.now() / 1000);
-  assert.deepEqual(await getSession(store, secret, session.token), payload);
+  assert.deepEqual(await getSession(store, secret, session.token), { ...payload, expiresAt: now + 1800 });
   assert.ok(!(await store.get(id, now))!.payload.includes('SYNTHETIC'));
   assert.deepEqual(await Promise.all([store.acquire(id, now, now + 120), store.acquire(id, now, now + 120)]), [true, false]);
   await store.release(id); assert.equal(await store.acquire(id, now, now + 120), true);

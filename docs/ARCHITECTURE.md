@@ -22,7 +22,10 @@ flowchart LR
 
 Session cookie 為 Secure、HttpOnly、SameSite=Lax、__Host- 前綴。D1 只存 token SHA-256 與 AES-GCM 加密 payload（帳號識別／Cookie），不存密碼／成績。30 分鐘硬到期，登出立即刪除，Cron 清除過期列；AES 金鑰由 Cloudflare secret 提供，替換會使既有 session 失效。同 session 查詢使用 D1 原子鎖，避免 WebForms 狀態互相覆蓋。登入有 IP／帳號限流與 JSON／Origin 檢查。Native 首版預期使用 cookie jar；Bearer token／安全儲存 adapter 尚未實作。
 
-課表的七日、節次與教室皆取自回應；尚未取得官方學期起訖日與停課校曆，start／end 回傳 null，UI 說明每週推算。授權測試帳號沒有回傳成績列：已確認身份與查詢鏈，`gradesStatus=no_records_returned`；非空成績表尚無實測樣本，遇到該版型回傳 unavailable，不能聲稱完整成績解析已完成。
+課表、歷年成績及校曆透過同一 snapshot 提供乾淨 DTO。成績查詢必須完成明細頁的 ReQuery postback，再依欄名解析；初始空外殼不是無成績。校曆 adapter 只讀固定的教務處公開來源，回傳跨日活動、上課週次與明確停課日。臨時異動仍以教師／校方通知為準，來源異動或不支援學年時回報 unavailable。
+
+前端顯示同步時間與來源，可手動更新；更新失敗保留上次資料並標示，401 或 session 硬到期清除私人資料。部分失敗不阻擋其餘已取得內容。瀏覽器不持久化課表／成績。
+
 
 ## 平台移植
 

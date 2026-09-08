@@ -25,3 +25,5 @@ npm run types、npm run check，再執行兩個 Worker deploy --dry-run。npm ru
 ## GitHub
 
 私人 repo tky-kevin/ntouer，main 已啟用分支保護：PR、必要 check、嚴格更新、禁止 force push／刪除、包含管理員。核准數為零。CI 檢查架構邊界、測試、TypeScript、PWA build、API／Web dry-run。規則另見 AGENTS.md、CODEOWNERS 與 PR template。
+
+真實資料閉環 smoke：node scripts/smoke-auth.mjs https://ntouer-web.tky-kevintang.workers.dev --require-complete，確認課表、非空成績、校曆、登入期限與登出撤銷。僅用已授權且確有成績的測試帳號執行。

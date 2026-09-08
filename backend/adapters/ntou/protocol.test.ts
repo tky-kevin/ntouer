@@ -62,8 +62,8 @@ test('observed timetable layout yields exact times, rooms and Sunday, never demo
 });
 test('unobserved grade tables are unavailable and identity mismatches are rejected', () => {
   const empty = '<span id="M_STNO">STUDENT</span><span id="M_AVG_MARK"></span><span id="M_CRD"></span>';
-  assert.equal(parseGrades(empty, 'student').status, 'no_records_returned');
-  assert.equal(parseGrades(empty + '<div class="dataTables_wrapper"><table></table></div>', 'student').status, 'unavailable');
+  assert.throws(() => parseGrades(empty, 'student'), /GRADES_CHANGED/);
+  assert.throws(() => parseGrades(empty + '<div class="dataTables_wrapper"><table></table></div>', 'student'), /GRADES_CHANGED/);
   assert.throws(() => parseGrades(empty, 'someoneelse'), /STUDENT_IDENTITY_MISMATCH/);
 });
 test('session encryption is randomized and authenticated; tokens are not stored in plaintext', async () => {

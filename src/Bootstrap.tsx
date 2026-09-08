@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiClientError, createApiClient } from '../packages/api-client/index';
 import type { AcademicSnapshot } from '../packages/contracts/index';
 import { App } from './App';
@@ -9,36 +9,45 @@ export function Bootstrap() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const active = useRef<AbortController | null>(null);
+  function expire() { active.current?.abort(); setData(undefined); setBusy(false); setPhase('login'); setMessage('登入已過期，請重新登入。'); }
   useEffect(() => {
-    const controller = new AbortController(); setPhase('loading');
-    api.getSnapshot(controller.signal).then(setData).catch(error => {
+    const controller = new AbortController(); active.current = controller;
+    setBusy(true); setMessage('');
+    api.getSnapshot(controller.signal).then(result => { if (!controller.signal.aborted) setData(result); }).catch(error => {
       if (controller.signal.aborted) return;
-      setPhase(error instanceof ApiClientError && error.code === 'UNAUTHORIZED' ? 'login' : 'error');
-      setMessage(error instanceof ApiClientError ? error.message : '請確認網路連線後重試。');
-    });
+      if (error instanceof ApiClientError && error.code === 'UNAUTHORIZED') { setData(undefined); setPhase('login'); setMessage(''); }
+      else { setPhase('error'); setMessage(error instanceof ApiClientError ? error.message : '請確認網路連線後重試。'); }
+    }).finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => controller.abort();
   }, [attempt]);
+  useEffect(() => {
+    if (!data?.sessionExpiresAt) return;
+    const check = () => { if (Date.now() >= Date.parse(data.sessionExpiresAt!)) expire(); };
+    const timer = window.setTimeout(check, Math.max(0, Date.parse(data.sessionExpiresAt) - Date.now()));
+    window.addEventListener('focus', check); document.addEventListener('visibilitychange', check);
+    return () => { clearTimeout(timer); window.removeEventListener('focus', check); document.removeEventListener('visibilitychange', check); };
+  }, [data?.sessionExpiresAt]);
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy) return;
-    const form = event.currentTarget; const values = new FormData(form);
+    const form = event.currentTarget, values = new FormData(form);
     setBusy(true); setMessage('');
-    try {
-      await api.login(String(values.get('username')).trim(), String(values.get('password')));
-      form.reset(); setAttempt(n => n + 1);
-    } catch (error) { setMessage(error instanceof ApiClientError ? error.message : '連線中斷，請稍後重試。'); }
-    finally { setBusy(false); }
+    try { await api.login(String(values.get('username')).trim(), String(values.get('password'))); form.reset(); setPhase('loading'); setAttempt(n => n + 1); }
+    catch (error) { setMessage(error instanceof ApiClientError ? error.message : '連線中斷，請稍後重試。'); setBusy(false); }
   }
   async function signOut() {
-    try { await api.logout(); setData(undefined); setMessage(''); setPhase('login'); }
-    catch { setMessage('登出未完成，請恢復連線後重試。'); setData(undefined); setPhase('error'); }
+    active.current?.abort(); setBusy(true); setMessage('');
+    try { await api.logout(); setData(undefined); setPhase('login'); }
+    catch { setMessage('登出未完成，請恢復連線後重試登出。'); setData(undefined); setPhase('error'); }
+    finally { setBusy(false); }
   }
   async function demo() {
-    setBusy(true); setMessage('');
+    if (busy) return; setBusy(true); setMessage('');
     try { setData(await api.getSnapshot(undefined, true)); }
     catch { setMessage('無法載入預覽，請確認網路連線。'); }
     finally { setBusy(false); }
   }
-  if (data) return <App snapshot={data} onLogout={signOut} />;
+  if (data) return <App snapshot={data} onLogout={signOut} onRefresh={() => { if (!busy) setAttempt(n => n + 1); }} syncing={busy} syncError={message}/>;
   return <div className="app-shell"><header className="app-header"><h1>海大人</h1></header><main className="page-content">
     {phase === 'login' ? <section className="login-panel"><h2>登入教務系統</h2><p className="secondary">使用海大教學務系統帳密，查看自己的課表與成績。</p>
       <form className="event-form" onSubmit={signIn}>
@@ -51,7 +60,7 @@ export function Bootstrap() {
     </section> : <div className="empty-state" role={phase === 'error' ? 'alert' : 'status'}>
       <h2>{phase === 'error' ? '目前無法載入資料' : '正在同步校園資訊'}</h2>
       <p>{phase === 'error' ? message : '正在向教務系統查詢，請稍候。'}</p>
-      {phase === 'error' && <><button className="button button-primary" onClick={() => setAttempt(n => n + 1)}>重新載入</button><button className="text-button" onClick={() => { setPhase('login'); setMessage(''); }}>返回登入</button></>}
+      {phase === 'error' && <><button className="button button-primary" disabled={busy} onClick={() => { setPhase('loading'); setAttempt(n => n + 1); }}>重新載入</button><button className="text-button" disabled={busy} onClick={signOut}>登出並返回登入</button></>}
     </div>}
   </main></div>;
 }

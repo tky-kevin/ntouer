@@ -4,7 +4,12 @@
 
 登入先經 DefaultQ.aspx，再取得 Default.aspx 的新 hidden fields 與驗證碼。後端使用 Workers AI 辨識驗證碼，最多三次；未知登入錯誤立即停止。成功須確認 MainFrame，再讀取 MenuTree。所有網路請求限制官方 HTTPS origin、redirect 次數、回應大小與時間。
 
-課表經 TKE2240_01.aspx 分別查詢選課清單及課表，輸出七日與十五節次。學期起迄、假日、停補課尚未驗證，因此日期行程僅依週課表推算。成績 GRD5010 查詢已驗證本人身分，但提供帳號的明細沒有成績列；空資料回傳 no_records_returned，有未支援資料回傳 unavailable，不推測非空版型。
+課表經 TKE2240_01.aspx 查詢清單及週課表。成績經 GRD5010_01 的 RB_TYPE_3 查詢本人歷年紀錄，POST DETAIL 到 _02 後還必須以新 hidden fields 執行 __EVENTTARGET=ReQuery；初始頁外殼不能當作空成績。
+
+成績依 DataGrid 欄名解析，學年期保留三碼學年及一碼學期（不限制 1、2）。只取「學期總成績」，不拿暫存欄冒充正式成績；+ 轉為未公布，其他非數值標記保留，操行成績不計學分。已實測 1131 至 1151；3、4 的代碼保留已測試，但未取得該帳號寒暑期實際資料。
+
+校曆來源為教務處 115 學年度公開 HTML，由後端固定 URL 讀取並解析 rowspan、跨月事項。課程起迄使用有上課週次的範圍（非行政學期末），再排除明確放假／補假／擇期補課日；個別教師或臨時公告不能由年度校曆推知。來源連結與查詢時間回傳前端；新學年或版型異動明確回報 calendar unavailable，不套用舊學年。
+
 
 ## API v1
 
@@ -23,4 +28,6 @@ D1 僅存 token 雜湊及 AES-GCM 加密的上游 session；不存密碼。過�
 
 每十五分鐘檢查公開登入頁的六個結構標記；連續失敗及恢復依監測狀態通知 Discord。登入後協定目前隨使用者同步驗證，未配置會踢掉使用者 session 的定時帳密登入。公開入口正常不代表登入、課表、成績全部正常。
 
-開發 trace 只放 ignored artifacts，測試 fixture 必須合成或去識別。禁止提交帳密、學號、Cookie、原始頁面；非空成績 parser 必須取得授權樣本後另行補測。
+開發 trace 只放 ignored artifacts，測試 fixture 必須合成或去識別。禁止提交帳密、學號、Cookie、原始頁面；成績 fixture 使用實測版型與合成內容，校曆 fixture 僅含公開資料。
+
+Snapshot 新增 syncedAt、sessionExpiresAt、calendar 狀態／來源／excludedDates；CampusEvent 支援 endDate 與 sourceUrl。前端手動同步失敗保留上次資料並顯示錯誤，401 或硬到期清除私人畫面。成績／校曆失敗可各自回報 unavailable，不能冒充空資料成功。
