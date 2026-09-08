@@ -36,5 +36,11 @@
 
 ## Runtime 可移植性
 - Cloudflare 僅是部署實作；backend 共用邏輯不得引入 ApiEnv、D1、Workers AI 或 Node 專屬 API。平台程式放 backend/runtime，各入口只組合依賴。
-- 不為未實作的自架需求建立通用框架。Node 目前單程序記憶體 runtime，完整自架部署延後。
+- 不為未實作的自架需求建立通用框架。Node 目前單程序記憶體 runtime，用於本機開發、測試與架構驗證，不視為正式自架部署。
 - SessionStore 保留原子鎖、到期與撤銷語意；Node 不信任代理標頭。新增 runtime 必須通過純 Node 型別與 HTTP contract 測試。
+
+## 架構檢視
+- 小改動牽動不相關責任、provider 呼叫散落、會持續演變的邏輯重複，或核心測試必須啟動完整 runtime／真實外部服務時，先檢視責任邊界。正常的 UI → API → 儲存垂直修改不因此要求拆分。
+- 只在能降低當前耦合或改善測試時抽出最小邊界；函式、模組或既有介面即可，不要求每個 provider 都建立新 interface，也不順便全面重構。判斷方式見 docs/ARCHITECTURE.md。
+- 核心自動測試以 fake adapter／transport 隔離外部服務；已授權的真實整合驗證另行執行。
+- 較大修改若新增 provider、runtime 或改變資料流，在 PR 簡述邊界、測試方式與實際移植影響；小修改不需架構摘要。
