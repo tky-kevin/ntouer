@@ -63,6 +63,19 @@ test('Discord failure persists pending incident and retries recovery', async () 
   } finally { globalThis.fetch = original; }
 });
 
+test('monitor storage failures are returned without throwing from the monitor core', async () => {
+  const base = { NTOU_ENTRY_URL: 'https://example.ntou.edu.tw', NTOU_EXPECTED_MARKERS: '["form"]', DISCORD_WEBHOOK_URL: '' };
+  const getFailure = await runMonitor({ ...base, MONITOR: { get: async () => { throw new Error('KV unavailable'); }, put: async () => {} } });
+  assert.deepEqual(getFailure, { persisted: false, operation: 'get', errorType: 'Error' });
+
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response('<form>', { headers: { 'Content-Type': 'text/html' } });
+  try {
+    const putFailure = await runMonitor({ ...base, MONITOR: { get: async () => null, put: async () => { throw new Error('KV unavailable'); } } });
+    assert.deepEqual(putFailure, { persisted: false, operation: 'put', errorType: 'Error' });
+  } finally { globalThis.fetch = original; }
+});
+
 test('Cron state records real receipt and suppresses repeat incident and recovery with fake providers', async () => {
   let saved: MonitorState | null = null;
   let healthy = false, messages = 0;

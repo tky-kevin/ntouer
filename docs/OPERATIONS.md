@@ -16,7 +16,7 @@ npm run types、npm run check，再執行兩個 Worker deploy --dry-run。npm ru
 
 驗證 Web、manifest、SW、/api/v1/health、/api/v1/status。node scripts/smoke-auth.mjs https://ntouer-web.ntouer.workers.dev 使用本機授權帳密，僅輸出狀態與筆數，驗證登入、同步、登出及撤銷。避免頻繁執行造成學校帳號限流。
 
-公開入口 URL 與六個標記已設定，Discord secret 已配置並實際送測成功。排程結果尚未到達或過期時 stale=true；authenticatedProtocol 為 on_demand，不代表排程登入監測。
+公開入口 URL 與六個標記已設定，Discord secret 已配置並實際送測成功。正式 Cron 每 15 分鐘、staging Cron 每 5 分鐘；排程結果尚未到達或過期時 stale=true；authenticatedProtocol 為 on_demand，不代表排程登入監測。
 
 本機排程可透過 dev:api 的 /__scheduled 測試；若填真 webhook，故障與恢復會實際送訊息。單元測試不發送外部請求。scripts/configure-discord.mjs 會送出測試通知並上傳 secret，不要當成一般檢查重跑。
 

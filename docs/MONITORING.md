@@ -2,7 +2,7 @@
 
 Cloudflare Cron → scheduled entry → 共用 monitor → 固定 allowlist 的教務公開登入入口 → KV `protocol:v1` → Discord。Node timer 使用同一核心，runtime 只負責依賴組合。每筆状态保留 run ID、trigger、排程與完成時間，以及最近 12 次結果；Discord `wait=true` 回傳有效 message ID 才視為送達。
 
-`GET /api/v1/status` 公開檢查時間、排程來源、連續失敗、incident、最後通知種類與 stale；不公開 webhook、學生資料或訊息 ID。`coverage` 明列 publicEntry=true、login/timetable/grades=false。HTTP 200 不等於健康，需 HTML 類型和登入結構標記都正常。正式 Cron 為每 15 分鐘；測試版每分鐘以支援演練，呼叫不含登入或 OCR。
+`GET /api/v1/status` 公開檢查時間、排程來源、連續失敗、incident、最後通知種類與 stale；不公開 webhook、學生資料或訊息 ID。`coverage` 明列 publicEntry=true、login/timetable/grades=false。HTTP 200 不等於健康，需 HTML 類型和登入結構標記都正常。正式 Cron 為每 15 分鐘；測試版每 5 分鐘以支援演練，呼叫不含登入或 OCR。監測 KV 讀寫失敗時會記錄結構化事件，排程不再以未處理例外中斷。
 
 首次失敗只寫狀態；第二次連續失敗通知異常；持續失敗六小時內抑制重複，之後提醒；恢復通知一次。通知失敗保留 pending 並於下次重試。沒有狀態或超過有效期限顯示 stale；目前沒有另一個外部監視器保證 Cron 本身停擺時會發 Discord。
 

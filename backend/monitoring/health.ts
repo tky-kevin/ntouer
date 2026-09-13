@@ -37,6 +37,14 @@ export type MonitorState = { run?: MonitorRun & { id: string; completedAt: strin
 export type MonitorEnvironment = { NTOU_ENTRY_URL: string; NTOU_EXPECTED_MARKERS: string; DISCORD_WEBHOOK_URL: string; RELEASE_CHANNEL?: string; DRILL_ID?: string } & {
   MONITOR: { get(key: string, type: 'json'): Promise<MonitorState | null>; put(key: string, value: string): Promise<void> };
 };
+export type MonitorResult = { persisted: true } | { persisted: false; operation: 'get' | 'put'; errorType: string };
+
+function storageError(operation: 'get' | 'put', error: unknown): MonitorResult {
+  const errorType = error instanceof Error ? error.name : 'unknown';
+  console.error(JSON.stringify({ event: 'monitor_storage_failed', operation, errorType }));
+  return { persisted: false, operation, errorType };
+}
+
 export function transition(previous: MonitorState | null, check: ProtocolCheck) {
   const failures = check.status === 'unhealthy' ? (previous?.failures ?? 0) + 1 : 0;
   const incident = check.status === 'healthy' ? false : failures >= 2 || (previous?.incident ?? false);
@@ -47,9 +55,11 @@ export function transition(previous: MonitorState | null, check: ProtocolCheck) 
   return { state: { check, failures, incident, notifiedAt: previous?.notifiedAt ?? null, delivery: previous?.delivery ?? 'pending' } as MonitorState, alert };
 }
 
-export async function runMonitor(env: MonitorEnvironment, run: MonitorRun = { trigger: 'manual' }) {
+export async function runMonitor(env: MonitorEnvironment, run: MonitorRun = { trigger: 'manual' }): Promise<MonitorResult> {
   const runId = crypto.randomUUID();
-  const previous = await env.MONITOR.get('protocol:v1', 'json');
+  let previous: MonitorState | null;
+  try { previous = await env.MONITOR.get('protocol:v1', 'json'); }
+  catch (error) { return storageError('get', error); }
   const check = await checkProtocol(env.NTOU_ENTRY_URL, env.NTOU_EXPECTED_MARKERS);
   const { state, alert } = transition(previous, check);
   let messageId: string | undefined;
@@ -75,6 +85,8 @@ export async function runMonitor(env: MonitorEnvironment, run: MonitorRun = { tr
   }
   state.run = { ...run, id: runId, completedAt: new Date().toISOString() };
   state.history = [...(previous?.history || []), { runId, at: check.checkedAt, status: check.status, failures: state.failures, alert, ...(messageId ? { messageId } : {}) }].slice(-12);
-  await env.MONITOR.put('protocol:v1', JSON.stringify(state));
+  try { await env.MONITOR.put('protocol:v1', JSON.stringify(state)); }
+  catch (error) { return storageError('put', error); }
   console.log(JSON.stringify({ event: 'protocol_check', ...state }));
+  return { persisted: true };
 }

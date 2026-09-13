@@ -3,6 +3,10 @@ import { AisSession, ProtocolError, type AisPage } from './http.ts';
 import { loginForm, requireAuthenticated } from './forms.ts';
 
 export type CaptchaSolver = (image: Uint8Array, contentType: string) => Promise<string>;
+function scriptContents(html: string): string {
+  return [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(match => match[1]).join('\n');
+}
+
 export async function login(session: AisSession, username: string, password: string, solve: CaptchaSolver): Promise<AisPage> {
   const queue = await session.page('/DefaultQ.aspx');
   if (!/location\.href\s*=\s*['"]Default.aspx/i.test(queue.html)) throw new ProtocolError('UPSTREAM_QUEUE');
@@ -15,7 +19,7 @@ export async function login(session: AisSession, username: string, password: str
     form.fields.set('M_PORTAL_LOGIN_ACNT', username.toUpperCase()); form.fields.set('LoginPWD', password);
     form.fields.set('M_PW2', code); form.fields.set('LGOIN_BTN', '登入/Login');
     const result = await session.page(form.action, form.fields);
-    const $ = load(result.html); const scripts = $('script').toArray().map(e => $(e).text()).join('\n');
+    const scripts = scriptContents(result.html);
     if (/(?:location\.href\s*=\s*['"]MainFrame\.aspx['"]|(?:^|[;}>])\s*doLogin\(\)\s*;)/im.test(scripts)) {
       const main = await session.page('/MainFrame.aspx'); requireAuthenticated(main);
       if (!load(main.html)('frame[src],iframe[src]').length) throw new ProtocolError('LOGIN_NOT_CONFIRMED');
