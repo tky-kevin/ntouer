@@ -11,6 +11,22 @@ import { seal, unseal, hash, readToken } from '../../auth/session.ts';
 
 const fixture = readFileSync(new URL('../../fixtures/ntou-login.html', import.meta.url), 'utf8');
 const html = (value: string) => new Response(value, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+test('transient GET failure retries once with same cookies; POST and denials never retry', async () => {
+  let calls = 0;
+  const session = new AisSession(async (_url, init) => {
+    calls++;
+    if (calls === 1) return new Response('temporary', { status: 503, headers: { 'Set-Cookie': 'retry=synthetic; Path=/; Secure' } });
+    assert.match(new Headers(init?.headers).get('Cookie') || '', /retry=synthetic/);
+    return html('recovered');
+  });
+  assert.equal((await session.page('/DefaultQ.aspx')).html, 'recovered'); assert.equal(calls, 2);
+  for (const [status, fields, expected] of [[503, undefined, 2], [503, new URLSearchParams({ password: 'synthetic' }), 1], [429, undefined, 1], [403, undefined, 1]] as const) {
+    let attempts = 0;
+    const failing = new AisSession(async () => { attempts++; return new Response('failure', { status }); });
+    await assert.rejects(failing.page('/Default.aspx', fields), new RegExp(`UPSTREAM_HTTP_${status}`));
+    assert.equal(attempts, expected);
+  }
+});
 test('login performs queue handshake and submits fresh hidden state, canonical names and cookies', async () => {
   const calls: string[] = [];
   const session = new AisSession(async (url, init) => {
