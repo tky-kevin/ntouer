@@ -6,6 +6,5 @@ import '@fontsource/noto-sans-tc/700.css';
 import './design-system/tokens.css';
 import './styles.css';
 import './design-system/controls.css';
-import { PwaUpdate } from './platform/PwaUpdate';
 import { Bootstrap } from './Bootstrap';
-createRoot(document.getElementById('root')!).render(<React.StrictMode><Bootstrap /><PwaUpdate /></React.StrictMode>);
+createRoot(document.getElementById('root')!).render(<React.StrictMode><Bootstrap /></React.StrictMode>);
