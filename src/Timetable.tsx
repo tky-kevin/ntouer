@@ -14,16 +14,16 @@ export function Timetable({ snapshot, week, today, onSelect }: { snapshot: Acade
     const uncommon = period === 0 || period === 5 || period >= 10;
     return expanded || !uncommon || days.some(day => day.items.some(item => item.start < slot.end && item.end > slot.start));
   });
-  const collapsedDay = (index: number) => !expanded && index >= 5 && !days[index].items.length;
-  const columns = `30px ${days.map((_, i) => collapsedDay(i) ? '18px' : 'minmax(0, 1fr)').join(' ')}`;
+  const visibleDays = days.filter((day, index) => expanded || index < 5 || day.items.length > 0);
+  const columns = `30px repeat(${visibleDays.length}, minmax(0, 1fr))`;
   return <>
     <div className="timetable compact-timetable" aria-label="每週課表">
       <div className="week-grid" style={{ gridTemplateColumns: columns, gridTemplateRows: `38px repeat(${visibleSlots.length}, minmax(0, 1fr))` } as CSSProperties}>
         <div className="grid-corner">節次</div>
-        {days.map((day, i) => <div key={day.date} className={`week-label ${day.date === today ? 'is-today' : ''} ${collapsedDay(i) ? 'collapsed-day' : ''}`}><span>{day.label}</span>{!collapsedDay(i) && <strong>{parseDate(day.date).getDate()}</strong>}</div>)}
+        {visibleDays.map(day => <div key={day.date} className={`week-label ${day.date === today ? 'is-today' : ''}`}><span>{day.label}</span><strong>{parseDate(day.date).getDate()}</strong></div>)}
         {visibleSlots.map((slot, row) => <div key={slot.start} className="time-label" style={{ gridColumn: 1, gridRow: row + 2 }}><span>{slot.label}</span><small>{slot.start}</small></div>)}
-        {days.flatMap((day, column) => visibleSlots.map((slot, row) => <div key={`${day.date}-${slot.start}`} className={`timetable-cell ${collapsedDay(column) ? 'collapsed-day' : ''}`} style={{ gridColumn: column + 2, gridRow: row + 2 }}/>))}
-        {days.flatMap((day, column) => day.items.map(item => {
+        {visibleDays.flatMap((day, column) => visibleSlots.map((slot, row) => <div key={`${day.date}-${slot.start}`} className="timetable-cell" style={{ gridColumn: column + 2, gridRow: row + 2 }}/>))}
+        {visibleDays.flatMap((day, column) => day.items.map(item => {
           const covered = visibleSlots.map((slot, row) => item.start < slot.end && item.end > slot.start ? row : -1).filter(row => row >= 0);
           if (!covered.length) return null;
           return <button key={item.id} className="course-block" style={{ gridColumn: column + 2, gridRow: `${covered[0] + 2} / ${covered.at(-1)! + 3}` }} onClick={() => onSelect(item)} aria-label={`星期${day.label} ${item.title} ${item.start}–${item.end} ${item.room}`}><strong>{item.title}</strong><span>{item.room}</span></button>;
