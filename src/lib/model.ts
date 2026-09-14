@@ -33,3 +33,15 @@ export function gradeSummary(rows: { score: number | null; credits: number }[]) 
   const credits = rows.reduce((sum, r) => sum + r.credits, 0);
   return { credits, earned: rows.filter(r => r.score !== null && r.score >= 60).reduce((sum, r) => sum + r.credits, 0), average: rows.some(r => r.score !== null && r.credits > 0) ? (rows.reduce((sum, r) => sum + (r.score ?? 0) * r.credits, 0) / rows.filter(r => r.score !== null).reduce((sum, r) => sum + r.credits, 0)).toFixed(1) : '—' };
 }
+
+/** Normalize school period labels without guessing unknown names. */
+export function periodNumber(label: string): number | null {
+  const value = label.trim().match(/^(?:第)?([0-9]+|[零〇一二三四五六七八九十]+)(?:節)?$/)?.[1];
+  if (!value) return null;
+  if (/^\d+$/.test(value)) return Number(value);
+  const digits = '零一二三四五六七八九';
+  if (value === '〇') return 0;
+  if (value.length === 1 && value !== '十') return digits.indexOf(value);
+  const parts = value.match(/^([一二三四五六七八九])?十([一二三四五六七八九])?$/);
+  return parts ? (parts[1] ? digits.indexOf(parts[1]) : 1) * 10 + (parts[2] ? digits.indexOf(parts[2]) : 0) : null;
+}

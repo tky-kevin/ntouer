@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agendaFor, mergeConsecutiveCourses, daysUntil, monthCells, weekStart, shiftMonth, gradeSummary } from './model.ts';
+import { periodNumber, agendaFor, mergeConsecutiveCourses, daysUntil, monthCells, weekStart, shiftMonth, gradeSummary } from './model.ts';
 import { calendarEvents, courses, TERM_START, TERM_END } from '../../backend/adapters/demo.ts';
 const agenda = (date: string) => agendaFor(date, calendarEvents, courses, { start: TERM_START, end: TERM_END });
 
@@ -37,4 +37,13 @@ test('official suspension suppresses classes while multi-day campus events remai
   assert.equal(agendaFor('2026-09-08',events,[],term)[0].date,'2026-09-08');
   assert.equal(agendaFor('2026-09-19',events,[],term).length,0);
   assert.equal(agendaFor('2027-01-04',[],courses,term).length,0);
+});
+
+test('school Chinese and Arabic period labels normalize, unknown labels stay visible', () => {
+  ['零','一','二','三','四','五','六','七','八','九','十','十一','十二','十三','十四'].forEach((label, index) => assert.equal(periodNumber(`第${label}節`), index));
+  assert.equal(periodNumber('第〇節'), 0);
+  assert.equal(periodNumber('第10節'), 10);
+  assert.equal(periodNumber('5'), 5);
+  assert.equal(periodNumber('午休'), null);
+  assert.equal(periodNumber('第一二節'), null);
 });

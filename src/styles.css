@@ -84,7 +84,7 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent);
 .grade-table tbody th { font-weight: 400; }
 .grade-table tbody th .secondary { display: block; font-size: 11px; margin-top: 2px; }
 .grade-table td,.grade-table tbody th { padding: 18px 0; border-bottom: 1px solid var(--line); }
-.grade-table th:not(:first-child),.grade-table td { text-align: right; }
+.grade-table th:not(:first-child),.grade-table td { text-align: center; }
 .grade-table td { font-variant-numeric: tabular-nums; font-family: var(--font-data); }
 .grade-table .grade-score { font-family: var(--font-display); font-weight: 700; font-size: 30px; color: var(--accent); }
 .date-controls { display: flex; align-items: center; gap: 0; }
@@ -252,13 +252,8 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent);
 .login-panel .event-form { margin-top: 24px; }
 .login-panel input { font-size: 16px; }
 
-.sync-status { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
-.sync-status .button { flex-shrink: 0; }
-.sync-status .footnote { margin-top: 4px; }
-@media (max-width: 480px) { .sync-status { align-items: flex-start; flex-direction: column; gap: 8px; } }
 
 .grade-table .grade-status { font-family: inherit; font-size: 14px; line-height: 1.6; white-space: normal; }
-.sync-status a { color: var(--accent); }
 
 /* Async work always has a visible, truthful state; no estimated completion percentage. */
 .header-actions { display: flex; align-items: center; gap: 4px; }
@@ -270,13 +265,11 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent);
 @keyframes loading-spin { to { transform: rotate(360deg); } }
 .timetable-options { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .timetable-options .footnote { margin: 0; }
-.compact-timetable .week-grid { height: clamp(240px, calc(100svh - 355px), 660px); }
+.compact-timetable .week-grid { height: clamp(240px, calc(100svh - 305px), 660px); }
 .compact-timetable .course-block { padding: 3px; gap: 2px; margin: 1px; }
 .compact-timetable .course-block strong { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; font-size: 11px; line-height: 1.35; }
 .compact-timetable .course-block span { font-size: 9px; line-height: 1.2; }
 .compact-timetable .week-label strong { font-size: 12px; }
-.view-timetable .sync-status { margin-bottom: 8px; padding-bottom: 6px; }
-.view-timetable .sync-status .footnote { display: none; }
 .view-timetable .page-toolbar { margin-bottom: 8px; padding-bottom: 0; }
 .view-timetable .section-heading { margin-bottom: 8px; }
 .temporary-grade { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -290,3 +283,12 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent);
   .compact-timetable .course-block strong { font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .loading-spinner { animation: none; } }
+
+.grade-table { table-layout: fixed; }
+.grade-table .credits-column { width: 40px; }
+.grade-table .score-column { width: 60px; }
+.grade-table thead th, .grade-table td { padding-inline: 4px; text-align: center; }
+.grade-table thead th:first-child, .grade-table tbody th { text-align: left; padding-left: 0; padding-right: 8px; overflow-wrap: anywhere; }
+.grade-table td, .grade-table .grade-score { font-family: var(--font-data); font-size: 16px; line-height: 1.5; }
+.grade-table .grade-score.grade-status { font-family: inherit; font-size: 12px; white-space: nowrap; }
+.compact-timetable .time-label { min-height: 0; white-space: nowrap; }
