@@ -1,7 +1,8 @@
 import type { AcademicSnapshot, ApiResult } from '../contracts/index.ts';
 export class ApiClientError extends Error {
   readonly code: string;
-  constructor(code: string, message: string) { super(message); this.code = code; }
+  readonly requestId?: string;
+  constructor(code: string, message: string, requestId?: string) { super(message); this.code = code; this.requestId = requestId; }
 }
 
 // No React, browser storage, school protocol or Cloudflare dependencies here.
@@ -14,7 +15,7 @@ export function createApiClient(baseUrl = '', transport: typeof fetch = fetch) {
     const response = await transport(`${baseUrl.replace(/\/$/, '')}${path}`, options);
     if (!response.headers.get('content-type')?.includes('application/json')) throw new ApiClientError('API_RESPONSE_INVALID', '服務回應格式異常');
     const result: ApiResult<T> = await response.json();
-    if (!response.ok || 'error' in result) throw new ApiClientError('error' in result ? result.error.code : 'API_UNAVAILABLE', 'error' in result ? result.error.message : '服務暫時無法使用');
+    if (!response.ok || 'error' in result) throw new ApiClientError('error' in result ? result.error.code : 'API_UNAVAILABLE', 'error' in result ? result.error.message : '服務暫時無法使用', result.requestId);
     return result.data;
   }
   return {

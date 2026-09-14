@@ -20,7 +20,7 @@ export function Bootstrap() {
     api.getSnapshot(controller.signal).then(result => { if (!controller.signal.aborted) setData(result); }).catch(error => {
       if (controller.signal.aborted) return;
       if (error instanceof ApiClientError && error.code === 'UNAUTHORIZED') { setData(undefined); setPhase('login'); setMessage(''); }
-      else { setPhase('error'); setMessage(error instanceof ApiClientError ? error.message : '請確認網路連線後重試。'); }
+      else { setPhase('error'); setMessage(error instanceof ApiClientError ? describeError(error) : '請確認網路連線後重試。'); }
     }).finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => controller.abort();
   }, [attempt]);
@@ -36,7 +36,7 @@ export function Bootstrap() {
     const form = event.currentTarget, values = new FormData(form);
     setBusy(true); setOperation('login'); setAuthenticated(false); setMessage('');
     try { await api.login(String(values.get('username')).trim(), String(values.get('password'))); form.reset(); setAuthenticated(true); setPhase('loading'); setAttempt(n => n + 1); }
-    catch (error) { setMessage(error instanceof ApiClientError ? error.message : '連線中斷，請稍後重試。'); setBusy(false); }
+    catch (error) { setMessage(error instanceof ApiClientError ? describeError(error) : '連線中斷，請稍後重試。'); setBusy(false); }
   }
   async function signOut() {
     if (busy) return; active.current?.abort(); setBusy(true); setOperation('logout'); setMessage('');
@@ -67,4 +67,8 @@ export function Bootstrap() {
     </div>}
     {busy && <AsyncStatus operation={operation} authenticated={authenticated}/>}
   </main></div>;
+}
+
+function describeError(error: ApiClientError): string {
+  return error.requestId && error.code !== 'UNAUTHORIZED' ? `${error.message}（查詢編號：${error.requestId}）` : error.message;
 }

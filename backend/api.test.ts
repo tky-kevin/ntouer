@@ -46,3 +46,11 @@ test('browser cross-origin and non-JSON login/logout are rejected before touchin
     assert.equal(form.status, 403);
   }
 });
+
+test('API client preserves error request ID for support without exposing response internals', async () => {
+  const client = createApiClient('', async () => Response.json({ error: { code: 'UPSTREAM_UNAVAILABLE', message: '暫時無法回應' }, requestId: 'synthetic-request' }, { status: 503 }));
+  await assert.rejects(client.login('synthetic', 'synthetic'), (error: unknown) => {
+    assert.equal((error as { requestId: string }).requestId, 'synthetic-request');
+    return true;
+  });
+});
