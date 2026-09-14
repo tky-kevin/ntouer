@@ -3,6 +3,27 @@ import assert from 'node:assert/strict';
 import { checkProtocol, transition, runMonitor, type MonitorState } from './health.ts';
 import type { ProtocolCheck } from '../../packages/contracts/index.ts';
 import { sendDiscord } from './discord.ts';
+import { runScheduled } from '../scheduled.ts';
+import { nodeRuntime } from '../runtime/node/index.ts';
+
+test('scheduled storage failures reject after session cleanup; success resolves', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response('<form>', { headers: { 'Content-Type': 'text/html' } });
+  try {
+    for (const failure of ['get', 'put', 'none']) {
+      const runtime = nodeRuntime({ NTOU_ENTRY_URL: 'https://example.ntou.edu.tw', NTOU_EXPECTED_MARKERS: '["form"]' });
+      let pruned = false;
+      runtime.sessions!.prune = async () => { pruned = true; };
+      runtime.MONITOR = {
+        get: async () => { if (failure === 'get') throw new Error('private provider detail'); return null; },
+        put: async () => { if (failure === 'put') throw new Error('private provider detail'); },
+      };
+      if (failure === 'none') await runScheduled(runtime);
+      else await assert.rejects(runScheduled(runtime), /^Error: SCHEDULED_MONITOR_FAILED$/);
+      assert.equal(pruned, true);
+    }
+  } finally { globalThis.fetch = original; }
+});
 
 const check = (status: ProtocolCheck['status'], minutes = 0): ProtocolCheck => ({ status, code: status, scope: 'public-entry', checkedAt: new Date(Date.UTC(2026, 8, 7, 0, minutes)).toISOString() });
 test('Discord rejects redirects and requires a bounded valid receipt', async () => {

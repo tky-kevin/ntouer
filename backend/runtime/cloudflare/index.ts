@@ -18,7 +18,12 @@ export function cloudflareRuntime(env: ApiEnv): Runtime {
 export async function scheduledRuntime(env: ApiEnv): Promise<Runtime> {
   const runtime = cloudflareRuntime(env);
   if (env.RELEASE_CHANNEL !== 'staging') return runtime;
-  const drill = await env.MONITOR.get<{ id: string; expiresAt: number }>('monitor-drill:v1', 'json');
+  let drill: { id: string; expiresAt: number } | null;
+  try { drill = await env.MONITOR.get<{ id: string; expiresAt: number }>('monitor-drill:v1', 'json'); }
+  catch {
+    console.error(JSON.stringify({ event: 'monitor_storage_failed', operation: 'get-drill' }));
+    throw new Error('MONITOR_DRILL_STORAGE_FAILED');
+  }
   const now = Date.now();
   if (drill && /^[a-z0-9-]{1,64}$/.test(drill.id) && drill.expiresAt > now && drill.expiresAt - now <= 15 * 60 * 1000) {
     let markers: unknown;
