@@ -7,7 +7,8 @@ import { createSession, getSession, deleteSession, hash } from '../../auth/sessi
 import { CookieJar } from 'tough-cookie';
 import { runScheduled } from '../../scheduled.ts';
 
-test('session port preserves encryption, revocation, expiry and atomic locking', async () => {
+test('session port preserves encryption, revocation, expiry and atomic locking', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const store = memorySessions();
   const secret = Buffer.alloc(32, 7).toString('base64');
   const payload = { username: 'SYNTHETIC', cookies: await new CookieJar().serialize() };
