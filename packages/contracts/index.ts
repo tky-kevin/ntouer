@@ -1,7 +1,7 @@
 export type Course = { id: string; code?: string; title: string; room: string; teacher: string; day: number; start: string; end: string; credits: number };
 export type EnrolledCourse = { id: string; code: string; title: string; teacher: string; credits: number; section?: string; openingId?: string };
 export type CampusEvent = { id: string; title: string; date: string; endDate?: string; sourceUrl?: string; start: string; end: string; room: string; category: '校務' | '活動' | '個人'; description: string };
-export type Grade = { code?: string; title: string; credits: number; score: number | null; scoreLabel?: string; type: string };
+export type Grade = { code?: string; title: string; credits: number; score: number | null; scoreLabel?: string; temporaryScore?: number | null; temporaryScoreLabel?: string; type: string };
 export type AcademicSnapshot = {
   source: 'demo' | 'ntou';
   referenceDate: string;

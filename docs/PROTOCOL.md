@@ -35,3 +35,12 @@ Snapshot 新增 syncedAt、sessionExpiresAt、calendar 狀態／來源／exclude
 Cloudflare 對公開校曆來源曾發生連線失敗；live fetch 失敗時僅允許使用該學期已核對官方副本，delivery=verified-copy，checkedAt 保持實際核對日期，UI 顯示副本及日期。未知學年期仍為 unavailable。
 
 課表對應：選課清單是修課依據，課表只提供時段。對不上時以原 session GET 固定 TKE2240_03.aspx?PKNO 明細，依 M_PKNO、M_COSID、M_GRADE 對回選課清單。年級班別正規化（例如 2年A班 → 2A）；開課序號不能誤用清單的行號「序號」。同一明細每次同步僅查一次，最多八筆、總預算十二秒、單筆四秒；超限、未知、格式變更或歧義只略過該格子並寫結構化原因，登入過期仍中止。enrolledCourses 保留全部已選課，courses 只含可確認的時段，timetable 標示部分結果。不記錄原始頁面或課碼／課名。
+
+
+## 2026-09-15：選課分頁與暫存成績
+
+先前將四個格子記為不在選課清單的判斷已修正：該帳號的清單共 12 筆，預設每頁 10 筆；漏掉的是第二頁兩筆。1151 的清單與課表在完整讀取後一致，不能把當時的 partial 結果視為校方資料錯誤。歷史驗證報告保留原始事實，本段記錄後續找到的原因。
+
+選課讀取依 PC_TotalPage／PC_TotalRow，保持同 session 與每頁新 ViewState，以 PC$PageNo、ActivePageControl=PC、__EVENTTARGET=ReQuery 唯讀翻頁；禁止只改頁碼卻不做 ReQuery。最多 10 頁／100 筆，檢查每頁編號、總數、重複識別與最終筆數。不完整清單拒絕成功，避免再把漏頁誤認為未選課。完整清單仍無法對應的格子才走既有明細核對。
+
+暫存成績取自同一列 doOpenOtherMark 的 TEMP_SMS_FMARK_DESC；只解析資料參數，不執行 JavaScript 或呼叫任意網址，核對 STNO／AYEARSMS／COSID 後輸出乾淨的 temporaryScore／temporaryScoreLabel。+ 正規化為未公布，0 保留為零；未提供暫存欄位回 undefined，介面顯示 —。暫存不當成正式總成績，不參與平均。新增欄位相容，無持久化格式或 migration 變更。

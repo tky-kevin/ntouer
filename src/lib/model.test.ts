@@ -1,8 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agendaFor, daysUntil, monthCells, weekStart, shiftMonth, gradeSummary } from './model.ts';
+import { agendaFor, mergeConsecutiveCourses, daysUntil, monthCells, weekStart, shiftMonth, gradeSummary } from './model.ts';
 import { calendarEvents, courses, TERM_START, TERM_END } from '../../backend/adapters/demo.ts';
 const agenda = (date: string) => agendaFor(date, calendarEvents, courses, { start: TERM_START, end: TERM_END });
+
+test('consecutive classes merge across short breaks, but not different rooms or separated sessions', () => {
+ const base = { id: 'a', code: 'A', title: '範例', teacher: '教師', credits: 2, day: 2, room: 'R' };
+ const rows = [{ ...base, start: '13:10', end: '14:00' }, { ...base, id: 'b', start: '14:10', end: '15:00' }, { ...base, id: 'c', start: '16:00', end: '16:50' }, { ...base, id: 'd', room: 'OTHER', start: '17:00', end: '17:50' }];
+ const result = mergeConsecutiveCourses(rows);
+ assert.equal(result.length, 3); assert.equal(result[0].end, '15:00'); assert.equal(rows[0].end, '14:00');
+ assert.equal(agendaFor('2026-09-15', [], rows, { start: null, end: null }).length, 3);
+});
 test('countdown and calendar boundaries', () => {
   assert.equal(daysUntil('2026-09-07', '2026-11-02'), 56);
   assert.equal(daysUntil('2026-11-03', '2026-11-02'), -1);

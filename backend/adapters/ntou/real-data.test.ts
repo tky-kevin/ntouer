@@ -10,7 +10,11 @@ const calendar=readFileSync(new URL('../../fixtures/ntou-calendar.html',import.m
 test('grade columns are matched by header; pending and nonnumeric results are not zero',()=>{
  const result=parseGrades(grades,'synthetic');assert.equal(result.status,'available');
  assert.deepEqual(Object.keys(result.terms),['115-1','114-3','114-2']);
- assert.equal(result.terms['115-1'][0].score,null);assert.equal(result.terms['115-1'][0].scoreLabel,'未公布（+）');
+ assert.equal(result.terms['115-1'][0].score,null);assert.equal(result.terms['115-1'][0].scoreLabel,'未公布');
+ assert.equal(result.terms['115-1'][0].temporaryScore,78);
+ assert.equal(parseGrades(grades.replace('TEMP_SMS_FMARK_DESC=78','TEMP_SMS_FMARK_DESC=0'),'synthetic').terms['115-1'][0].temporaryScore,0);
+ assert.equal(parseGrades(grades.replace('COSID=C103','COSID=OTHER'),'synthetic').terms['115-1'][0].temporaryScore,undefined);
+ assert.equal(parseGrades(grades.replace('TEMP_SMS_FMARK_DESC=78','TEMP_SMS_FMARK_DESC=+'),'synthetic').terms['115-1'][0].temporaryScore,null);
  assert.equal(result.terms['114-2'][1].score,0);assert.equal(result.terms['114-3'][0].scoreLabel,'通過');
  assert.throws(()=>parseGrades(grades.replace('學期總成績','changed'),'synthetic'),/GRADES_CHANGED/);
  assert.throws(()=>parseGrades(grades,'another'),/STUDENT_IDENTITY_MISMATCH/);

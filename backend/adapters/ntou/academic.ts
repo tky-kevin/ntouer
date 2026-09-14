@@ -5,7 +5,7 @@ import type { AcademicSnapshot } from '../../../packages/contracts/index.ts';
 import { AisSession, ProtocolError } from './http.ts';
 import { formFields, requireAuthenticated } from './forms.ts';
 import { openMenu } from './menu.ts';
-import { parseCourseList, resolveSchedule } from './timetable.ts';
+import { loadCourseList, resolveSchedule } from './timetable.ts';
 export { parseCourseList, parseSchedule } from './timetable.ts';
 
 export async function academicSnapshot(session: AisSession, username: string, requestId?: string): Promise<AcademicSnapshot> {
@@ -16,8 +16,8 @@ export async function academicSnapshot(session: AisSession, username: string, re
   if (!year || !semester) throw new ProtocolError('TERM_CHANGED');
   fields.set('QUERY_BTN1', '選課清單');
   const listPage = await session.page(timetable.url, fields); requireAuthenticated(listPage);
-  const list = parseCourseList(listPage.html);
-  const scheduleFields = formFields(listPage.html); scheduleFields.set('QUERY_BTN3', '選課課表');
+  const { list, page: completeListPage } = await loadCourseList(session, listPage);
+  const scheduleFields = formFields(completeListPage.html); scheduleFields.set('QUERY_BTN3', '選課課表');
   const schedulePage = await session.page(timetable.url, scheduleFields); requireAuthenticated(schedulePage);
   const schedule = await resolveSchedule(session, schedulePage.html, list, Date.now, requestId);
   let grades: ReturnType<typeof parseGrades> = { terms: {}, status: 'unavailable' };
