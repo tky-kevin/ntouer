@@ -45,3 +45,5 @@ Cloudflare 對公開校曆來源曾發生連線失敗；live fetch 失敗時僅�
 
 暫存成績取自同一列 doOpenOtherMark 的 TEMP_SMS_FMARK_DESC；只解析資料參數，不執行 JavaScript 或呼叫任意網址，核對 STNO／AYEARSMS／COSID 後輸出乾淨的 temporaryScore／temporaryScoreLabel。+ 正規化為未公布，0 保留為零；未提供暫存欄位回 undefined，介面顯示 —。暫存不當成正式總成績，不參與平均。新增欄位相容，無持久化格式或 migration 變更。
 登入或同步若收到校方 HTTP 錯誤，記錄 upstream_http_failed 的狀態码與不含 query 的路徑，不記錄 body／Cookie。只有原始 GET 遇 500／502／503／504 才在同一 timeout 預算內重試一次；POST（包含登入帳密及 WebForms 查詢）、403／429 均不自動重試。每個 GET 最多多一次上游請求，不消耗額外 OCR，避免無限重試或重送密碼。持續失敗仍回明確 503，不以示範資料取代。
+
+驗證碼圖片暫時不存在（GET 圖片回傳 404）時，尚未送出帳密，允許重新讀取登入頁及新 hidden fields／圖片，與 OCR 共用最多三輪的上限。不要全域重試 404，也不要重送失敗的登入 POST。連續缺圖回傳 CAPTCHA_IMAGE_UNAVAILABLE 對應的明確 503 訊息。診斷只留圖片路徑類別，遮蔽臨時檔名。

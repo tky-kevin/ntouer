@@ -12,7 +12,18 @@ export async function login(session: AisSession, username: string, password: str
   if (!/location\.href\s*=\s*['"]Default.aspx/i.test(queue.html)) throw new ProtocolError('UPSTREAM_QUEUE');
   for (let attempt = 0; attempt < 3; attempt++) {
     const page = await session.page('/Default.aspx');
-    const form = loginForm(page); const image = await session.request(form.captcha);
+    const form = loginForm(page);
+    let image: Awaited<ReturnType<AisSession['request']>>;
+    try { image = await session.request(form.captcha); }
+    catch (error) {
+      // A missing temporary image occurs before credentials are submitted.
+      // Regenerate the form AND image together; never reuse stale hidden state.
+      if (!(error instanceof ProtocolError) || error.code !== 'UPSTREAM_HTTP_404') throw error;
+      console.warn(JSON.stringify({ event: 'captcha_image_unavailable', attempt: attempt + 1 }));
+      if (attempt === 2) throw new ProtocolError('CAPTCHA_IMAGE_UNAVAILABLE');
+      await new Promise(resolve => setTimeout(resolve, 250));
+      continue;
+    }
     if (!image.type.startsWith('image/') || image.bytes.length > 256 * 1024) throw new ProtocolError('CAPTCHA_CHANGED');
     const code = (await solve(image.bytes, image.type)).trim().toUpperCase();
     if (!/^[A-Z0-9]{4}$/.test(code)) continue;

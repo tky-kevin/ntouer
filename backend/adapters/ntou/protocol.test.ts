@@ -95,3 +95,41 @@ test('form collection preserves selected controls and excludes disabled and subm
   const values = formFields('<form><input type="hidden" name="state" value="fresh"><input name="off" disabled><input type="checkbox" name="unchecked"><select name="term"><option value="old">old</option><option selected value="new">new</option></select><input type="submit" name="QUERY_BTN1"></form>');
   assert.equal(values.get('term'), 'new'); assert.equal(values.has('QUERY_BTN1'), false); assert.equal(values.has('off'), false); assert.equal(values.has('unchecked'), false);
 });
+
+test('missing captcha regenerates fresh form before sending credentials, at most three images', async () => {
+  for (const recover of [true, false]) {
+    let pages = 0, images = 0, posts = 0, solves = 0;
+    const session = new AisSession(async (url, init) => {
+      const path = new URL(String(url)).pathname;
+      if (path === '/DefaultQ.aspx') return html("location.href='Default.aspx';");
+      if (path === '/Default.aspx' && init?.method === 'GET') {
+        pages++; return html(fixture.replaceAll('synthetic-state', `fresh-${pages}`).replace('synthetic.png', `synthetic-${pages}.png`));
+      }
+      if (path.startsWith('/Temp/Captcha/')) {
+        images++; assert.equal(posts, 0);
+        assert.equal(path, `/Temp/Captcha/synthetic-${pages}.png`);
+        return recover && images === 2 ? new Response('image', {headers:{'Content-Type':'image/png'}}) : new Response(null, {status:404});
+      }
+      if (init?.method === 'POST') {
+        posts++; assert.equal(new URLSearchParams(String(init.body)).get('__VIEWSTATE'), 'fresh-2');
+        return html("<script>location.href='MainFrame.aspx';</script>");
+      }
+      return html('<frameset><frame src="MenuTree.aspx"></frameset>');
+    });
+    const operation = login(session, 'synthetic', 'synthetic', async () => {solves++; return 'AB12';});
+    if (recover) { await operation; assert.equal(posts,1); assert.equal(solves,1); assert.equal(pages,2); }
+    else { await assert.rejects(operation, /CAPTCHA_IMAGE_UNAVAILABLE/); assert.equal(posts,0); assert.equal(solves,0); assert.equal(pages,3); }
+    assert.equal(images,pages);
+  }
+});
+test('captcha regeneration never retries a login POST that returns 404', async () => {
+  let posts=0, pages=0;
+  const session = new AisSession(async (url, init) => {
+    if (String(url).includes('DefaultQ')) return html("location.href='Default.aspx';");
+    if (String(url).includes('/Temp/Captcha/')) return new Response('image',{headers:{'Content-Type':'image/png'}});
+    if (init?.method === 'POST') {posts++; return new Response(null,{status:404});}
+    pages++; return html(fixture);
+  });
+  await assert.rejects(login(session,'synthetic','synthetic',async ()=>'AB12'), /UPSTREAM_HTTP_404/);
+  assert.equal(posts,1); assert.equal(pages,1);
+});

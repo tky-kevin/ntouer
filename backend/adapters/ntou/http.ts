@@ -63,7 +63,7 @@ export class AisSession {
       }
       if (!response.ok) {
         await response.body?.cancel();
-        console.error(JSON.stringify({ event: 'upstream_http_failed', status: response.status, path: url.pathname, method }));
+        console.error(JSON.stringify({ event: 'upstream_http_failed', status: response.status, path: url.pathname.replace(/(\/Temp\/Captcha\/).*/i, '$1[redacted]'), method }));
         // Retry only a read that began as GET, never a credential or WebForms POST.
         // Reuse cookies, the original abort signal and the overall session deadline.
         if (!fields && method === 'GET' && !retried && [500, 502, 503, 504].includes(response.status) && !signal.aborted) {
