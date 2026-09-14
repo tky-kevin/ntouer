@@ -47,3 +47,28 @@ test('school Chinese and Arabic period labels normalize, unknown labels stay vis
   assert.equal(periodNumber('午休'), null);
   assert.equal(periodNumber('第一二節'), null);
 });
+
+import { calendarDays, calendarItems, durationLabel, weekSegments } from './calendar.ts';
+test('calendar range includes complete weeks across year and leap boundaries', () => {
+  const days = calendarDays('2028-02');
+  assert.equal(days[0], '2028-01-31'); assert.equal(days.at(-1), '2028-03-05');
+  assert.ok(days.includes('2028-02-29')); assert.equal(days.length % 7, 0);
+});
+test('multi-day agenda retains original dates and duration; week bars split without overlaps', () => {
+  const event = { id:'span', title:'跨月活動', date:'2026-08-31', endDate:'2026-09-09', start:'', end:'', room:'校園', category:'校務' as const, description:'' };
+  const agenda = agendaFor('2026-09-02', [event], [], {start:null,end:null});
+  assert.equal(agenda[0].startDate, '2026-08-31'); assert.equal(durationLabel(agenda[0]), '全天 · 10 天');
+  const item = {...agenda[0], date:event.date};
+  const second = {...item,id:'other',date:'2026-09-08',startDate:'2026-09-08',endDate:'2026-09-08'};
+  const segments = weekSegments([item,second], '2026-09-07');
+  assert.deepEqual(segments.map(s=>[s.start,s.finish,s.lane,s.before,s.after]), [[0,2,0,true,false],[1,1,1,false,false]]);
+  assert.equal(durationLabel({...second,start:'23:00',end:'01:30',endDate:'2026-09-09'}), '23:00–01:30 · 2 小時 30 分');
+  assert.match(durationLabel({...second,start:'08:00'}), /結束時間未提供/);
+});
+test('calendar includes spanning event once and excludes courses on suspension dates', () => {
+  const event = {id:'e',title:'長活動',date:'2026-09-01',endDate:'2026-09-30',start:'',end:'',room:'',category:'活動' as const,description:''};
+  const snapshot = { courses, term:{id:'115-1',start:TERM_START,end:TERM_END}, calendar:{excludedDates:['2026-09-07']} } as Parameters<typeof calendarItems>[2];
+  const items = calendarItems(['2026-09-07','2026-09-08'], [event], snapshot);
+  assert.equal(items.filter(i=>i.id==='e').length,1);
+  assert.equal(items.filter(i=>i.kind==='課程'&&i.date==='2026-09-07').length,0);
+});

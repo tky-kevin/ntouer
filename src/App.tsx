@@ -2,9 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Home, LayoutGrid, Palette, Plus, RefreshCw, Settings2 } from 'lucide-react';
 import type { AcademicSnapshot } from '../packages/contracts/index';
 import { platform } from './platform';
+import { CalendarView } from './CalendarView';
+import { durationLabel } from './lib/calendar';
 import { Timetable } from './Timetable';
 import { AsyncStatus, type Operation } from './design-system/AsyncStatus';
-import { agendaFor, dateKey, daysUntil, gradeSummary, monthCells, parseDate, shiftDate, shiftMonth, weekStart, type AgendaItem } from './lib/model';
+import { agendaFor, daysUntil, gradeSummary, parseDate, shiftDate, weekStart, type AgendaItem } from './lib/model';
 import { AgendaList, EmptyState, Modal, ModalPresence, SectionHeading } from './design-system/components';
 
 import { customTokens, defaultCustom, readCustom, themes, type Theme, type CustomPalette } from './design-system/palette';
@@ -36,11 +38,9 @@ export function App({ snapshot, onLogout, onRefresh, syncing, syncError, operati
   useEffect(() => { setEvents(previous => [...calendarEvents, ...previous.filter(e => e.category === '個人')]); }, [calendarEvents]);
   useEffect(() => { setToday(DEMO_TODAY); }, [DEMO_TODAY]);
   const [selectedDate, setSelectedDate] = useState(DEMO_TODAY);
-  const [month, setMonth] = useState(DEMO_TODAY.slice(0, 7));
   const [week, setWeek] = useState(weekStart(DEMO_TODAY));
   const [term, setTerm] = useState(Object.keys(gradeTerms)[0] || '');
   useEffect(() => { if (!gradeTerms[term]) setTerm(Object.keys(gradeTerms)[0] || ''); }, [gradeTerms, term]);
-  const [filter, setFilter] = useState('全部');
   const [countdownId, setCountdownId] = useState(initialPrefs.primary);
   const [countdownIds,setCountdownIds]=useState(initialPrefs.countdowns.some(id => calendarEvents.some(e => e.id === id)) ? initialPrefs.countdowns : calendarEvents.filter(e => e.date >= DEMO_TODAY).slice(0,2).map(e => e.id));
   const [draftCountdowns,setDraftCountdowns]=useState<string[]>([]);
@@ -50,29 +50,31 @@ export function App({ snapshot, onLogout, onRefresh, syncing, syncError, operati
   const [draftShortcuts, setDraftShortcuts] = useState<Shortcut[]>(initialPrefs.shortcuts);
   const [dialog, setDialog] = useState<'settings' | 'shortcuts' | 'countdown' | 'new-event' | null>(null);
   const [detail, setDetail] = useState<AgendaItem | null>(null);
+  const [eventError, setEventError] = useState('');
   const [notice, setNotice] = useState('');
   const [storageFailed, setStorageFailed] = useState(false);
   const dailyItems = agenda(today, events);
   const upcoming = events.filter(e => e.date >= today).sort((a, b) => a.date.localeCompare(b.date));
   const visibleCountdowns=upcoming.filter(e=>countdownIds.includes(e.id));
   const countdown = visibleCountdowns.find(e => e.id === countdownId) ?? visibleCountdowns[0];
-  const selectedItems = agenda(selectedDate, events).filter(i => filter === '全部' || (filter === '課程' ? i.kind === '課程' : i.kind !== '課程'));
   const semesterGrades = gradeTerms[term] || [];
   const summary = gradeSummary(semesterGrades);
   useEffect(() => { const root=document.documentElement; root.dataset.theme = theme; for(const [key,value] of Object.entries(customTokens(custom))) {const property=key==='color-scheme'?key:`--${key}`;if(theme==='custom')root.style.setProperty(property,value);else root.style.removeProperty(property);} document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim()); }, [theme, custom]);
   useEffect(() => { try { platform.preferences.set('ntouer.preferences.v1', JSON.stringify({ theme, custom, countdowns: countdownIds, primary: countdownId, shortcuts: selectedShortcuts })); setStorageFailed(false); } catch { setStorageFailed(true); } }, [theme, custom, countdownIds, countdownId, selectedShortcuts]);
   useEffect(() => { if (!notice) return; const id = window.setTimeout(() => setNotice(''), 2600); return () => clearTimeout(id); }, [notice]);
   function go(next: View) { setView(next); setDialog(null); setDetail(null); window.scrollTo({ top: 0, behavior: 'instant' }); }
-  function chooseDay(day: string) { setSelectedDate(day); setMonth(day.slice(0, 7)); }
+  function chooseDay(day: string) { setSelectedDate(day); }
   function editShortcuts() { setDraftShortcuts([...selectedShortcuts]); setDialog('shortcuts'); }
   function changeDemoDate(day: string) { if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < '2026-01-01' || day > '2027-12-31') return; setToday(day); chooseDay(day); setWeek(weekStart(day)); }
   function addEvent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = new FormData(event.currentTarget);
     const title = String(form.get('title')).trim(), room = String(form.get('room')).trim();
     if (!title) { (event.currentTarget.elements.namedItem('title') as HTMLInputElement).focus(); return; }
-    const date = String(form.get('date')), start = String(form.get('start'));
-    setEvents(previous => [...previous, { id: `personal-${crypto.randomUUID()}`, title, date, start, end: '', room: room || '未設定地點', category: '個人', description: '本次預覽新增的個人活動，重新整理後會清除。' }]);
-    chooseDay(date); setFilter('全部'); setDialog(null); setNotice('已加入行事曆');
+    const date = String(form.get('date')), start = String(form.get('start')), endDate = String(form.get('endDate')), end = String(form.get('end'));
+    if (endDate < date || (start && (!end || (endDate === date && end <= start))) || (!start && end)) { setEventError('請填寫有效的起訖時間；結束時間須晚於開始時間。'); return; }
+    setEventError('');
+    setEvents(previous => [...previous, { id: `personal-${crypto.randomUUID()}`, title, date, endDate, start, end, room: room || '未設定地點', category: '個人', description: '本次預覽新增的個人活動，重新整理後會清除。' }]);
+    chooseDay(date); setDialog(null); setNotice('已加入行事曆');
   }
   function moveShortcut(index: number, offset: number) { setDraftShortcuts(previous => { const copy = [...previous]; [copy[index], copy[index + offset]] = [copy[index + offset], copy[index]]; return copy; }); }
   const pageTitle = view === 'home' ? '海大人' : view === 'system' ? '設計系統' : navigation.find(n => n.id === view)!.label;
@@ -108,10 +110,8 @@ export function App({ snapshot, onLogout, onRefresh, syncing, syncError, operati
         </>}
 
         {view === 'calendar' && <>
-          <div className="page-toolbar"><span className="secondary">課程和活動，都在這裡。</span><button className="button button-primary compact" onClick={() => setDialog('new-event')}><Plus size={16}/>新增活動</button></div>
-          <div className="calendar-layout"><section><SectionHeading title={`${Number(month.slice(5))}月`} meta={month.slice(0,4)} action={<div className="date-controls"><button className="icon-button" aria-label="上一個月" onClick={() => { const m = shiftMonth(month,-1); setMonth(m); setSelectedDate(`${m}-01`); }}><ChevronLeft size={20}/></button><button className="text-button" onClick={() => chooseDay(today)}>今天</button><button className="icon-button" aria-label="下一個月" onClick={() => { const m = shiftMonth(month,1); setMonth(m); setSelectedDate(`${m}-01`); }}><ChevronRight size={20}/></button></div>}/>
-          <div className="month-grid">{['一','二','三','四','五','六','日'].map(d => <span className="weekday" key={d}>{d}</span>)}{monthCells(month).map((day,index) => day ? <button key={day} className={`calendar-day ${selectedDate === day ? 'selected' : ''} ${day === today ? 'today' : ''}`} aria-label={`${day}${day === today ? ' 今天' : ''}${events.some(e => e.date <= day && (e.endDate || e.date) >= day) ? ' 有活動' : ''}`} aria-pressed={selectedDate === day} onClick={() => setSelectedDate(day)}><span>{Number(day.slice(-2))}</span>{events.some(e => e.date <= day && (e.endDate || e.date) >= day) && <i/>}</button> : <span key={`blank-${index}`}/>)}</div><div className="calendar-legend"><span><i/> 有活動</span><span className="secondary">選取日期查看當日課程</span></div></section>
-          <section><SectionHeading title="當日行程" meta={selectedDate.slice(5).replace('-', '/')}/><p className="secondary selected-date">{dateLabel(selectedDate)}</p><div className="segmented" aria-label="行程類型">{['全部','課程','活動'].map(f => <button key={f} aria-pressed={filter === f} className={filter === f ? 'selected' : ''} onClick={() => setFilter(f)}>{f}</button>)}</div><AgendaList items={selectedItems} onSelect={setDetail}/></section></div>
+          <div className="page-toolbar"><span className="secondary">課程和活動，都在這裡。</span><button className="button button-primary compact" onClick={() => { setEventError(''); setDialog('new-event'); }}><Plus size={16}/>新增活動</button></div>
+          <CalendarView snapshot={snapshot} events={events} today={today} date={selectedDate} onDate={chooseDay} onSelect={setDetail}/>
         </>}
 
         {view === 'system' && <>
@@ -128,7 +128,7 @@ export function App({ snapshot, onLogout, onRefresh, syncing, syncError, operati
     <ModalPresence>{dialog === 'settings' && <Modal title="設定" onClose={() => setDialog(null)}><p className="secondary">外觀與預覽</p><h3 className="modal-subheading">調色盤</h3><PalettePicker theme={theme} custom={custom} onSelect={setTheme} onSave={saveCustom}/><h3 className="modal-subheading">{demo ? "示範日期" : "行程日期"}</h3><label className="field">切換日期探索行程<input type="date" aria-label="示範日期" value={today} min="2026-01-01" max="2027-12-31" onChange={e => changeDemoDate(e.target.value)}/></label><p className="secondary">{demo ? "目前為模擬模式，未連接教務系統。" : "已連接教務系統。"} {snapshot.calendar?.status === 'available' ? '已套用校方上課週次與公告停課日；臨時異動請依通知。' : '課程依週次重複，尚未套用校曆。'}</p><button className="button full-width" onClick={() => go('system')}><Palette size={18}/>查看設計系統<ArrowUpRight size={16}/></button>{storageFailed && <p className="error-note">瀏覽器無法保存設定，本次操作仍可使用。</p>}<button className="button full-width" disabled={syncing} onClick={() => { void onLogout(); }}>{syncing && operation === 'logout' ? '正在登出…' : demo ? "返回登入" : "登出"}</button>{syncing && operation === 'logout' && <AsyncStatus operation="logout"/>}<p className="footnote">外觀、倒數選擇及常用入口儲存於此瀏覽器；活動與示範日期於重新整理後重設。</p></Modal>}</ModalPresence>
     <ModalPresence>{dialog === 'shortcuts' && <Modal title="自訂常用功能" onClose={() => setDialog(null)}><p className="secondary">選擇最多 4 個入口，再調整顯示順序。</p><div className="shortcut-choices">{shortcuts.map(s => <label key={s.id}><input type="checkbox" checked={draftShortcuts.includes(s.id)} disabled={!draftShortcuts.includes(s.id) && draftShortcuts.length >= 4} onChange={e => setDraftShortcuts(prev => e.target.checked ? [...prev,s.id] : prev.filter(id => id !== s.id))}/>{s.label}</label>)}</div><div className="reorder-list">{draftShortcuts.map((id,index) => <div key={id}><span className="data-label">0{index+1}</span><span>{shortcuts.find(s => s.id === id)!.label}</span><button className="icon-button" aria-label={`上移${shortcuts.find(s => s.id === id)!.label}`} disabled={index === 0} onClick={() => moveShortcut(index,-1)}><ArrowUp size={18}/></button><button className="icon-button" aria-label={`下移${shortcuts.find(s => s.id === id)!.label}`} disabled={index === draftShortcuts.length-1} onClick={() => moveShortcut(index,1)}><ArrowDown size={18}/></button></div>)}</div><button className="button button-primary full-width" onClick={() => { setSelectedShortcuts(draftShortcuts); setDialog(null); setNotice('常用功能已更新'); }}>儲存變更</button></Modal>}</ModalPresence>
     <ModalPresence>{dialog === 'countdown' && <Modal title="管理倒數" onClose={() => setDialog(null)}><p className="secondary">勾選首頁要顯示的日期，並選一個主要倒數。其他項目依日期排列，過期後自動隱藏。</p>{upcoming.length ? <div className="countdown-choices">{upcoming.map(e=><div className="countdown-choice" key={e.id}><label><input type="checkbox" checked={draftCountdowns.includes(e.id)} onChange={event=>{const ids=event.target.checked?[...draftCountdowns,e.id]:draftCountdowns.filter(id=>id!==e.id);setDraftCountdowns(ids);if(!ids.includes(draftPrimary))setDraftPrimary(ids[0]||'');}}/><span>{e.title}<small>{e.date} · {daysUntil(today,e.date)} 天</small></span></label><button className="text-button" disabled={!draftCountdowns.includes(e.id)} aria-label={`設為主要倒數：${e.title}`} aria-pressed={(draftCountdowns.includes(draftPrimary)?draftPrimary:draftCountdowns[0])===e.id} onClick={()=>setDraftPrimary(e.id)}>{(draftCountdowns.includes(draftPrimary)?draftPrimary:draftCountdowns[0])===e.id?<><Check size={14}/>主要</>:'設為主要'}</button></div>)}</div> : <EmptyState title="目前沒有未來活動">到行事曆新增活動後即可選取。</EmptyState>}<button className="button button-primary full-width" onClick={()=>{const ids=draftCountdowns.filter(id=>upcoming.some(e=>e.id===id));setCountdownIds(ids);setCountdownId(ids.includes(draftPrimary)?draftPrimary:ids[0]||'');setDialog(null);setNotice('倒數已更新');}}>儲存倒數</button></Modal>}</ModalPresence>
-    <ModalPresence>{dialog === 'new-event' && <Modal title="新增活動" onClose={() => setDialog(null)}><form onSubmit={addEvent} className="event-form"><label className="field">活動名稱<input name="title" required maxLength={50} placeholder="例如：期中讀書會"/></label><div className="form-pair"><label className="field">日期<input name="date" type="date" defaultValue={selectedDate} min="2026-01-01" max="2027-12-31" required/></label><label className="field">開始時間<input name="start" type="time"/></label></div><label className="field">地點<input name="room" maxLength={50} placeholder="例如：圖書館 2F"/></label><p className="secondary">未填時間將顯示為全天。活動僅保留於本次預覽。</p><button className="button button-primary full-width" type="submit">加入行事曆 <Plus size={18}/></button></form></Modal>}</ModalPresence>
-    <ModalPresence>{detail && <Modal title={detail.title} onClose={() => setDetail(null)}><span className="detail-kind">{detail.kind}</span><dl className="detail-list"><div><dt>日期</dt><dd>{dateLabel(detail.date)}</dd></div><div><dt>時間</dt><dd>{detail.start ? `${detail.start}${detail.end ? ` — ${detail.end}` : ''}` : '全天'}</dd></div><div><dt>地點</dt><dd>{detail.room}</dd></div></dl><p className="secondary">{detail.description}</p>{detail.sourceUrl && <p><a href={detail.sourceUrl} target="_blank" rel="noreferrer">查看校方公告</a></p>}<button className="button full-width" onClick={() => { chooseDay(detail.date); go('calendar'); }}>在行事曆查看 <ArrowUpRight size={16}/></button></Modal>}</ModalPresence>
+    <ModalPresence>{dialog === 'new-event' && <Modal title="新增活動" onClose={() => setDialog(null)}><form onSubmit={addEvent} className="event-form"><label className="field">活動名稱<input name="title" required maxLength={50} placeholder="例如：期中讀書會"/></label><div className="form-pair"><label className="field">日期<input name="date" type="date" defaultValue={selectedDate} min="2026-01-01" max="2027-12-31" required/></label><label className="field">開始時間<input name="start" type="time"/></label></div><div className="form-pair"><label className="field">結束日期<input name="endDate" type="date" defaultValue={selectedDate} required/></label><label className="field">結束時間<input name="end" type="time"/></label></div>{eventError && <p role="alert" className="error-note">{eventError}</p>}<label className="field">地點<input name="room" maxLength={50} placeholder="例如：圖書館 2F"/></label><p className="secondary">起訖時間皆留空為全天。分類：個人；活動僅保留於本次預覽。</p><button className="button button-primary full-width" type="submit">加入行事曆 <Plus size={18}/></button></form></Modal>}</ModalPresence>
+    <ModalPresence>{detail && <Modal title={detail.title} onClose={() => setDetail(null)}><span className="detail-kind">{detail.kind}</span><dl className="detail-list"><div><dt>日期</dt><dd>{dateLabel(detail.startDate || detail.date)}{detail.endDate && detail.endDate !== (detail.startDate || detail.date) ? ` — ${dateLabel(detail.endDate)}` : ''}</dd></div><div><dt>時間</dt><dd>{durationLabel(detail)}</dd></div><div><dt>地點</dt><dd>{detail.room}</dd></div></dl><p className="secondary">{detail.description}</p>{detail.sourceUrl && <p><a href={detail.sourceUrl} target="_blank" rel="noreferrer">查看校方公告</a></p>}<button className="button full-width" onClick={() => { chooseDay(detail.date); go('calendar'); }}>在行事曆查看 <ArrowUpRight size={16}/></button></Modal>}</ModalPresence>
   </>;
 }

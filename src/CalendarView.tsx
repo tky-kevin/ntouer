@@ -1,0 +1,43 @@
+import { useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import type { AcademicSnapshot, CampusEvent } from '../packages/contracts/index';
+import { shiftDate, shiftMonth, weekStart, agendaFor, type AgendaItem } from './lib/model';
+import { calendarDays, calendarItems, calendarKinds, durationLabel, weekSegments } from './lib/calendar';
+import { EmptyState, SectionHeading } from './design-system/components';
+
+type Mode = '時間表' | '週' | '月';
+export function CalendarView({ snapshot, events, today, date, onDate, onSelect }: {
+  snapshot: AcademicSnapshot; events: CampusEvent[]; today: string; date: string;
+  onDate: (date: string) => void; onSelect: (item: AgendaItem) => void;
+}) {
+  const [mode, setMode] = useState<Mode>('月');
+  const [hidden, setHidden] = useState<string[]>([]);
+  const month = date.slice(0,7);
+  const days = mode === '週' ? Array.from({ length: 7 }, (_,i) => shiftDate(weekStart(date), i)) : calendarDays(month);
+  const items = calendarItems(days, events, snapshot).filter(item => !hidden.includes(item.kind));
+  const daily = agendaFor(date, events, snapshot.courses, snapshot.term, snapshot.calendar?.excludedDates).filter(item => !hidden.includes(item.kind));
+  const move = (direction: number) => onDate(mode === '週' ? shiftDate(date, direction * 7) : `${shiftMonth(month, direction)}-01`);
+  const weeks = Array.from({ length: days.length / 7 }, (_,i) => days.slice(i * 7, i * 7 + 7));
+  const eventButton = (item: AgendaItem) => <button key={`${item.kind}-${item.id}`} className="calendar-entry" data-kind={item.kind} onClick={() => onSelect(item)}>
+    <span className="calendar-entry-title">{item.title}</span><span className="secondary">{item.kind} · {durationLabel(item)}</span>
+    <span className="secondary">{item.startDate || item.date}{item.endDate && item.endDate !== (item.startDate || item.date) ? ` — ${item.endDate}` : ''}</span>
+  </button>;
+  return <section className="calendar-feature">
+    <div className="calendar-controls"><div className="segmented" aria-label="行事曆檢視">{(['時間表','週','月'] as const).map(value => <button key={value} aria-pressed={mode === value} className={mode === value ? 'selected' : ''} onClick={() => setMode(value)}>{value}</button>)}</div>
+      <div className="date-controls"><button className="icon-button" aria-label={mode === '週' ? '上一週' : '上一個月'} onClick={() => move(-1)}><ChevronLeft size={20}/></button><button className="text-button" onClick={() => onDate(today)}>今天</button><button className="icon-button" aria-label={mode === '週' ? '下一週' : '下一個月'} onClick={() => move(1)}><ChevronRight size={20}/></button></div></div>
+    <fieldset className="calendar-categories"><legend>日曆分類</legend>{calendarKinds.map(kind => <label key={kind} data-kind={kind}><input type="checkbox" checked={!hidden.includes(kind)} onChange={event => setHidden(previous => event.target.checked ? previous.filter(k => k !== kind) : [...previous,kind])}/>{kind}</label>)}</fieldset>
+    <SectionHeading title={mode === '週' ? `${days[0].slice(5)} — ${days[6].slice(5)}` : `${Number(month.slice(5))} 月`} meta={month.slice(0,4)}/>
+    {mode === '時間表' ? <div className="calendar-agenda">{items.filter(item => item.date <= `${month}-31` && (item.endDate || item.date) >= `${month}-01`).map(eventButton)}{!items.some(item => item.date <= `${month}-31` && (item.endDate || item.date) >= `${month}-01`) && <EmptyState title="這個月沒有符合分類的行程"/>}</div> : <div className={`calendar-board ${mode === '週' ? 'calendar-week-view' : ''}`}>
+      <div className="calendar-weekdays">{['一','二','三','四','五','六','日'].map(day => <span key={day}>{day}</span>)}</div>
+      {weeks.map(week => { const segments = weekSegments(items, week[0]); const shown = mode === '月' ? segments.filter(s => s.lane < 3) : segments;
+        const rows = Math.max(1, ...shown.map(s => s.lane + 1));
+        return <div className="calendar-week-row" key={week[0]} style={{ gridTemplateRows: `32px repeat(${rows}, ${mode === '月' ? '34px' : '62px'}) 30px` }}>
+          {week.map((day,i) => <button key={day} className={`calendar-date-cell ${day === date ? 'is-selected' : ''} ${day === today ? 'is-today' : ''} ${day.slice(0,7) !== month ? 'is-outside' : ''}`} style={{ gridColumn: i + 1, gridRow: 1 }} aria-label={`${day}，查看當日行程`} aria-pressed={day === date} onClick={() => onDate(day)}>{Number(day.slice(-2))}</button>)}
+          {shown.map(s => <button key={`${s.item.kind}-${s.item.id}`} className={`calendar-bar ${s.before ? 'continues-before' : ''} ${s.after ? 'continues-after' : ''}`} data-kind={s.item.kind} style={{ gridColumn: `${s.start + 1} / ${s.finish + 2}`, gridRow: s.lane + 2 }} title={`${s.item.title} · ${durationLabel(s.item)}`} aria-label={`${s.item.title}，${s.item.date} 至 ${s.item.endDate || s.item.date}，${durationLabel(s.item)}`} onClick={() => onSelect(s.item)}><span>{s.item.start && `${s.item.start} `}{s.item.title}</span>{mode === '週' && <small>{durationLabel(s.item)}</small>}</button>)}
+          {mode === '月' && week.map((day,i) => { const count = segments.filter(s => s.lane >= 3 && s.start <= i && s.finish >= i).length; return count ? <button key={day} className="calendar-more" style={{ gridColumn: i + 1, gridRow: rows + 2 }} aria-label={`${day} 還有 ${count} 個行程`} onClick={() => { onDate(day); document.getElementById('calendar-selected')?.scrollIntoView({ block: 'start' }); }}>+{count} 更多</button> : null; })}
+        </div>;
+      })}
+    </div>}
+    {mode !== '時間表' && <section id="calendar-selected" className="section-space"><SectionHeading title="當日行程" meta={date}/>{daily.length ? daily.map(eventButton) : <EmptyState title="這天沒有符合分類的行程"/>}</section>}
+  </section>;
+}
