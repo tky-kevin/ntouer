@@ -6,5 +6,8 @@ import '@fontsource/noto-sans-tc/700.css';
 import './design-system/tokens.css';
 import './styles.css';
 import './design-system/controls.css';
+import { trackInputMethod } from './design-system/interaction';
+import './design-system/motion.css';
+trackInputMethod();
 import { Bootstrap } from './Bootstrap';
 createRoot(document.getElementById('root')!).render(<React.StrictMode><Bootstrap /></React.StrictMode>);

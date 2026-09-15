@@ -1,3 +1,4 @@
+import {useSurfaceMotion} from './design-system/interaction';
 import { WeekTimeline } from './WeekTimeline';
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, SlidersHorizontal } from 'lucide-react';
@@ -14,6 +15,7 @@ export function CalendarView({ snapshot, events, today, date, onDate, onSelect, 
   const [mode, setMode] = useState<Mode>('月');
   const [filters,setFilters]=useState(false);
   const [hidden, setHidden] = useState<string[]>([]);
+  const motion=useSurfaceMotion<HTMLElement>(`${mode}:${date}`);
   const month = date.slice(0,7);
   const days = mode === '週' ? Array.from({ length: 7 }, (_,i) => shiftDate(weekStart(date), i)) : calendarDays(month);
   const items = calendarItems(days, events, snapshot).filter(item => !hidden.includes(item.kind));
@@ -24,7 +26,7 @@ export function CalendarView({ snapshot, events, today, date, onDate, onSelect, 
     <span className="calendar-entry-title">{item.title}</span><span className="secondary">{item.kind} · {durationLabel(item)}</span>
     <span className="secondary">{item.startDate || item.date}{item.endDate && item.endDate !== (item.startDate || item.date) ? ` — ${item.endDate}` : ''}</span>
   </button>;
-  return <section className="calendar-feature">
+  return <section ref={motion} className="calendar-feature">
     <div className="calendar-content-heading"><h2>{mode==='週'?`${days[0].slice(5)} — ${days[6].slice(5)}`:`${month.slice(0,4)} 年 ${Number(month.slice(5))} 月`}</h2><div><button className="icon-button" aria-label="日曆分類" aria-expanded={filters} onClick={()=>setFilters(v=>!v)}><SlidersHorizontal size={18}/></button><button className="icon-button" aria-label="新增活動" onClick={onAdd}><Plus size={21}/></button></div></div>
     <div className="calendar-controls"><div className="segmented" aria-label="行事曆檢視">{(['時間表','週','月'] as const).map(value => <button key={value} aria-pressed={mode === value} className={mode === value ? 'selected' : ''} onClick={() => setMode(value)}>{value}</button>)}</div>
       <div className="date-controls"><button className="icon-button" aria-label={mode === '週' ? '上一週' : '上一個月'} onClick={() => move(-1)}><ChevronLeft size={20}/></button><button className="text-button" onClick={() => onDate(today)}>今天</button><button className="icon-button" aria-label={mode === '週' ? '下一週' : '下一個月'} onClick={() => move(1)}><ChevronRight size={20}/></button></div></div>
