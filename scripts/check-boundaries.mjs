@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 const violations = [];
+// A citation link is navigation metadata, not a school-protocol endpoint.
+const referenceLinks = new Set(['https://academic.ntou.edu.tw/p/405-1005-19661,c3442.php?Lang=zh-tw']);
 function scan(directory) {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
     const file = path.join(directory, entry.name).replaceAll('\\', '/');
@@ -14,7 +16,7 @@ function scan(directory) {
       if (/^(backend|edge)\//.test(resolved)) violations.push(file + ': server import ' + value);
       if (/^(?:@capacitor\/|@ionic-native\/)/.test(value) && !file.startsWith('src/platform/')) violations.push(file + ': native plugin outside platform adapter');
     }
-    if (/https?:\/\/[^/\s'"]*ntou\.edu\.tw/.test(source)) violations.push(file + ': direct upstream URL');
+    for (const match of source.matchAll(/https?:\/\/[^/\s'"]*ntou\.edu\.tw[^\s'"]*/g)) if (!referenceLinks.has(match[0])) violations.push(file + ': direct upstream URL');
     if (frontend && !file.startsWith('src/platform/') && /\bfetch\s*\(/.test(source)) violations.push(file + ': use the shared API client');
   }
 }

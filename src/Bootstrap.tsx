@@ -5,7 +5,7 @@ import { App } from './App';
 import { AsyncStatus, type Operation } from './design-system/AsyncStatus';
 import { readLocal, writeLocalEntries } from './platform/local-db';
 import {
-  cleanSnapshot,
+  cleanSnapshot, withSnapshot,
   emptyWorkspace,
   visibleSnapshot,
   type Workspace,
@@ -87,7 +87,7 @@ export function Bootstrap() {
       setData(result);
       setAuthenticated(true);
       setLogin(false);
-      const next = { ...target, snapshot: cleanSnapshot(result) };
+      const next = withSnapshot(target,result);
       current.current = next;
       setWorkspace(next);
       try {
@@ -229,6 +229,7 @@ export function Bootstrap() {
         rawSnapshot={data}
         workspace={workspace}
         onWorkspaceChange={persist}
+        loadTimetable={api.getTimetable}
         onLogout={signOut}
         onRefresh={() => (authenticated ? void refresh() : setLogin(true))}
         syncing={busy}

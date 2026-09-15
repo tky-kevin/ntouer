@@ -21,3 +21,8 @@ export type AcademicSnapshot = {
 export type ApiErrorCode = 'NOT_FOUND' | 'METHOD_NOT_ALLOWED' | 'UPSTREAM_NOT_CONFIGURED' | 'INTERNAL_ERROR' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'INVALID_REQUEST' | 'RATE_LIMITED' | 'LOGIN_REJECTED' | 'CAPTCHA_FAILED' | 'UPSTREAM_UNAVAILABLE';
 export type ApiResult<T> = { data: T; requestId: string } | { error: { code: ApiErrorCode; message: string }; requestId: string };
 export type ProtocolCheck = { status: 'healthy' | 'unhealthy' | 'not_configured'; code: string; checkedAt: string; scope: 'public-entry' };
+
+export type TimetableData = Pick<AcademicSnapshot, "term" | "courses" | "enrolledCourses" | "timetable" | "scheduleSlots" | "calendar" | "calendarEvents" | "syncedAt">;
+
+// Public explanatory link for the academic grading convention, not a fetch endpoint.
+export const GPA_SOURCE='https://academic.ntou.edu.tw/p/405-1005-19661,c3442.php?Lang=zh-tw';

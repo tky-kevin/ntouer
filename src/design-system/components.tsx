@@ -1,5 +1,6 @@
-import { cloneElement, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, useEffect, useLayoutEffect, useRef, useState, useId, type ReactElement, type ReactNode } from 'react';
 import { ArrowUpRight, X } from 'lucide-react';
+import { lockScroll } from './scroll-lock';
 import type { AgendaItem } from '../lib/model';
 export function SectionHeading({ title, meta, action }: { title: string; meta?: string; action?: ReactNode }) {
   return <div className="section-heading"><h2>{title}</h2><div className="heading-aside">{meta && <span className="data-label">{meta}</span>}{action}</div></div>;
@@ -17,10 +18,11 @@ export function ModalPresence({children}:{children:ReactElement<ModalProps>|fals
 }
 export function Modal({ title, children, onClose, exiting=false, onExited }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId=useId();
   const interrupted=useRef<{opacity:string;transform:string}|null>(null);
   const exited=useRef(onExited);
   useLayoutEffect(()=>{exited.current=onExited;},[onExited]);
-  useEffect(() => { const d = ref.current!; const previous = document.activeElement as HTMLElement | null; const overflow = document.body.style.overflow; d.showModal(); document.body.style.overflow = 'hidden'; return () => { d.close(); document.body.style.overflow = overflow; previous?.focus(); }; }, []);
+  useEffect(() => { const d = ref.current!; const previous = document.activeElement as HTMLElement | null; d.showModal(); const unlock=lockScroll(document.body.style); return () => { d.close(); unlock(); if(previous?.isConnected) previous.focus({preventScroll:true}); }; }, []);
   useEffect(()=>{
     const d=ref.current!;
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -37,5 +39,5 @@ export function Modal({ title, children, onClose, exiting=false, onExited }: Mod
     reduced.addEventListener('change',motionChanged);
     return ()=>{active=false;interrupted.current={opacity:getComputedStyle(d).opacity,transform:getComputedStyle(d).transform};reduced.removeEventListener('change',motionChanged);animation.cancel();};
   },[exiting]);
-  return <dialog ref={ref} className="modal" data-exiting={exiting} inert={exiting} onCancel={event=>{event.preventDefault();if(!exiting)onClose();}} onClick={event => { if (!exiting && event.target === ref.current) { const r = ref.current.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) onClose(); } }} aria-labelledby="dialog-title"><div className="modal-heading"><h2 id="dialog-title">{title}</h2><button className="icon-button" onClick={onClose} aria-label="關閉"><X size={22}/></button></div>{children}</dialog>;
+  return <dialog ref={ref} className="modal" data-exiting={exiting} inert={exiting} onCancel={event=>{event.preventDefault();if(!exiting)onClose();}} onClick={event => { if (!exiting && event.target === ref.current) { const r = ref.current.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) onClose(); } }} aria-labelledby={titleId}><div className="modal-heading"><h2 id={titleId}>{title}</h2><button className="icon-button" onClick={onClose} aria-label="關閉"><X size={22}/></button></div>{children}</dialog>;
 }

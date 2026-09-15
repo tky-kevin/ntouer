@@ -1,13 +1,14 @@
 import type {
   AcademicSnapshot,
   CampusEvent,
-  Course,
+  Course, TimetableData,
 } from '../../packages/contracts/index.ts';
 export type LocalCourse = Course & { note?: string; color?: string };
 export type CourseEdit = { note: string; color: string; hidden: boolean };
 export type Workspace = {
   version: 1;
   snapshot?: AcademicSnapshot;
+  timetables?: Record<string,TimetableData>;
   edits: Record<string, CourseEdit>;
   courses: LocalCourse[];
   events: CampusEvent[];
@@ -255,6 +256,13 @@ export function parseBackup(text: string): {
       inspect(v);
     }
   };
+  if(w.timetables!==undefined){
+    if(!w.timetables||typeof w.timetables!=='object'||Array.isArray(w.timetables)||Object.keys(w.timetables).length>100)throw Error('歷史課表格式錯誤');
+    for(const [term,table] of Object.entries(w.timetables) as [string,any][]){
+      if(!/^\d{3}-[1-4]$/.test(term)||table?.term?.id!==term)throw Error('歷史課表學期不符');
+      parseBackup(JSON.stringify({format:'ntouer-backup',version:1,workspace:{...emptyWorkspace(w.owner),snapshot:{...table,source:'ntou',referenceDate:'2000-01-01',gradeTerms:{}}},preferences:null}));
+    }
+  }
   inspect(w);
   inspect(data.preferences);
   if (
@@ -268,6 +276,7 @@ export function parseBackup(text: string): {
       version: 1,
       owner: w.owner,
       snapshot: s && cleanSnapshot(s),
+      timetables: w.timetables || {},
       edits: w.edits,
       courses: w.courses,
       events: w.events,
@@ -275,4 +284,9 @@ export function parseBackup(text: string): {
     preferences:
       data.preferences === null ? null : JSON.stringify(data.preferences),
   };
+}
+
+export function withSnapshot(workspace:Workspace,snapshot:AcademicSnapshot):Workspace{
+ const table=(s:AcademicSnapshot):TimetableData=>({term:s.term,courses:s.courses,enrolledCourses:s.enrolledCourses,timetable:s.timetable,scheduleSlots:s.scheduleSlots,calendar:s.calendar,calendarEvents:s.calendarEvents,syncedAt:s.syncedAt});
+ return {...workspace,snapshot:cleanSnapshot(snapshot),timetables:{...workspace.timetables,...(workspace.snapshot?{[workspace.snapshot.term.id]:table(workspace.snapshot)}:{}),[snapshot.term.id]:table(snapshot)}};
 }

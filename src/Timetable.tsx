@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import type { AcademicSnapshot } from '../packages/contracts/index';
 import { agendaFor, periodNumber, parseDate, shiftDate, type AgendaItem } from './lib/model';
 
-export function Timetable({ snapshot, week, today, onSelect }: { snapshot: AcademicSnapshot; week: string; today: string; onSelect: (item: AgendaItem) => void }) {
+export function Timetable({ snapshot, week, today, onSelect, recurring=false }: { recurring?:boolean; snapshot: AcademicSnapshot; week: string; today: string; onSelect: (item: AgendaItem) => void }) {
   const [expanded, setExpanded] = useState(false);
   const baseSlots = snapshot.scheduleSlots || Array.from({ length: 9 }, (_, i) => ({ label: String(i + 1), start: `${String(i + 8).padStart(2,'0')}:10`, end: `${String(i + 9).padStart(2,'0')}:00` }));
   const slots = [...baseSlots];
@@ -17,7 +17,7 @@ export function Timetable({ snapshot, week, today, onSelect }: { snapshot: Acade
   slots.sort((a,b)=>a.start.localeCompare(b.start));
   const days = Array.from({ length: 7 }, (_, i) => {
     const date = shiftDate(week, i);
-    return { date, label: ['一','二','三','四','五','六','日'][i], items: agendaFor(date, [], snapshot.courses, snapshot.term, snapshot.calendar?.excludedDates) };
+    return { date, label: ['一','二','三','四','五','六','日'][i], items: agendaFor(date, [], snapshot.courses, recurring?{start:null,end:null}:snapshot.term, recurring?undefined:snapshot.calendar?.excludedDates) };
   });
   const visibleSlots = slots.filter(slot => {
     const period = periodNumber(slot.label);
@@ -30,7 +30,7 @@ export function Timetable({ snapshot, week, today, onSelect }: { snapshot: Acade
     <div className="timetable compact-timetable" aria-label="每週課表">
       <div className="week-grid" style={{ gridTemplateColumns: columns, gridTemplateRows: `38px repeat(${visibleSlots.length}, minmax(28px, 1fr))` } as CSSProperties}>
         <div className="grid-corner">節次</div>
-        {visibleDays.map(day => <div key={day.date} className={`week-label ${day.date === today ? 'is-today' : ''}`}><span>{day.label}</span><strong>{parseDate(day.date).getDate()}</strong></div>)}
+        {visibleDays.map(day => <div key={day.date} className={`week-label ${!recurring && day.date === today ? 'is-today' : ''}`}><span>{day.label}</span>{!recurring&&<strong>{parseDate(day.date).getDate()}</strong>}</div>)}
         {visibleSlots.map((slot, row) => <div key={slot.start} className="time-label" style={{ gridColumn: 1, gridRow: row + 2 }}><span aria-label={slot.label}>{periodNumber(slot.label) ?? (slot.label===slot.start?'自訂':slot.label)}</span><small>{slot.start}</small></div>)}
         {visibleDays.flatMap((day, column) => visibleSlots.map((slot, row) => <div key={`${day.date}-${slot.start}`} className="timetable-cell" style={{ gridColumn: column + 2, gridRow: row + 2 }}/>))}
         {visibleDays.flatMap((day, column) => day.items.map(item => {

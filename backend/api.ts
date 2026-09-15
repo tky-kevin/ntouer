@@ -2,7 +2,7 @@ import type { ApiErrorCode } from '../packages/contracts/index.ts';
 import { demoAdapter } from './adapters/academic.ts';
 import { AisSession, ProtocolError, readLimited } from './adapters/ntou/http.ts';
 import { login } from './adapters/ntou/login.ts';
-import { academicSnapshot } from './adapters/ntou/academic.ts';
+import { academicSnapshot, academicTimetable } from './adapters/ntou/academic.ts';
 import { createSession, deleteSession, expiredCookie, getSession, hash, readToken, seal } from './auth/session.ts';
 import type { Runtime } from './runtime/ports.ts';
 import type { MonitorState } from './monitoring/health.ts';
@@ -62,9 +62,12 @@ export async function handleRequest(request: Request, env: Runtime, context: { c
         const token = readToken(request); if (token && env.sessions) await deleteSession(env.sessions, token);
         headers.set('Set-Cookie', expiredCookie); return json({ authenticated: false });
       }
+      case '/api/v1/timetable':
       case '/api/v1/snapshot': {
+        const term=url.searchParams.get('term');
+        if(url.pathname.endsWith('/timetable')&&(!term||!/^\d{3}-[1-4]$/.test(term)))return error('INVALID_REQUEST','請選擇有效學期',400);
         const token = readToken(request);
-        if (!token && env.DATA_SOURCE === 'demo') return json(await demoAdapter.snapshot());
+        if (!token && env.DATA_SOURCE === 'demo' && url.pathname==='/api/v1/snapshot') return json(await demoAdapter.snapshot());
         if (!token) return error('UNAUTHORIZED', '請先登入教務系統', 401);
         if (!env.sessions || !env.SESSION_ENCRYPTION_KEY) return error('UPSTREAM_NOT_CONFIGURED', '登入服務尚未設定', 503);
         const stored = await getSession(env.sessions, env.SESSION_ENCRYPTION_KEY, token);
@@ -74,9 +77,9 @@ export async function handleRequest(request: Request, env: Runtime, context: { c
         if (!lock) return error('RATE_LIMITED', '資料正在同步，請稍後重試', 429);
         const ais = new AisSession(fetch, stored.cookies);
         try {
-          const snapshot = await academicSnapshot(ais, stored.username, requestId);
+          const snapshot = url.pathname.endsWith('/timetable') ? await academicTimetable(ais,term!,requestId) : await academicSnapshot(ais, stored.username, requestId);
           await env.sessions.update(tokenHash, await seal({ username: stored.username, cookies: await ais.jar.serialize() }, env.SESSION_ENCRYPTION_KEY));
-          return json({ ...snapshot, profileId: await hash(stored.username.toUpperCase()), sessionExpiresAt: new Date(stored.expiresAt * 1000).toISOString() });
+          return json(url.pathname.endsWith('/timetable')?snapshot:{ ...snapshot, profileId: await hash(stored.username.toUpperCase()), sessionExpiresAt: new Date(stored.expiresAt * 1000).toISOString() });
         } catch (failure) {
           if (failure instanceof ProtocolError && failure.code === 'SESSION_EXPIRED') { await deleteSession(env.sessions, token); headers.set('Set-Cookie', expiredCookie); return error('UNAUTHORIZED', '教務登入已過期，請重新登入', 401); }
           throw failure;
@@ -86,6 +89,7 @@ export async function handleRequest(request: Request, env: Runtime, context: { c
     }
   } catch (failure) {
     const code = failure instanceof ProtocolError ? failure.code : 'INTERNAL_ERROR';
+    if(code==='TIMETABLE_TERM_INVALID')return error('INVALID_REQUEST','教務系統不提供此學期',400);
     console.error(JSON.stringify({ event: 'api_error', requestId, route: url.pathname, code }));
     if (code === 'LOGIN_REJECTED') return error('LOGIN_REJECTED', '登入未成功，請確認帳密後重試', 401);
     if (code === 'CAPTCHA_IMAGE_UNAVAILABLE') return error('UPSTREAM_UNAVAILABLE', '教務系統的驗證碼圖片暫時無法取得，請稍後重新登入。', 503);

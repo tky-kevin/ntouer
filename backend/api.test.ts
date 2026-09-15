@@ -54,3 +54,8 @@ test('API client preserves error request ID for support without exposing respons
     return true;
   });
 });
+
+test('timetable API rejects invalid semester before transport and requires an authenticated session',async()=>{
+ const invalid=await handleRequest(new Request('https://api.example/api/v1/timetable?term=114-5'),{...env,DATA_SOURCE:'ntou'});assert.equal(invalid.status,400);
+ const denied=await handleRequest(new Request('https://api.example/api/v1/timetable?term=114-1'),{...env,DATA_SOURCE:'ntou'});assert.equal(denied.status,401);
+});

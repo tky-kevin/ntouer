@@ -20,6 +20,14 @@ try {
   const data = await snapshot.json();
   record({ step: 'snapshot', status: snapshot.status, code: data.error?.code, source: data.data?.source, enrolledCourses: data.data?.enrolledCourses?.length, timetable: data.data?.timetable, meetings: data.data?.courses?.length, slots: data.data?.scheduleSlots?.length, gradesStatus: data.data?.gradesStatus, gradeTerms: Object.keys(data.data?.gradeTerms || {}), calendarStatus: data.data?.calendar?.status, calendarEvents: data.data?.calendarEvents?.length, calendarDelivery: data.data?.calendar?.delivery, hasSessionExpiry: Boolean(data.data?.sessionExpiresAt), profileMatchesAccount: data.data?.profileId === createHash('sha256').update(vars.NTOU_USERNAME.toUpperCase()).digest('base64') });
   if (!snapshot.ok || data.data.source !== 'ntou' || process.argv.includes('--require-complete') && (data.data.gradesStatus !== 'available' || data.data.calendar?.status !== 'available' || !data.data.sessionExpiresAt || data.data.profileId !== createHash('sha256').update(vars.NTOU_USERNAME.toUpperCase()).digest('base64'))) process.exitCode = 1;
+  if (snapshot.ok && process.argv.includes('--history')) {
+    const term = Object.keys(data.data.gradeTerms || {}).find(id => id !== data.data.term.id);
+    if (!term) throw Error('No historical term available');
+    const response = await fetch(base + '/api/v1/timetable?term=' + encodeURIComponent(term), { headers: { Cookie: cookie }, signal: AbortSignal.timeout(120000) });
+    const history = await response.json();
+    record({ step: 'historical-timetable', status: response.status, term: history.data?.term?.id, enrolledCourses: history.data?.enrolledCourses?.length, meetings: history.data?.courses?.length });
+    if (!response.ok || history.data?.term?.id !== term || !history.data?.enrolledCourses?.length) process.exitCode = 1;
+  }
 } catch { process.exitCode = 1; record({ step: 'request', code: 'NETWORK_OR_TIMEOUT' }); } finally {
   const logout = await fetch(base + '/api/v1/auth/logout', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: '{}' });
   const after = await fetch(base + '/api/v1/snapshot', { headers: { Cookie: cookie } });

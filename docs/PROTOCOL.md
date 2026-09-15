@@ -55,3 +55,5 @@ Cloudflare 對公開校曆來源曾發生連線失敗；live fetch 失敗時僅�
 AIS session 的所有 fetch（含 redirect、圖片和 POST）明確使用標準 `cache: 'no-store'`，避免會話綁定資料進共用快取；Node 與 Cloudflare 共用，不引入 runtime 專屬型別。Cloudflare 行為依據 [Fetch 文件](https://developers.cloudflare.com/workers/runtime-apis/fetch/)。HTTP 失敗只增加 allowlist 中的 cache status，不記錄原始 headers、Cookie 或圖片檔名。
 
 取得圖片 404 時仍共用原有三輪上限；未提交任何帳密的情況下，最多清除一次此次未登入的 Cookie，重新走 DefaultQ → Default → 圖片的正常握手。已提交過帳密則不重建 session，未知 POST 失敗也不重試。fake transport 驗證持續失敗上限、舊 affinity 清除、重建後恢復、cache 邊界與 POST 不重送。這是補強復原路徑，不能承諾校方圖片持續故障時一定登入成功。
+
+學期課表：`GET /api/v1/timetable?term=114-1` 沿用已登入 session、同步鎖與撤銷語意。後端驗證教務選單 Q_AYEAR／Q_SMS 支援值並核對 POST 後回填學期，才解析清單與時段；學期碼接受 1–4，不猜測 3／4 名稱。歷史課表不重新查所有成績，無可驗證歷史校曆時回 unavailable；UI 只呈現固定每週時段，不配上當前日期。fixture 覆蓋學期選取與未知值拒絕；114-1 真實唯讀驗證取得 11 門修課、28 個時段。

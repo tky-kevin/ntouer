@@ -359,3 +359,29 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent);
 .week-timeline{max-height:65svh;overflow:auto;}
 .week-timeline>.week-time-heading{top:0;}
 .week-timeline>.week-hours-scroll{max-height:none;overflow:visible;}
+/* Content leads each page; its controls stay with the content they affect. */
+.content-controls,.calendar-content-heading{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+.content-controls .date-controls{margin-left:auto;gap:0;}
+.content-controls select,.section-heading select,.grade-analysis select{max-width:150px;padding:8px 10px;font-size:13px;}
+.calendar-content-heading h2{margin:0;font-size:20px;}
+.calendar-content-heading>div{display:flex;margin-left:auto;}
+.calendar-controls{margin-bottom:12px;}
+.calendar-categories{margin:0 0 16px;}
+.compact-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:20px 0;}
+.compact-summary strong{font-size:44px;line-height:1.2;margin-top:8px;}
+.compact-summary small{font-size:14px;}
+.grade-chart{display:block;width:100%;max-height:280px;margin-top:20px;overflow:visible;}
+.grade-chart line{stroke:var(--line);stroke-width:1;}
+.grade-chart .trend-line{stroke:var(--accent);stroke-width:2.5;}
+.grade-chart circle{fill:var(--accent);}
+.grade-chart text{fill:var(--muted);font-size:12px;}
+.grade-trend-values{display:flex;gap:16px;overflow:auto;padding:8px 0;}
+.grade-trend-values button{display:grid;gap:4px;white-space:nowrap;}
+.grade-trend-values button[aria-pressed=true]{color:var(--accent);text-decoration:underline;text-underline-offset:4px;}
+.analysis-totals{display:flex;flex-wrap:wrap;gap:16px 30px;margin:24px 0;color:var(--muted);}
+.analysis-totals strong{color:var(--text);margin-left:8px;}
+.grade-distribution>div{display:grid;grid-template-columns:72px 1fr 44px;gap:12px;align-items:center;margin:12px 0;}
+.grade-distribution meter{width:100%;accent-color:var(--accent);}
+.grade-method{margin-top:24px;color:var(--muted);font-size:12px;line-height:1.8;}
+.grade-method summary{cursor:pointer;}
+@media(max-width:600px){.compact-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:14px 0;}.compact-summary strong{font-size:38px;}.view-grades .section-space{margin-top:28px;}.content-controls select{max-width:124px;}.calendar-content-heading h2{font-size:18px;}}

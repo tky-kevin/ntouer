@@ -104,3 +104,9 @@ test('backup validation rejects credentials, broken dates, unsafe links and inco
   }
   assert.throws(() => parseBackup(' '.repeat(5 * 1024 * 1024 + 1)));
 });
+
+test('history adopts old workspace snapshots, preserves old terms and round trips without login metadata', async()=>{
+ const {withSnapshot}=await import('./workspace-model.ts');const old=make(),next={...snapshot,term:{...snapshot.term,id:'115-2'}};const w=withSnapshot(old,next);
+ assert.ok(w.timetables?.['115-1']);assert.ok(w.timetables?.['115-2']);const json=backupJSON(w,null);assert.equal(json.includes('sessionExpiresAt'),false);assert.deepEqual(parseBackup(json).workspace.timetables,JSON.parse(JSON.stringify(w.timetables)));
+ const invalid=JSON.parse(json);invalid.workspace.timetables['115-1'].term.id='114-1';assert.throws(()=>parseBackup(JSON.stringify(invalid)));
+});

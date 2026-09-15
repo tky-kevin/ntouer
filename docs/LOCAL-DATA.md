@@ -13,3 +13,5 @@ JSON 包含教務快照、自訂課程、覆寫、活動和偏好設定，不包
 WebAuthn 的 `userVerification: required` 由 OS 選擇生物辨識或既有裝置解鎖方式，PWA 無法保證只用生物辨識，也不另要求設定應用程式 PIN。原生版日後可替換為 Keychain／Keystore 的生物辨識能力。依據 [W3C WebAuthn Level 3](https://www.w3.org/TR/webauthn-3/)，PRF 與 client capability 都需判斷支援，不能只顯示生物辨識圖示就視為加密保護。
 
 驗證包括純模型備份／覆寫測試、fake 裝置 provider 搭配真實 AES-GCM 的取消／解鎖／竄改測試，以及瀏覽器 IndexedDB 重載、離線、匯入預覽與桌面／手機檢視。真實作業系統生物辨識仍需相容裝置驗收，不以 fake 測試冒稱完成。
+
+學期課表以可選欄位 `timetables` 保存乾淨 TimetableData DTO；查詢歷史學期才取得並保存，重新開啟可離線檢視。同步先保留上一學期快照，再更新目前學期。v1 舊備份沒有此欄位時採納為空集合，原資料及自訂內容保留；備份回歸測試涵蓋此升級與歷史課表往返。歷史課表不帶 session 資訊，備註與顏色仍依學期隔離。

@@ -190,3 +190,9 @@ test('new queue handshake recovers an image bound to a failed unauthenticated se
   });
   await login(session,'synthetic','synthetic',async()=>'AB12');assert.equal(queues,2);assert.equal(posts,1);
 });
+
+test('timetable term selection uses observed options, retains hidden state and supports terms 3/4', async()=>{
+ const {selectTimetableTerm}=await import('./academic.ts');const fixture=readFileSync(new URL('../../fixtures/ntou-timetable-terms.html',import.meta.url),'utf8');
+ for(const term of ['114-1','114-2','114-3','114-4']){const fields=formFields(fixture);selectTimetableTerm(fixture,fields,term);assert.equal(fields.get('Q_AYEAR'),'114');assert.equal(fields.get('Q_SMS'),term.slice(-1));assert.equal(fields.get('__VIEWSTATE'),'synthetic-fresh-state');}
+ for(const term of ['114-5','112-1','1141','../114-1'])assert.throws(()=>selectTimetableTerm(fixture,formFields(fixture),term),/TIMETABLE_TERM_INVALID/);
+});

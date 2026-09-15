@@ -1,15 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Home, LayoutGrid, Palette, Plus, RefreshCw, Settings2 } from 'lucide-react';
-import type { AcademicSnapshot } from '../packages/contracts/index';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BookOpen, CalendarDays, Check, Home, LayoutGrid, Palette, Plus, RefreshCw, Settings2 } from 'lucide-react';
+import type { AcademicSnapshot, TimetableData } from '../packages/contracts/index';
 import { platform } from './platform';
 import { CourseManager } from './CourseManager';
 import { LocalDataTools } from './LocalDataTools';
 import type { Workspace } from './platform/workspace-model';
 import { CalendarView } from './CalendarView';
 import { durationLabel } from './lib/calendar';
-import { Timetable } from './Timetable';
+import { TimetableView } from './TimetableView';
+import { GradeAnalysis } from './GradeAnalysis';
+import { analyzeGrades } from './lib/grades';
 import { AsyncStatus, type Operation } from './design-system/AsyncStatus';
-import { agendaFor, daysUntil, gradeSummary, parseDate, shiftDate, weekStart, type AgendaItem } from './lib/model';
+import { agendaFor, daysUntil, gradeSummary, parseDate, type AgendaItem } from './lib/model';
 import { AgendaList, EmptyState, Modal, ModalPresence, SectionHeading } from './design-system/components';
 
 import { customTokens, defaultCustom, readCustom, themes, type Theme, type CustomPalette } from './design-system/palette';
@@ -27,10 +29,9 @@ function savedPreferences(): { theme: Theme; custom: CustomPalette; countdowns: 
 const initialPrefs = savedPreferences();
 const dateLabel = (value: string) => new Intl.DateTimeFormat('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' }).format(parseDate(value));
 
-export function App({ snapshot, onLogout, onRefresh, syncing, syncError, operation = 'snapshot', authenticated = false, rawSnapshot, workspace, onWorkspaceChange }: { rawSnapshot: AcademicSnapshot; workspace: Workspace; onWorkspaceChange: (workspace: Workspace) => Promise<void>; snapshot: AcademicSnapshot; onLogout: () => Promise<void>; onRefresh: () => void; syncing: boolean; syncError: string; operation?: Operation; authenticated?: boolean }) {
+export function App({ snapshot, onLogout, onRefresh, syncing, syncError, operation = 'snapshot', authenticated = false, rawSnapshot, workspace, onWorkspaceChange, loadTimetable }: { loadTimetable:(term:string,signal?:AbortSignal)=>Promise<TimetableData>; rawSnapshot: AcademicSnapshot; workspace: Workspace; onWorkspaceChange: (workspace: Workspace) => Promise<void>; snapshot: AcademicSnapshot; onLogout: () => Promise<void>; onRefresh: () => void; syncing: boolean; syncError: string; operation?: Operation; authenticated?: boolean }) {
   const { calendarEvents, courses, gradeTerms, referenceDate: DEMO_TODAY } = snapshot;
   const demo = snapshot.source === 'demo';
-  const uniqueCourses = snapshot.enrolledCourses ?? [...new Map(courses.map(c => [c.code || c.id, c])).values()];
   const agenda = (date: string, events: typeof calendarEvents) => agendaFor(date, events, courses, snapshot.term, snapshot.calendar?.excludedDates);
   const [view, setView] = useState<View>('home');
   const [theme, setTheme] = useState<Theme>(initialPrefs.theme);
@@ -40,7 +41,6 @@ export function App({ snapshot, onLogout, onRefresh, syncing, syncError, operati
   const events = calendarEvents;
   useEffect(() => { setToday(DEMO_TODAY); }, [DEMO_TODAY]);
   const [selectedDate, setSelectedDate] = useState(DEMO_TODAY);
-  const [week, setWeek] = useState(weekStart(DEMO_TODAY));
   const [term, setTerm] = useState(Object.keys(gradeTerms)[0] || '');
   useEffect(() => { if (!gradeTerms[term]) setTerm(Object.keys(gradeTerms)[0] || ''); }, [gradeTerms, term]);
   const [countdownId, setCountdownId] = useState(initialPrefs.primary);
@@ -51,6 +51,7 @@ export function App({ snapshot, onLogout, onRefresh, syncing, syncError, operati
   const [selectedShortcuts, setSelectedShortcuts] = useState<Shortcut[]>(initialPrefs.shortcuts);
   const [draftShortcuts, setDraftShortcuts] = useState<Shortcut[]>(initialPrefs.shortcuts);
   const [dialog, setDialog] = useState<'settings' | 'shortcuts' | 'countdown' | 'new-event' | 'courses' | 'local-data' | null>(null);
+  const [editingSnapshot,setEditingSnapshot]=useState(rawSnapshot);
   const [detail, setDetail] = useState<AgendaItem | null>(null);
   const [eventSaving,setEventSaving]=useState(false);
   const [eventError, setEventError] = useState('');
@@ -68,7 +69,7 @@ export function App({ snapshot, onLogout, onRefresh, syncing, syncError, operati
   function go(next: View) { setView(next); setDialog(null); setDetail(null); window.scrollTo({ top: 0, behavior: 'instant' }); }
   function chooseDay(day: string) { setSelectedDate(day); }
   function editShortcuts() { setDraftShortcuts([...selectedShortcuts]); setDialog('shortcuts'); }
-  function changeDemoDate(day: string) { if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < '2026-01-01' || day > '2027-12-31') return; setToday(day); chooseDay(day); setWeek(weekStart(day)); }
+  function changeDemoDate(day: string) { if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < '2026-01-01' || day > '2027-12-31') return; setToday(day); chooseDay(day); }
   async function addEvent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = new FormData(event.currentTarget);
     const title = String(form.get('title')).trim(), room = String(form.get('room')).trim();
@@ -89,7 +90,6 @@ export function App({ snapshot, onLogout, onRefresh, syncing, syncError, operati
       <header className="app-header"><div className="title-group">{view === 'system' && <button className="icon-button" onClick={() => go('home')} aria-label="回首頁"><ArrowLeft size={22}/></button>}<h1>{pageTitle}</h1>{import.meta.env.MODE === 'staging' && <span className="demo-badge">測試版</span>}{demo && <span className="demo-badge">模擬資料</span>}</div><div className="header-actions">{!demo && <button className="icon-button" aria-label="更新資料" title="更新資料" disabled={syncing} onClick={onRefresh}><RefreshCw className={syncing && operation === 'snapshot' ? 'loading-spinner' : ''} size={21}/></button>}<button className="icon-button" aria-label="開啟設定" onClick={() => setDialog('settings')}><Settings2 size={22} strokeWidth={1.5}/></button></div></header>
       <main id="main" key={view} className={`page-content view-${view}`}>{!demo && syncError && <p role="alert" className="error-note">{syncError} 目前保留上次資料。</p>}{syncing && <AsyncStatus operation={operation} authenticated={authenticated}/>}
         {view === 'home' && <>
-          <div className="date-line"><span>{dateLabel(today)}</span><span className="data-label">{snapshot.term.id} 學期</span></div>
           <div className="home-layout"><section className="countdown-section" aria-label="重要日期倒數"><SectionHeading title="倒數" action={<button className="text-button" onClick={editCountdowns}>管理 <ArrowUpRight size={15}/></button>}/>
             <div className="countdown-body"><div className="constellation" aria-hidden="true"><svg viewBox="0 0 400 300"><path d="M40 100 120 36 218 100 330 52M120 36 150 176 218 100 290 245 370 180M40 100 90 245 150 176"/>{[[40,100],[120,36],[218,100],[330,52],[150,176],[290,245],[370,180],[90,245]].map(([x,y],i) => <circle key={i} cx={x} cy={y} r={i % 3 === 0 ? 2 : 1.4}/>)}</svg></div>
               {countdown ? <><p className="countdown-name">距離{countdown.title}</p><div className="countdown-number"><span>{daysUntil(today, countdown.date) === 0 ? '00' : daysUntil(today, countdown.date)}</span><span className="outline-type">DAYS</span></div><div className="countdown-foot"><span className="data-label">{countdown.date.replaceAll('-', '.')}</span><span>{daysUntil(today, countdown.date) === 0 ? '就是今天' : '把重要的日子，放在心上。'}</span></div></> : <EmptyState title="尚未選擇未來倒數">點選「管理」選擇顯示項目，或到行事曆新增活動。</EmptyState>}
@@ -102,21 +102,14 @@ export function App({ snapshot, onLogout, onRefresh, syncing, syncError, operati
         </>}
 
         {view === 'grades' && (Object.keys(gradeTerms).length ? <>
-          <div className="page-toolbar"><p className="secondary">每一份努力，都有累積。</p><label className="select-label">學期<select aria-label="成績學期" value={term} onChange={e => setTerm(e.target.value as typeof term)}>{Object.keys(gradeTerms).map(id => <option key={id} value={id}>{id} 學期</option>)}</select></label></div>
-          <section><SectionHeading title="學期概況" meta={term}/><div className="grade-summary"><div><span className="secondary">學分加權平均</span><strong>{summary.average}<small>分</small></strong></div><div><span className="secondary">{demo ? "取得學分" : "修課學分"}</span><strong>{demo ? summary.earned : summary.credits}{demo && <small>/ {summary.credits}</small>}</strong></div></div></section>
-          <section className="section-space"><SectionHeading title="課程成績" meta={`${semesterGrades.length} 筆`}/><div className="grade-table-wrap"><table className="grade-table"><colgroup><col/><col className="credits-column"/><col className="score-column"/><col className="score-column"/></colgroup><thead><tr><th scope="col">課程</th><th scope="col">學分</th><th scope="col">暫存</th><th scope="col">成績</th></tr></thead><tbody>{semesterGrades.map(row => <tr key={row.code || row.title}><th scope="row">{row.title}<span className="secondary">{row.type}</span></th><td>{row.credits}</td><td className="temporary-grade">{row.temporaryScore ?? row.temporaryScoreLabel ?? '—'}</td><td className={`grade-score${row.score === null ? " grade-status" : ""}`}>{row.score ?? row.scoreLabel?.replace(/（\+）/g, '') ?? "未公布"}</td></tr>)}</tbody></table></div></section><p className="footnote">{demo ? "示範成績 · 平均以本表學分加權計算，非正式成績單。" : snapshot.gradesStatus === "no_records_returned" ? "教務查詢尚未回傳成績列，請至原系統確認。" : snapshot.gradesStatus === "unavailable" ? "目前無法解析成績，請至原系統確認。" : "暫存成績可能調整，不計入平均；平均僅計入已公布的數值成績。"}</p>
+          <section><SectionHeading title="學期概況" action={<select aria-label="成績學期" value={term} onChange={e=>setTerm(e.target.value)}>{Object.keys(gradeTerms).map(id=><option key={id} value={id}>{id} 學期</option>)}</select>}/><div className="grade-summary compact-summary"><div><span className="secondary">GPA · 4.0 制</span><strong>{analyzeGrades(semesterGrades).gpa?.toFixed(2)??'—'}</strong></div><div><span className="secondary">學分加權平均</span><strong>{summary.average}<small>分</small></strong></div><div><span className="secondary">修課學分</span><strong>{summary.credits}</strong></div><div><span className="secondary">已公布數值學分</span><strong>{analyzeGrades(semesterGrades).credits}</strong></div></div></section>
+          <section className="section-space"><SectionHeading title="課程成績" meta={`${semesterGrades.length} 筆`}/><div className="grade-table-wrap"><table className="grade-table"><colgroup><col/><col className="credits-column"/><col className="score-column"/><col className="score-column"/></colgroup><thead><tr><th scope="col">課程</th><th scope="col">學分</th><th scope="col">暫存</th><th scope="col">成績</th></tr></thead><tbody>{semesterGrades.map(row => <tr key={row.code || row.title}><th scope="row">{row.title}<span className="secondary">{row.type}</span></th><td>{row.credits}</td><td className="temporary-grade">{row.temporaryScore ?? row.temporaryScoreLabel ?? '—'}</td><td className={`grade-score${row.score === null ? " grade-status" : ""}`}>{row.score ?? row.scoreLabel?.replace(/（\+）/g, '') ?? "未公布"}</td></tr>)}</tbody></table></div></section><p className="footnote">{demo ? "示範成績 · 平均以本表學分加權計算，非正式成績單。" : snapshot.gradesStatus === "no_records_returned" ? "教務查詢尚未回傳成績列，請至原系統確認。" : snapshot.gradesStatus === "unavailable" ? "目前無法解析成績，請至原系統確認。" : "暫存成績可能調整，不計入平均；平均僅計入已公布的數值成績。"}</p><GradeAnalysis terms={gradeTerms} term={term} onTerm={setTerm}/>
         </> : <EmptyState title="尚未取得成績">{snapshot.gradesStatus === 'no_records_returned' ? '教務系統未回傳成績列，請至原系統確認。' : '目前無法解析教務成績，請至原系統確認。'}</EmptyState>)}
 
-        {view === 'timetable' && <>
-          <div className="page-toolbar"><span className="secondary">{snapshot.term.id} 學期</span><button className="text-button" disabled={syncing} onClick={() => setDialog('courses')}>編輯課表</button><button className="text-button" onClick={() => setWeek(weekStart(today))}>回本週</button></div>
-          <section><SectionHeading title="每週課表" action={<div className="date-controls"><button className="icon-button" aria-label="上一週" onClick={() => setWeek(shiftDate(week, -7))}><ChevronLeft size={20}/></button><span className="data-label">{week.slice(5).replace('-', '/')} — {shiftDate(week, 6).slice(5).replace('-', '/')}</span><button className="icon-button" aria-label="下一週" onClick={() => setWeek(shiftDate(week, 7))}><ChevronRight size={20}/></button></div>}/>
-          <Timetable snapshot={snapshot} week={week} today={today} onSelect={setDetail}/></section>
-          {snapshot.timetable?.status === 'partial' && <p className="footnote" role="status">已略過 {snapshot.timetable.ignoredCells} 個無法對應選課清單的課表格子。修課清單仍完整保留；請至教務系統確認上課時間。</p>}<section className="section-space"><SectionHeading title="本學期課程" meta={`${uniqueCourses.length} 門課`}/><div className="course-index">{uniqueCourses.map(c => <div key={c.id}><span>{c.title}</span><span className="secondary">{c.credits} 學分</span></div>)}</div></section>
-        </>}
+        {view === 'timetable' && <TimetableView snapshot={rawSnapshot} workspace={workspace} onChange={onWorkspaceChange} load={loadTimetable} onEdit={s=>{setEditingSnapshot(s);setDialog('courses');}} onSelect={setDetail} today={today} syncing={syncing}/>}
 
         {view === 'calendar' && <>
-          <div className="page-toolbar"><span className="secondary">課程和活動，都在這裡。</span><button className="button button-primary compact" onClick={() => { setEventError(''); setDialog('new-event'); }}><Plus size={16}/>新增活動</button></div>
-          <CalendarView snapshot={snapshot} events={events} today={today} date={selectedDate} onDate={chooseDay} onSelect={setDetail}/>
+          <CalendarView onAdd={()=>{setEventError('');setDialog('new-event');}} snapshot={snapshot} events={events} today={today} date={selectedDate} onDate={chooseDay} onSelect={setDetail}/>
         </>}
 
         {view === 'system' && <>
@@ -134,8 +127,8 @@ export function App({ snapshot, onLogout, onRefresh, syncing, syncError, operati
     <ModalPresence>{dialog === 'shortcuts' && <Modal title="自訂常用功能" onClose={() => setDialog(null)}><p className="secondary">選擇最多 4 個入口，再調整顯示順序。</p><div className="shortcut-choices">{shortcuts.map(s => <label key={s.id}><input type="checkbox" checked={draftShortcuts.includes(s.id)} disabled={!draftShortcuts.includes(s.id) && draftShortcuts.length >= 4} onChange={e => setDraftShortcuts(prev => e.target.checked ? [...prev,s.id] : prev.filter(id => id !== s.id))}/>{s.label}</label>)}</div><div className="reorder-list">{draftShortcuts.map((id,index) => <div key={id}><span className="data-label">0{index+1}</span><span>{shortcuts.find(s => s.id === id)!.label}</span><button className="icon-button" aria-label={`上移${shortcuts.find(s => s.id === id)!.label}`} disabled={index === 0} onClick={() => moveShortcut(index,-1)}><ArrowUp size={18}/></button><button className="icon-button" aria-label={`下移${shortcuts.find(s => s.id === id)!.label}`} disabled={index === draftShortcuts.length-1} onClick={() => moveShortcut(index,1)}><ArrowDown size={18}/></button></div>)}</div><button className="button button-primary full-width" onClick={() => { setSelectedShortcuts(draftShortcuts); setDialog(null); setNotice('常用功能已更新'); }}>儲存變更</button></Modal>}</ModalPresence>
     <ModalPresence>{dialog === 'countdown' && <Modal title="管理倒數" onClose={() => setDialog(null)}><p className="secondary">勾選首頁要顯示的日期，並選一個主要倒數。其他項目依日期排列，過期後自動隱藏。</p>{upcoming.length ? <div className="countdown-choices">{upcoming.map(e=><div className="countdown-choice" key={e.id}><label><input type="checkbox" checked={draftCountdowns.includes(e.id)} onChange={event=>{const ids=event.target.checked?[...draftCountdowns,e.id]:draftCountdowns.filter(id=>id!==e.id);setDraftCountdowns(ids);if(!ids.includes(draftPrimary))setDraftPrimary(ids[0]||'');}}/><span>{e.title}<small>{e.date} · {daysUntil(today,e.date)} 天</small></span></label><button className="text-button" disabled={!draftCountdowns.includes(e.id)} aria-label={`設為主要倒數：${e.title}`} aria-pressed={(draftCountdowns.includes(draftPrimary)?draftPrimary:draftCountdowns[0])===e.id} onClick={()=>setDraftPrimary(e.id)}>{(draftCountdowns.includes(draftPrimary)?draftPrimary:draftCountdowns[0])===e.id?<><Check size={14}/>主要</>:'設為主要'}</button></div>)}</div> : <EmptyState title="目前沒有未來活動">到行事曆新增活動後即可選取。</EmptyState>}<button className="button button-primary full-width" onClick={()=>{const ids=draftCountdowns.filter(id=>upcoming.some(e=>e.id===id));setCountdownIds(ids);setCountdownId(ids.includes(draftPrimary)?draftPrimary:ids[0]||'');setDialog(null);setNotice('倒數已更新');}}>儲存倒數</button></Modal>}</ModalPresence>
     <ModalPresence>{dialog === 'new-event' && <Modal title="新增活動" onClose={() => setDialog(null)}><form onSubmit={addEvent} className="event-form"><label className="field">活動名稱<input name="title" required maxLength={50} placeholder="例如：期中讀書會"/></label><div className="form-pair"><label className="field">日期<input name="date" type="date" defaultValue={selectedDate} min="2026-01-01" max="2027-12-31" required/></label><label className="field">開始時間<input name="start" type="time"/></label></div><div className="form-pair"><label className="field">結束日期<input name="endDate" type="date" defaultValue={selectedDate} required/></label><label className="field">結束時間<input name="end" type="time"/></label></div>{eventError && <p role="alert" className="error-note">{eventError}</p>}<label className="field">地點<input name="room" maxLength={50} placeholder="例如：圖書館 2F"/></label><p className="secondary">起訖時間皆留空為全天。分類：個人；活動儲存在本機。</p>{eventSaving&&<progress aria-label="正在保存活動"/>}<button className="button button-primary full-width" type="submit" disabled={eventSaving}>加入行事曆 <Plus size={18}/></button></form></Modal>}</ModalPresence>
-    <ModalPresence>{dialog === 'courses' && <Modal title="編輯課表" onClose={()=>setDialog(null)}><CourseManager snapshot={rawSnapshot} workspace={workspace} onChange={onWorkspaceChange}/></Modal>}</ModalPresence>
+    <ModalPresence>{dialog === 'courses' && <Modal title="編輯課表" onClose={()=>setDialog(null)}><CourseManager snapshot={editingSnapshot} workspace={workspace} onChange={onWorkspaceChange}/></Modal>}</ModalPresence>
     <ModalPresence>{dialog === 'local-data' && <Modal title="本機資料" onClose={()=>setDialog(null)}><LocalDataTools workspace={workspace} onChange={onWorkspaceChange}/></Modal>}</ModalPresence>
-    <ModalPresence>{detail && <Modal title={detail.title} onClose={() => setDetail(null)}><span className="detail-kind">{detail.kind}</span><dl className="detail-list"><div><dt>日期</dt><dd>{dateLabel(detail.startDate || detail.date)}{detail.endDate && detail.endDate !== (detail.startDate || detail.date) ? ` — ${dateLabel(detail.endDate)}` : ''}</dd></div><div><dt>時間</dt><dd>{durationLabel(detail)}</dd></div><div><dt>地點</dt><dd>{detail.room}</dd></div></dl><p className="secondary">{detail.description}</p>{detail.sourceUrl && <p><a href={detail.sourceUrl} target="_blank" rel="noreferrer">查看校方公告</a></p>}<button className="button full-width" onClick={() => { chooseDay(detail.date); go('calendar'); }}>在行事曆查看 <ArrowUpRight size={16}/></button></Modal>}</ModalPresence>
+    <ModalPresence>{detail && <Modal title={detail.title} onClose={() => setDetail(null)}><span className="detail-kind">{detail.kind}</span><dl className="detail-list"><div><dt>{detail.academicTerm ? "學期" : "日期"}</dt><dd>{detail.academicTerm ? `${detail.academicTerm} · 每週${"日一二三四五六"[parseDate(detail.date).getDay()]}` : dateLabel(detail.startDate || detail.date)}{detail.endDate && detail.endDate !== (detail.startDate || detail.date) ? ` — ${dateLabel(detail.endDate)}` : ''}</dd></div><div><dt>時間</dt><dd>{durationLabel(detail)}</dd></div><div><dt>地點</dt><dd>{detail.room}</dd></div></dl><p className="secondary">{detail.description}</p>{detail.sourceUrl && <p><a href={detail.sourceUrl} target="_blank" rel="noreferrer">查看校方公告</a></p>}<>{!detail.academicTerm && <button className="button full-width" onClick={() => { chooseDay(detail.date); go('calendar'); }}>在行事曆查看 <ArrowUpRight size={16}/></button>}</></Modal>}</ModalPresence>
   </>;
 }

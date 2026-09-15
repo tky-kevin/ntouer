@@ -1,17 +1,18 @@
 import { WeekTimeline } from './WeekTimeline';
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, SlidersHorizontal } from 'lucide-react';
 import type { AcademicSnapshot, CampusEvent } from '../packages/contracts/index';
 import { shiftDate, shiftMonth, weekStart, agendaFor, type AgendaItem } from './lib/model';
 import { calendarDays, calendarItems, calendarKinds, durationLabel, weekSegments } from './lib/calendar';
 import { EmptyState, SectionHeading } from './design-system/components';
 
 type Mode = '時間表' | '週' | '月';
-export function CalendarView({ snapshot, events, today, date, onDate, onSelect }: {
+export function CalendarView({ snapshot, events, today, date, onDate, onSelect, onAdd }: { onAdd:()=>void;
   snapshot: AcademicSnapshot; events: CampusEvent[]; today: string; date: string;
   onDate: (date: string) => void; onSelect: (item: AgendaItem) => void;
 }) {
   const [mode, setMode] = useState<Mode>('月');
+  const [filters,setFilters]=useState(false);
   const [hidden, setHidden] = useState<string[]>([]);
   const month = date.slice(0,7);
   const days = mode === '週' ? Array.from({ length: 7 }, (_,i) => shiftDate(weekStart(date), i)) : calendarDays(month);
@@ -24,10 +25,12 @@ export function CalendarView({ snapshot, events, today, date, onDate, onSelect }
     <span className="secondary">{item.startDate || item.date}{item.endDate && item.endDate !== (item.startDate || item.date) ? ` — ${item.endDate}` : ''}</span>
   </button>;
   return <section className="calendar-feature">
+    <div className="calendar-content-heading"><h2>{mode==='週'?`${days[0].slice(5)} — ${days[6].slice(5)}`:`${month.slice(0,4)} 年 ${Number(month.slice(5))} 月`}</h2><div><button className="icon-button" aria-label="日曆分類" aria-expanded={filters} onClick={()=>setFilters(v=>!v)}><SlidersHorizontal size={18}/></button><button className="icon-button" aria-label="新增活動" onClick={onAdd}><Plus size={21}/></button></div></div>
     <div className="calendar-controls"><div className="segmented" aria-label="行事曆檢視">{(['時間表','週','月'] as const).map(value => <button key={value} aria-pressed={mode === value} className={mode === value ? 'selected' : ''} onClick={() => setMode(value)}>{value}</button>)}</div>
       <div className="date-controls"><button className="icon-button" aria-label={mode === '週' ? '上一週' : '上一個月'} onClick={() => move(-1)}><ChevronLeft size={20}/></button><button className="text-button" onClick={() => onDate(today)}>今天</button><button className="icon-button" aria-label={mode === '週' ? '下一週' : '下一個月'} onClick={() => move(1)}><ChevronRight size={20}/></button></div></div>
-    <fieldset className="calendar-categories"><legend>日曆分類</legend>{calendarKinds.map(kind => <label key={kind} data-kind={kind}><input type="checkbox" checked={!hidden.includes(kind)} onChange={event => setHidden(previous => event.target.checked ? previous.filter(k => k !== kind) : [...previous,kind])}/>{kind}</label>)}</fieldset>
-    <SectionHeading title={mode === '週' ? `${days[0].slice(5)} — ${days[6].slice(5)}` : `${Number(month.slice(5))} 月`} meta={month.slice(0,4)}/>
+
+
+    {filters&&<fieldset className="calendar-categories"><legend>日曆分類</legend>{calendarKinds.map(kind => <label key={kind} data-kind={kind}><input type="checkbox" checked={!hidden.includes(kind)} onChange={event => setHidden(previous => event.target.checked ? previous.filter(k => k !== kind) : [...previous,kind])}/>{kind}</label>)}</fieldset>}
     {mode === '時間表' ? <div className="calendar-agenda">{items.filter(item => item.date <= `${month}-31` && (item.endDate || item.date) >= `${month}-01`).map(eventButton)}{!items.some(item => item.date <= `${month}-31` && (item.endDate || item.date) >= `${month}-01`) && <EmptyState title="這個月沒有符合分類的行程"/>}</div> : mode === '週' ? <WeekTimeline items={items} days={days} today={today} onSelect={onSelect}/> : <div className="calendar-board">
       <div className="calendar-weekdays">{['一','二','三','四','五','六','日'].map(day => <span key={day}>{day}</span>)}</div>
       {weeks.map(week => { const segments = weekSegments(items, week[0]); const shown = segments;

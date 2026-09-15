@@ -1,4 +1,4 @@
-import type { AcademicSnapshot, ApiResult } from '../contracts/index.ts';
+import type { AcademicSnapshot, TimetableData, ApiResult } from '../contracts/index.ts';
 export class ApiClientError extends Error {
   readonly code: string;
   readonly requestId?: string;
@@ -24,6 +24,7 @@ export function createApiClient(baseUrl = '', transport: typeof fetch = fetch) {
       if (!data || !Array.isArray(data.courses) || !Array.isArray(data.calendarEvents) || !data.term || !data.gradeTerms) throw new ApiClientError('API_RESPONSE_INVALID', '資料格式異常');
       return data;
     },
+    async getTimetable(term:string,signal?:AbortSignal){const data=await request<TimetableData>(`/api/v1/timetable?term=${encodeURIComponent(term)}`,{signal});if(!data||data.term?.id!==term||!Array.isArray(data.courses)||!Array.isArray(data.calendarEvents))throw new ApiClientError('API_RESPONSE_INVALID','課表學期或資料格式異常');return data;},
     login: (username: string, password: string) => request<{ authenticated: boolean }>('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) }),
     logout: () => request('/api/v1/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }),
   };
