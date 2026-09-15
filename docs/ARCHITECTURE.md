@@ -42,7 +42,7 @@ Session cookie 為 Secure、HttpOnly、SameSite=Lax、__Host- 前綴。D1 只存
 
 Manifest、192／512 圖示、Apple touch icon、SW precache 已建立，圖示由原有中文定稿縮放。SW 只快取公開程式殼與字體，不快取 `/api`、帳密或個資。首次需連線；安裝後離線可開啟殼與重試頁。已開啟畫面的資料只在記憶體保留，重整不保留。
 
-SW 使用等待啟用的更新策略，關閉所有舊頁後更新，避免自動刷新丟失目前個人活動；後續可加「有新版可更新」提示。現有個人活動仍只存本次工作階段。
+SW 下載新版後啟用，不提示或強制重載正在操作的頁面；下次開啟或重整載入新版。API 不進 SW cache。個人資料改存 IndexedDB，詳見 [LOCAL-DATA.md](LOCAL-DATA.md)。
 
 ## 監測邊界
 
@@ -70,3 +70,5 @@ Cloudflare 是正式部署 adapter，另有 Node 單程序 runtime。API、教�
 Provider 細節集中在 adapter 或 runtime，UI 只接觸乾淨 API。OCR、通知、儲存與限流的替換應侷限於邊界；依現有需要使用小型介面或函式／transport 注入，不要求現在備齊第二套實作。Cloudflare 與 Node 共用已抽出的契約，但允許能力尚未配置並明確回報；目前狀態見 [RUNTIMES.md](RUNTIMES.md)。
 
 較大修改的 PR 用幾句話說明新增耦合放在哪裡、責任如何分配，以及核心測試如何隔離外部服務。有實際影響時才補充 Android／iOS 或 runtime 移植的取捨；不必逐項回答固定問卷，也不為這份提醒擴大修改範圍。
+
+本機資料的純模型／JSON 驗證在 `src/platform/workspace-model.ts`，IndexedDB 在 `local-db.ts`；教務快照與使用者覆寫分開，更新快照不清除備註、配色或自訂課程。帳密 vault 注入儲存及裝置保護能力，可用 fake adapter 與真實 Web Crypto 測試。WebAuthn／IndexedDB 僅在平台邊界；Android／iOS 後續替換此邊界，Cloudflare／Node 後端不新增依賴。

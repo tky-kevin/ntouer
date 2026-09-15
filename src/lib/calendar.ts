@@ -37,3 +37,21 @@ export function weekSegments(items: AgendaItem[], week: string) {
       return { item, start, finish, lane, before: item.date < week, after: (item.endDate || item.date) > end };
     });
 }
+
+export function timedDay(items: AgendaItem[], date: string) {
+  const minute = (value: string) => Number(value.slice(0,2)) * 60 + Number(value.slice(3));
+  const rows = items.filter(item => item.start && item.date <= date && (item.endDate || item.date) >= date).map(item => ({
+    item, start: item.date < date ? 0 : minute(item.start),
+    end: (item.endDate || item.date) > date ? 1440 : item.end ? minute(item.end) : Math.min(1440, minute(item.start) + 30),
+    unknownEnd: !item.end,
+  })).filter(item => item.end > item.start).sort((a,b) => a.start - b.start || b.end - a.end);
+  const result: (typeof rows[number] & { lane: number; columns: number })[] = [];
+  let group: typeof result = [], until = -1, lanes: number[] = [];
+  const flush = () => { for (const row of group) row.columns = lanes.length; result.push(...group); group=[]; lanes=[]; };
+  for (const row of rows) {
+    if (row.start >= until) { flush(); until=-1; }
+    let lane = lanes.findIndex(end => end <= row.start); if (lane < 0) lane=lanes.length;
+    lanes[lane]=row.end; until=Math.max(until,row.end); group.push({...row,lane,columns:1});
+  }
+  flush(); return result;
+}

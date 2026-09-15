@@ -3,72 +3,343 @@ import { ApiClientError, createApiClient } from '../packages/api-client/index';
 import type { AcademicSnapshot } from '../packages/contracts/index';
 import { App } from './App';
 import { AsyncStatus, type Operation } from './design-system/AsyncStatus';
+import { readLocal, writeLocalEntries } from './platform/local-db';
+import {
+  cleanSnapshot,
+  emptyWorkspace,
+  visibleSnapshot,
+  type Workspace,
+} from './platform/workspace-model';
+import {
+  credentialMode,
+  loadCredentials,
+  saveCredentials,
+  forgetCredentials,
+} from './platform/credentials';
 const api = createApiClient(import.meta.env.VITE_API_BASE_URL || '');
+const describe = (e: unknown) =>
+  e instanceof ApiClientError
+    ? `${e.message}${e.requestId ? `（查詢編號：${e.requestId}）` : ''}`
+    : e instanceof Error
+      ? e.message
+      : '請確認網路連線後重試';
 export function Bootstrap() {
-  const [data, setData] = useState<AcademicSnapshot>();
-  const [phase, setPhase] = useState<'loading' | 'login' | 'error'>('loading');
-  const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [operation, setOperation] = useState<Operation>('snapshot');
-  const [authenticated, setAuthenticated] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const active = useRef<AbortController | null>(null);
-  function expire() { active.current?.abort(); setData(undefined); setBusy(false); setPhase('login'); setMessage('登入已過期，請重新登入。'); }
+  const [workspace, setWorkspace] = useState<Workspace>(emptyWorkspace()),
+    [ready, setReady] = useState(false),
+    [data, setData] = useState<AcademicSnapshot>();
+  const current = useRef(workspace);
+  current.current = workspace;
+  const [login, setLogin] = useState(false),
+    [busy, setBusy] = useState(false),
+    [operation, setOperation] = useState<Operation>('snapshot'),
+    [authenticated, setAuthenticated] = useState(false);
+  const [message, setMessage] = useState(''),
+    [remember, setRemember] = useState(false),
+    [saved, setSaved] = useState<'device' | 'local'>();
+  const generation = useRef(0);
+  async function persist(w: Workspace) {
+    await writeLocalEntries([
+      [`workspace:${w.owner}`, w],
+      ['active-owner', w.owner],
+    ]);
+    current.current = w;
+    setWorkspace(w);
+  }
   useEffect(() => {
-    const controller = new AbortController(); active.current = controller;
-    setBusy(true); setOperation('snapshot'); setMessage('');
-    api.getSnapshot(controller.signal).then(result => { if (!controller.signal.aborted) setData(result); }).catch(error => {
-      if (controller.signal.aborted) return;
-      if (error instanceof ApiClientError && error.code === 'UNAUTHORIZED') { setData(undefined); setPhase('login'); setMessage(''); }
-      else { setPhase('error'); setMessage(error instanceof ApiClientError ? describeError(error) : '請確認網路連線後重試。'); }
-    }).finally(() => { if (!controller.signal.aborted) setBusy(false); });
-    return () => controller.abort();
-  }, [attempt]);
+    let active = true;
+    void (async () => {
+      try {
+        const owner = (await readLocal<string>('active-owner')) || 'local';
+        const w =
+          (await readLocal<Workspace>(`workspace:${owner}`)) ||
+          emptyWorkspace(owner);
+        if (active) {
+          current.current = w;
+          setWorkspace(w);
+          setData(w.snapshot);
+          setSaved(await credentialMode());
+        }
+      } catch {
+        if (active) setMessage('無法讀取本機資料，請確認瀏覽器儲存權限。');
+      } finally {
+        if (active) setReady(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+  async function refresh() {
+    const run = ++generation.current;
+    setBusy(true);
+    setOperation('snapshot');
+    setMessage('');
+    try {
+      const result = await api.getSnapshot();
+      if (run !== generation.current) return;
+      const owner = result.profileId || current.current.owner;
+      const target =
+        owner === current.current.owner
+          ? current.current
+          : (await readLocal<Workspace>(`workspace:${owner}`)) ||
+            emptyWorkspace(owner);
+      if (run !== generation.current) return;
+      setData(result);
+      setAuthenticated(true);
+      setLogin(false);
+      const next = { ...target, snapshot: cleanSnapshot(result) };
+      current.current = next;
+      setWorkspace(next);
+      try {
+        await persist(next);
+      } catch {
+        setMessage('已取得資料，但無法寫入本機；請匯出備份。');
+      }
+    } catch (e) {
+      if (run !== generation.current) return;
+      if (e instanceof ApiClientError && e.code === 'UNAUTHORIZED') {
+        setAuthenticated(false);
+        if (!current.current.snapshot) setLogin(true);
+        setMessage(
+          current.current.snapshot
+            ? '目前顯示本機資料；重新登入後可更新。'
+            : '',
+        );
+      } else setMessage(describe(e));
+    } finally {
+      if (run === generation.current) setBusy(false);
+    }
+  }
+  useEffect(() => {
+    if (ready) void refresh();
+  }, [ready]);
   useEffect(() => {
     if (!data?.sessionExpiresAt) return;
-    const check = () => { if (Date.now() >= Date.parse(data.sessionExpiresAt!)) expire(); };
-    const timer = window.setTimeout(check, Math.max(0, Date.parse(data.sessionExpiresAt) - Date.now()));
-    window.addEventListener('focus', check); document.addEventListener('visibilitychange', check);
-    return () => { clearTimeout(timer); window.removeEventListener('focus', check); document.removeEventListener('visibilitychange', check); };
+    const timer = setTimeout(
+      () => {
+        setAuthenticated(false);
+        setMessage('登入已過期，本機資料仍可檢視。');
+      },
+      Math.max(0, Date.parse(data.sessionExpiresAt) - Date.now()),
+    );
+    return () => clearTimeout(timer);
   }, [data?.sessionExpiresAt]);
-  async function signIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (busy) return;
-    const form = event.currentTarget, values = new FormData(form);
-    setBusy(true); setOperation('login'); setAuthenticated(false); setMessage('');
-    try { await api.login(String(values.get('username')).trim(), String(values.get('password'))); form.reset(); setAuthenticated(true); setPhase('loading'); setAttempt(n => n + 1); }
-    catch (error) { setMessage(error instanceof ApiClientError ? describeError(error) : '連線中斷，請稍後重試。'); setBusy(false); }
+  async function signIn(username: string, password: string, fromSaved = false) {
+    if (busy) return;
+    setBusy(true);
+    setOperation('login');
+    setMessage('');
+    try {
+      await api.login(username, password);
+      const owner = btoa(
+        String.fromCharCode(
+          ...new Uint8Array(
+            await crypto.subtle.digest(
+              'SHA-256',
+              new TextEncoder().encode(username.toUpperCase()),
+            ),
+          ),
+        ),
+      );
+      const w =
+        owner === current.current.owner
+          ? current.current
+          : (await readLocal<Workspace>(`workspace:${owner}`)) ||
+            emptyWorkspace(owner);
+      current.current = w;
+      setWorkspace(w);
+      setData(undefined);
+      setAuthenticated(true);
+      let saveWarning = '';
+      if (!fromSaved && remember) {
+        try {
+          setSaved(await saveCredentials(username, password));
+        } catch (e) {
+          saveWarning = describe(e);
+        }
+      } else if (!fromSaved) {
+        try {
+          await forgetCredentials();
+          setSaved(undefined);
+        } catch {
+          saveWarning = '登入成功，但無法移除先前保存的帳密；請至設定重試。';
+        }
+      }
+      setLogin(false);
+      setBusy(false);
+      await refresh();
+      if (saveWarning) setMessage(saveWarning);
+    } catch (e) {
+      setMessage(describe(e));
+      setBusy(false);
+    }
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    await signIn(
+      String(values.get('username')).trim(),
+      String(values.get('password')),
+    );
+  }
+  async function unlock() {
+    if (busy) return;
+    setBusy(true);
+    setOperation('login');
+    setMessage('');
+    try {
+      const credentials = await loadCredentials();
+      setBusy(false);
+      if (credentials) {
+        setRemember(true);
+        await signIn(credentials.username, credentials.password, true);
+      }
+    } catch (e) {
+      setMessage(describe(e));
+      setBusy(false);
+    }
   }
   async function signOut() {
-    if (busy) return; active.current?.abort(); setBusy(true); setOperation('logout'); setMessage('');
-    try { await api.logout(); setData(undefined); setPhase('login'); }
-    catch { setMessage('登出未完成，請恢復連線後重試登出。'); setData(undefined); setPhase('error'); }
-    finally { setBusy(false); }
+    if (busy) return;
+    ++generation.current;
+    setBusy(true);
+    setOperation('logout');
+    try {
+      await api.logout();
+      setAuthenticated(false);
+      setLogin(true);
+      setSaved(await credentialMode());
+      setMessage('已登出；本機資料與自訂內容保留。');
+    } catch (e) {
+      setMessage(describe(e));
+    } finally {
+      setBusy(false);
+    }
   }
-  async function demo() {
-    if (busy) return; setBusy(true); setOperation('demo'); setMessage('');
-    try { setData(await api.getSnapshot(undefined, true)); }
-    catch { setMessage('無法載入預覽，請確認網路連線。'); }
-    finally { setBusy(false); }
-  }
-  if (data) return <App snapshot={data} onLogout={signOut} onRefresh={() => { if (!busy) setAttempt(n => n + 1); }} syncing={busy} syncError={message} operation={operation} authenticated={authenticated}/>;
-  return <div className="app-shell"><header className="app-header"><div className="title-group"><h1>海大人</h1>{import.meta.env.MODE === 'staging' && <span className="demo-badge">測試版</span>}</div></header><main className="page-content">
-    {phase === 'login' ? <section className="login-panel"><h2>登入教務系統</h2><p className="secondary">使用海大教學務系統帳密，查看自己的課表與成績。</p>
-      <form className="event-form" onSubmit={signIn}>
-        <label className="field">學號<input name="username" autoComplete="username" autoCapitalize="none" required maxLength={32} disabled={busy}/></label>
-        <label className="field">密碼<input name="password" type="password" autoComplete="current-password" required maxLength={256} disabled={busy}/></label>
-        {message && <p className="error-note" role="alert">{message}</p>}
-        <button className="button button-primary full-width" disabled={busy}>{busy ? '正在登入，請稍候…' : '登入'}</button>
-      </form><p className="footnote">密碼只用於這次登入，不會儲存。登入狀態最長保留 30 分鐘。</p>
-      <button className="text-button" onClick={demo} disabled={busy}>先看示範資料</button>
-    </section> : <div className="empty-state" role={phase === 'error' ? 'alert' : 'status'}>
-      <h2>{phase === 'error' ? '目前無法載入資料' : '正在同步校園資訊'}</h2>
-      <p>{phase === 'error' ? message : '正在向教務系統查詢，請稍候。'}</p>
-      {phase === 'error' && <><button className="button button-primary" disabled={busy} onClick={() => { setPhase('loading'); setAttempt(n => n + 1); }}>重新載入</button><button className="text-button" disabled={busy} onClick={signOut}>登出並返回登入</button></>}
-    </div>}
-    {busy && <AsyncStatus operation={operation} authenticated={authenticated}/>}
-  </main></div>;
-}
-
-function describeError(error: ApiClientError): string {
-  return error.requestId && error.code !== 'UNAUTHORIZED' ? `${error.message}（查詢編號：${error.requestId}）` : error.message;
+  if (!ready)
+    return (
+      <main className="page-content">
+        <AsyncStatus operation="snapshot" />
+      </main>
+    );
+  if (data && !login)
+    return (
+      <App
+        snapshot={visibleSnapshot(workspace, data)}
+        rawSnapshot={data}
+        workspace={workspace}
+        onWorkspaceChange={persist}
+        onLogout={signOut}
+        onRefresh={() => (authenticated ? void refresh() : setLogin(true))}
+        syncing={busy}
+        syncError={message}
+        operation={operation}
+        authenticated={authenticated}
+      />
+    );
+  return (
+    <div className="app-shell">
+      <header className="app-header">
+        <h1>海大人</h1>
+      </header>
+      <main className="page-content">
+        <section className="login-panel">
+          <h2>登入教務系統</h2>
+          <form className="event-form" onSubmit={submit}>
+            <label className="field">
+              學號
+              <input
+                name="username"
+                autoComplete="username"
+                required
+                disabled={busy}
+              />
+            </label>
+            <label className="field">
+              密碼
+              <input
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                disabled={busy}
+              />
+            </label>
+            <label className="remember-credentials">
+              <input
+                type="checkbox"
+                checked={remember}
+                disabled={busy}
+                onChange={(e) => setRemember(e.target.checked)}
+              />
+              將學號與密碼儲存在這部裝置
+            </label>
+            <p className="secondary">
+              支援時使用裝置驗證保護；否則採本機加密，不另設
+              PIN。本機加密無法防止他人使用已解鎖的瀏覽器。
+            </p>
+            {message && (
+              <p role="alert" className="error-note">
+                {message}
+              </p>
+            )}
+            <button className="button button-primary" disabled={busy}>
+              登入
+            </button>
+          </form>
+          {saved && (
+            <button
+              className="button"
+              disabled={busy}
+              onClick={() => void unlock()}
+            >
+              {saved === 'device' ? '使用裝置驗證登入' : '使用已儲存帳密登入'}
+            </button>
+          )}
+          {current.current.snapshot && (
+            <button
+              className="text-button"
+              disabled={busy}
+              onClick={() => {
+                setData(current.current.snapshot);
+                setLogin(false);
+              }}
+            >
+              查看本機資料
+            </button>
+          )}
+          <button
+            className="text-button"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setOperation('demo');
+              try {
+                const result = await api.getSnapshot(undefined, true);
+                const demoWorkspace =
+                  (await readLocal<Workspace>('workspace:demo')) ||
+                  emptyWorkspace('demo');
+                current.current = demoWorkspace;
+                await persist({
+                  ...demoWorkspace,
+                  snapshot: cleanSnapshot(result),
+                });
+                setData(result);
+                setLogin(false);
+              } catch (e) {
+                setMessage(describe(e));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            先看示範資料
+          </button>
+          {busy && (
+            <AsyncStatus operation={operation} authenticated={authenticated} />
+          )}
+        </section>
+      </main>
+    </div>
+  );
 }

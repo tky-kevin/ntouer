@@ -76,7 +76,7 @@ export async function handleRequest(request: Request, env: Runtime, context: { c
         try {
           const snapshot = await academicSnapshot(ais, stored.username, requestId);
           await env.sessions.update(tokenHash, await seal({ username: stored.username, cookies: await ais.jar.serialize() }, env.SESSION_ENCRYPTION_KEY));
-          return json({ ...snapshot, sessionExpiresAt: new Date(stored.expiresAt * 1000).toISOString() });
+          return json({ ...snapshot, profileId: await hash(stored.username.toUpperCase()), sessionExpiresAt: new Date(stored.expiresAt * 1000).toISOString() });
         } catch (failure) {
           if (failure instanceof ProtocolError && failure.code === 'SESSION_EXPIRED') { await deleteSession(env.sessions, token); headers.set('Set-Cookie', expiredCookie); return error('UNAUTHORIZED', '教務登入已過期，請重新登入', 401); }
           throw failure;

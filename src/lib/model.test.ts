@@ -72,3 +72,14 @@ test('calendar includes spanning event once and excludes courses on suspension d
   assert.equal(items.filter(i=>i.id==='e').length,1);
   assert.equal(items.filter(i=>i.kind==='課程'&&i.date==='2026-09-07').length,0);
 });
+
+test('weekly timeline separates all-day and overlapping times, clipping overnight at midnight', async () => {
+ const {timedDay}=await import('./calendar.ts');
+ const base={id:'a',kind:'個人' as const,title:'Activity',date:'2026-09-15',room:'',description:'',start:'10:00',end:'12:00'};
+ const items=[base,{...base,id:'b',start:'11:00',end:'13:00'},{...base,id:'c',start:'13:00',end:'14:00'},{...base,id:'all',start:'',end:''},{...base,id:'night',start:'23:00',end:'00:00',endDate:'2026-09-16'}];
+ const rows=timedDay(items,'2026-09-15');
+ assert.equal(rows.length,4);assert.equal(rows[0].columns,2);assert.notEqual(rows[0].lane,rows[1].lane);assert.equal(rows[2].columns,1);assert.equal(rows[3].end,1440);
+ assert.equal(timedDay(items,'2026-09-16').length,0);
+ const overnight={...base,start:'23:00',end:'02:00',endDate:'2026-09-16'};
+ assert.equal(timedDay([overnight],'2026-09-16')[0].start,0);assert.equal(timedDay([overnight],'2026-09-16')[0].end,120);
+});

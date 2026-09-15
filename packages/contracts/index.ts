@@ -3,6 +3,7 @@ export type EnrolledCourse = { id: string; code: string; title: string; teacher:
 export type CampusEvent = { id: string; title: string; date: string; endDate?: string; sourceUrl?: string; start: string; end: string; room: string; category: '校務' | '活動' | '個人'; description: string };
 export type Grade = { code?: string; title: string; credits: number; score: number | null; scoreLabel?: string; temporaryScore?: number | null; temporaryScoreLabel?: string; type: string };
 export type AcademicSnapshot = {
+  profileId?: string;
   source: 'demo' | 'ntou';
   referenceDate: string;
   term: { id: string; start: string | null; end: string | null };
