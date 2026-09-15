@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import { AisSession, aisUrl, readLimited } from './http.ts';
 import { login } from './login.ts';
-import { formFields } from './forms.ts';
+import { formFields, loginForm } from './forms.ts';
 import { parseCourseList, parseGrades, parseSchedule } from './academic.ts';
 import { CookieJar } from 'tough-cookie';
 import { seal, unseal, hash, readToken } from '../../auth/session.ts';
@@ -195,4 +195,13 @@ test('timetable term selection uses observed options, retains hidden state and s
  const {selectTimetableTerm}=await import('./academic.ts');const fixture=readFileSync(new URL('../../fixtures/ntou-timetable-terms.html',import.meta.url),'utf8');
  for(const term of ['114-1','114-2','114-3','114-4']){const fields=formFields(fixture);selectTimetableTerm(fixture,fields,term);assert.equal(fields.get('Q_AYEAR'),'114');assert.equal(fields.get('Q_SMS'),term.slice(-1));assert.equal(fields.get('__VIEWSTATE'),'synthetic-fresh-state');}
  for(const term of ['114-5','112-1','1141','../114-1'])assert.throws(()=>selectTimetableTerm(fixture,formFields(fixture),term),/TIMETABLE_TERM_INVALID/);
+});
+
+test('login fields stay scoped to account form without reparsing or changing duplicate attributes',()=>{
+ const page={url:'https://ais.ntou.edu.tw/Default.aspx',html:`<form id="other"><input type="hidden" name="outside" value="excluded"></form><form action="Default.aspx"><input name="M_PORTAL_LOGIN_ACNT"><input name="LoginPWD"><input name="M_PW2"><input type="hidden" name="__VIEWSTATE" value="first&amp;value" value="second"><input type="hidden" name="disabled" disabled value="no"><img id="importantImg" src="/Temp/Captcha/synthetic.png"></form>`};
+ const result=loginForm(page);
+ assert.equal(result.fields.get('__VIEWSTATE'),'first&value');
+ assert.equal(result.fields.has('outside'),false);
+ assert.equal(result.fields.has('disabled'),false);
+ assert.equal(result.fields.has('LoginPWD'),false);
 });

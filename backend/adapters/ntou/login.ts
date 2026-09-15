@@ -44,8 +44,8 @@ export async function login(session: AisSession, username: string, password: str
     const result = await session.page(form.action, form.fields);
     const scripts = scriptContents(result.html);
     if (/(?:location\.href\s*=\s*['"]MainFrame\.aspx['"]|(?:^|[;}>])\s*doLogin\(\)\s*;)/im.test(scripts)) {
-      const main = await session.page('/MainFrame.aspx'); requireAuthenticated(main);
-      if (!load(main.html)('frame[src],iframe[src]').length) throw new ProtocolError('LOGIN_NOT_CONFIRMED');
+      const main = await session.page('/MainFrame.aspx'); const $ = load(main.html); requireAuthenticated(main, $);
+      if (!$('frame[src],iframe[src]').length) throw new ProtocolError('LOGIN_NOT_CONFIRMED');
       return main;
     }
     // Only explicit server captcha failure permits another credential POST.
