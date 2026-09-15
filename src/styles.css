@@ -355,3 +355,7 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent);
   .week-timeline{overflow-x:auto;}
   .week-timeline>.week-time-heading,.week-timeline>.week-all-day,.week-timeline>.week-hours-scroll{min-width:620px;}
 }
+/* A single scroll surface keeps weekday headers visible while exploring the full day. */
+.week-timeline{max-height:65svh;overflow:auto;}
+.week-timeline>.week-time-heading{top:0;}
+.week-timeline>.week-hours-scroll{max-height:none;overflow:visible;}
