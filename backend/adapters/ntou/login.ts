@@ -8,8 +8,12 @@ function scriptContents(html: string): string {
 }
 
 export async function login(session: AisSession, username: string, password: string, solve: CaptchaSolver): Promise<AisPage> {
-  const queue = await session.page('/DefaultQ.aspx');
-  if (!/location\.href\s*=\s*['"]Default.aspx/i.test(queue.html)) throw new ProtocolError('UPSTREAM_QUEUE');
+  async function enterQueue() {
+    const queue = await session.page('/DefaultQ.aspx');
+    if (!/location\.href\s*=\s*['"]Default.aspx/i.test(queue.html)) throw new ProtocolError('UPSTREAM_QUEUE');
+  }
+  await enterQueue();
+  let submitted = false, restarted = false;
   for (let attempt = 0; attempt < 3; attempt++) {
     const page = await session.page('/Default.aspx');
     const form = loginForm(page);
@@ -22,6 +26,13 @@ export async function login(session: AisSession, username: string, password: str
       console.warn(JSON.stringify({ event: 'captcha_image_unavailable', attempt: attempt + 1 }));
       if (attempt === 2) throw new ProtocolError('CAPTCHA_IMAGE_UNAVAILABLE');
       await new Promise(resolve => setTimeout(resolve, 250));
+      // A stale unauthenticated session/affinity must not pin all retries to the same state.
+      // Restart the normal queue handshake once, only before any credential POST.
+      if (!submitted && !restarted) {
+        restarted = true;
+        await session.jar.removeAllCookies();
+        await enterQueue();
+      }
       continue;
     }
     if (!image.type.startsWith('image/') || image.bytes.length > 256 * 1024) throw new ProtocolError('CAPTCHA_CHANGED');
@@ -29,6 +40,7 @@ export async function login(session: AisSession, username: string, password: str
     if (!/^[A-Z0-9]{4}$/.test(code)) continue;
     form.fields.set('M_PORTAL_LOGIN_ACNT', username.toUpperCase()); form.fields.set('LoginPWD', password);
     form.fields.set('M_PW2', code); form.fields.set('LGOIN_BTN', '登入/Login');
+    submitted = true;
     const result = await session.page(form.action, form.fields);
     const scripts = scriptContents(result.html);
     if (/(?:location\.href\s*=\s*['"]MainFrame\.aspx['"]|(?:^|[;}>])\s*doLogin\(\)\s*;)/im.test(scripts)) {

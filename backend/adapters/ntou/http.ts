@@ -47,7 +47,7 @@ export class AisSession {
       if (body) headers.set('Content-Type', 'application/x-www-form-urlencoded');
       let response: Response;
       const transport = this.transport;
-      try { response = await transport(url, { method, headers, body, redirect: 'manual', signal }); }
+      try { response = await transport(url, { method, headers, body, redirect: 'manual', signal, cache: 'no-store' }); }
       catch (error) {
         // Diagnostic category only: never serialize requests, URLs with queries or cookies.
         console.error(JSON.stringify({ event: 'upstream_transport_failed', errorType: error instanceof Error ? error.name : 'unknown' }));
@@ -63,7 +63,7 @@ export class AisSession {
       }
       if (!response.ok) {
         await response.body?.cancel();
-        console.error(JSON.stringify({ event: 'upstream_http_failed', status: response.status, path: url.pathname.replace(/(\/Temp\/Captcha\/).*/i, '$1[redacted]'), method }));
+        console.error(JSON.stringify({ event: 'upstream_http_failed', status: response.status, cacheStatus: ['HIT','MISS','BYPASS','DYNAMIC','EXPIRED','STALE','REVALIDATED','UPDATING'].includes(response.headers.get('cf-cache-status') || '') ? response.headers.get('cf-cache-status') : 'unknown', path: url.pathname.replace(/(\/Temp\/Captcha\/).*/i, '$1[redacted]'), method }));
         // Retry only a read that began as GET, never a credential or WebForms POST.
         // Reuse cookies, the original abort signal and the overall session deadline.
         if (!fields && method === 'GET' && !retried && [500, 502, 503, 504].includes(response.status) && !signal.aborted) {

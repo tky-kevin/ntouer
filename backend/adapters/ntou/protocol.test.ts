@@ -133,3 +133,60 @@ test('captcha regeneration never retries a login POST that returns 404', async (
   await assert.rejects(login(session,'synthetic','synthetic',async ()=>'AB12'), /UPSTREAM_HTTP_404/);
   assert.equal(posts,1); assert.equal(pages,1);
 });
+
+test('session pages, images, redirects and posts explicitly bypass shared fetch caches', async () => {
+  let calls=0;
+  const session=new AisSession(async (_url,init)=>{
+    calls++;assert.equal(init?.cache,'no-store');
+    if(calls===1)return new Response(null,{status:302,headers:{Location:'/Default.aspx'}});
+    return html('ok');
+  });
+  await session.page('/DefaultQ.aspx');await session.request('/Temp/Captcha/synthetic.png');await session.page('/Default.aspx',new URLSearchParams({x:'synthetic'}));
+  assert.equal(calls,4);
+});
+
+test('missing image restarts unauthenticated cookies and queue once without increasing the image budget', async () => {
+  let queues=0,images=0,posts=0;
+  const session=new AisSession(async(url,init)=>{
+    const path=new URL(String(url)).pathname,cookie=new Headers(init?.headers).get('Cookie')||'';
+    if(path==='/DefaultQ.aspx'){
+      queues++;assert.equal(cookie,'');
+      return new Response("location.href='Default.aspx';",{headers:{'Content-Type':'text/html','Set-Cookie':`affinity=synthetic-${queues}; Path=/; Secure`}});
+    }
+    if(path.startsWith('/Temp/Captcha/')){images++;return new Response(null,{status:404});}
+    if(init?.method==='POST'){posts++;throw Error('Must not submit credentials');}
+    assert.match(cookie,new RegExp(`affinity=synthetic-${queues}`));return html(fixture);
+  });
+  await assert.rejects(login(session,'synthetic','synthetic',async()=>{throw Error('Must not solve missing image');}),/CAPTCHA_IMAGE_UNAVAILABLE/);
+  assert.equal(queues,2);assert.equal(images,3);assert.equal(posts,0);
+});
+
+test('image failure after explicit captcha rejection does not reset an already submitted session', async () => {
+  let queues=0,images=0,posts=0;
+  const session=new AisSession(async(url,init)=>{
+    if(String(url).includes('DefaultQ')){queues++;return html("location.href='Default.aspx';");}
+    if(String(url).includes('/Temp/Captcha/')){images++;return images===1?new Response('image',{headers:{'Content-Type':'image/png'}}):new Response(null,{status:404});}
+    if(init?.method==='POST'){posts++;return html("<script>alert('驗證碼錯誤');</script>");}
+    return html(fixture);
+  });
+  await assert.rejects(login(session,'synthetic','synthetic',async()=>'AB12'),/CAPTCHA_IMAGE_UNAVAILABLE/);
+  assert.equal(queues,1);assert.equal(posts,1);assert.equal(images,3);
+});
+
+test('new queue handshake recovers an image bound to a failed unauthenticated session', async () => {
+  let queues=0,posts=0;
+  const session=new AisSession(async(url,init)=>{
+    const path=new URL(String(url)).pathname;
+    if(path==='/DefaultQ.aspx'){
+      queues++;
+      return new Response("location.href='Default.aspx';",{headers:{'Content-Type':'text/html','Set-Cookie':`affinity=synthetic-${queues}; Path=/; Secure`}});
+    }
+    if(path.startsWith('/Temp/Captcha/')){
+      const cookie=new Headers(init?.headers).get('Cookie')||'';
+      return cookie.includes('synthetic-2')?new Response('image',{headers:{'Content-Type':'image/png'}}):new Response(null,{status:404});
+    }
+    if(init?.method==='POST'){posts++;return html("<script>location.href='MainFrame.aspx';</script>");}
+    return path==='/MainFrame.aspx'?html('<frameset><frame src="MenuTree.aspx"></frameset>'):html(fixture);
+  });
+  await login(session,'synthetic','synthetic',async()=>'AB12');assert.equal(queues,2);assert.equal(posts,1);
+});

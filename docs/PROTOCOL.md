@@ -47,3 +47,11 @@ Cloudflare 對公開校曆來源曾發生連線失敗；live fetch 失敗時僅�
 登入或同步若收到校方 HTTP 錯誤，記錄 upstream_http_failed 的狀態码與不含 query 的路徑，不記錄 body／Cookie。只有原始 GET 遇 500／502／503／504 才在同一 timeout 預算內重試一次；POST（包含登入帳密及 WebForms 查詢）、403／429 均不自動重試。每個 GET 最多多一次上游請求，不消耗額外 OCR，避免無限重試或重送密碼。持續失敗仍回明確 503，不以示範資料取代。
 
 驗證碼圖片暫時不存在（GET 圖片回傳 404）時，尚未送出帳密，允許重新讀取登入頁及新 hidden fields／圖片，與 OCR 共用最多三輪的上限。不要全域重試 404，也不要重送失敗的登入 POST。連續缺圖回傳 CAPTCHA_IMAGE_UNAVAILABLE 對應的明確 503 訊息。診斷只留圖片路徑類別，遮蔽臨時檔名。
+
+### 圖片持續 404 的復原邊界（2026-09-16）
+
+查詢編號 `0c0de8ef-9f58-43fc-8569-91f2b44b96f6` 對應 02:28:51（台北）登入失敗；同 invocation 三次 `/Temp/Captcha/[redacted]` GET 404，尚未送出帳密。當時 Node 直接握手／取圖三次成功；旧日誌沒有 cache status，不能據此斷言 Cloudflare 快取或校方特定節點是根因。
+
+AIS session 的所有 fetch（含 redirect、圖片和 POST）明確使用標準 `cache: 'no-store'`，避免會話綁定資料進共用快取；Node 與 Cloudflare 共用，不引入 runtime 專屬型別。Cloudflare 行為依據 [Fetch 文件](https://developers.cloudflare.com/workers/runtime-apis/fetch/)。HTTP 失敗只增加 allowlist 中的 cache status，不記錄原始 headers、Cookie 或圖片檔名。
+
+取得圖片 404 時仍共用原有三輪上限；未提交任何帳密的情況下，最多清除一次此次未登入的 Cookie，重新走 DefaultQ → Default → 圖片的正常握手。已提交過帳密則不重建 session，未知 POST 失敗也不重試。fake transport 驗證持續失敗上限、舊 affinity 清除、重建後恢復、cache 邊界與 POST 不重送。這是補強復原路徑，不能承諾校方圖片持續故障時一定登入成功。
