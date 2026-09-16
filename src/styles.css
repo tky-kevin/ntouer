@@ -440,6 +440,7 @@ progress:not([value])::-webkit-progress-bar { background:transparent; }
 .week-time-heading > span.is-today strong { color:var(--on-accent); }
 .calendar-date-cell.is-selected { box-shadow:none; }
 .calendar-date-cell.is-selected > span { outline:none; }
+.calendar-date-cell:enabled:active { transform:none; }
 .week-time-heading strong { display:grid; place-items:center; width:26px; height:26px; margin:4px auto 0; border-radius:2px; }
 
 .calendar-date-cell.is-today:enabled:hover:not(:disabled) > span { color:var(--on-accent); }
