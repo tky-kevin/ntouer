@@ -11,7 +11,7 @@ button {
   --control-hover-text: var(--canvas);
   --control-hover-edge: var(--text);
   --control-pressed-bg: var(--on-accent);
-  --control-pressed-text: var(--accent);
+  --control-pressed-text: var(--accent-text);
 }
 /* Hover is deliberately pointer-only to avoid a sticky hover after touch taps. */
 @media (hover: hover) and (pointer: fine) {

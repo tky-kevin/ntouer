@@ -16,8 +16,7 @@ export function PalettePicker({theme,custom,onSelect,onSave}:{theme:Theme;custom
       <div className="color-fields">{([{key:'canvas',label:'背景色'},{key:'accent',label:'強調色'}] as const).map(({key,label})=><div key={key} className="field"><label htmlFor={`${fieldId}-${key}`}>{label}</label><div className="color-control"><input type="color" aria-label={`選擇${label}`} value={isHex(draft[key])?draft[key]:custom[key]} onChange={e=>setDraft({...draft,[key]:e.target.value})}/><input id={`${fieldId}-${key}`} value={draft[key]} spellCheck={false} maxLength={7} aria-invalid={!isHex(draft[key])} aria-describedby={!valid?`${fieldId}-error`:undefined} onChange={e=>setDraft({...draft,[key]:e.target.value})}/></div></div>)}</div>
       {!valid&&<p className="error-note" id={`${fieldId}-error`} role="status">請輸入完整色碼，例如 #80D8F7。</p>}
       <div className="palette-preview" style={previewStyle} aria-label="自訂配色預覽"><span className="secondary">即時預覽</span><div><strong>56</strong><span className="outline-type">DAYS</span></div><div className="palette-preview-row"><span>今日行程<small>09:10 · 微積分</small></span><span className="preview-action">主要操作</span></div></div>
-      <p className="secondary">文字與分隔線會自動配對。強調色太接近背景時，會調整明暗以保持易讀。</p>
-      {valid&&tokens.accent.toLowerCase()!==draft.accent.toLowerCase()&&<p className="secondary" role="status">實際強調色：<code>{tokens.accent.toUpperCase()}</code>（已調整對比）</p>}
+      <p className="secondary">保留你選擇的強調色。文字與底色自動配對；彩色文字對比不足時，使用正文色。</p>
       <div className="palette-actions"><button className="button" onClick={()=>{setDraft(custom);setEditing(false);}}>取消</button><button className="button button-primary" disabled={!valid} onClick={()=>{onSave({...draft});setEditing(false);}}>套用自訂配色</button></div>
     </div>}
   </div>;

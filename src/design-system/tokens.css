@@ -1,6 +1,7 @@
 :root {
   color-scheme: dark;
   --canvas: #101820; --surface: #19242e; --text: #edf3f5; --muted: #a7b5bf; --accent: #80d8f7; --on-accent: #101820;
+  --accent-text: var(--accent);
   --line: #384650; --danger: #ff9187;
   --font-body: 'Noto Sans TC', sans-serif;
   --font-display: 'Barlow Condensed', sans-serif;

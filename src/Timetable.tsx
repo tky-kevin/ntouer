@@ -39,7 +39,7 @@ export function Timetable({ snapshot, week, today, onSelect, recurring=false }: 
         {visibleDays.flatMap((day, column) => day.items.map(item => {
           const covered = visibleSlots.map((slot, row) => item.start < slot.end && item.end > slot.start ? row : -1).filter(row => row >= 0);
           if (!covered.length) return null;
-          return <button key={item.id} className="course-block" style={{ '--accent': item.color, borderColor: item.color, gridColumn: column + 2, gridRow: `${covered[0] + 2} / ${covered.at(-1)! + 3}` } as CSSProperties} onClick={() => onSelect(item)} aria-label={`星期${day.label} ${item.title} ${item.start}–${item.end} ${item.room}`}><strong>{item.title}</strong><span>{item.room}</span></button>;
+          return <button key={item.id} className="course-block" style={{ '--accent': item.color, '--accent-text': item.color, borderColor: item.color, gridColumn: column + 2, gridRow: `${covered[0] + 2} / ${covered.at(-1)! + 3}` } as CSSProperties} onClick={() => onSelect(item)} aria-label={`星期${day.label} ${item.title} ${item.start}–${item.end} ${item.room}`}><strong>{item.title}</strong><span>{item.room}</span></button>;
         }))}
       </div>
     </div>
