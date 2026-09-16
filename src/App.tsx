@@ -5,7 +5,7 @@ import {CalendarAssignment} from './CalendarAssignment';
 import {usePageState,usePageScroll,validDate,validTerm} from './lib/page-state';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BookOpen, CalendarDays, Check, Home, LayoutGrid, Palette, Plus, RefreshCw, Settings2 } from 'lucide-react';
-import type { AcademicSnapshot, TimetableData, CampusEvent } from '../packages/contracts/index';
+import type { AcademicSnapshot, CampusEvent } from '../packages/contracts/index';
 import { platform } from './platform';
 import { CourseManager } from './CourseManager';
 import { LocalDataTools } from './LocalDataTools';
@@ -35,7 +35,7 @@ function savedPreferences(): { theme: Theme; custom: CustomPalette; countdowns: 
 }
 const dateLabel = (value: string) => new Intl.DateTimeFormat('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' }).format(parseDate(value));
 
-export function App({ onDeleteLocal, onLogin, onViewChange, syncProgress=0, pendingSections=[], initializing=false, snapshot, onLogout, onRefresh, syncing, syncError, operation = 'snapshot', authenticated = false, rawSnapshot, workspace, onWorkspaceChange, loadTimetable }: { onDeleteLocal:()=>Promise<void>; onLogin:()=>void; onViewChange:(view:string)=>void; syncProgress?:number; pendingSections?:SyncSection[]; initializing?:boolean; loadTimetable:(term:string,signal?:AbortSignal)=>Promise<TimetableData>; rawSnapshot: AcademicSnapshot; workspace: Workspace; onWorkspaceChange: (workspace: Workspace) => Promise<void>; snapshot: AcademicSnapshot; onLogout: () => Promise<void>; onRefresh: () => void; syncing: boolean; syncError: string; operation?: Operation; authenticated?: boolean }) {
+export function App({ onDeleteLocal, onLogin, onViewChange, syncProgress=0, pendingSections=[], initializing=false, snapshot, onLogout, onRefresh, syncing, syncError, operation = 'snapshot', authenticated = false, rawSnapshot, workspace, onWorkspaceChange }: { onDeleteLocal:()=>Promise<void>; onLogin:()=>void; onViewChange:(view:string)=>void; syncProgress?:number; pendingSections?:SyncSection[]; initializing?:boolean; rawSnapshot: AcademicSnapshot; workspace: Workspace; onWorkspaceChange: (workspace: Workspace) => Promise<void>; snapshot: AcademicSnapshot; onLogout: () => Promise<void>; onRefresh: () => void; syncing: boolean; syncError: string; operation?: Operation; authenticated?: boolean }) {
   const [initialPrefs]=useState(savedPreferences);
   const reportError=useErrorDialog();
   const [deleting,setDeleting]=useState(false),[confirmDelete,setConfirmDelete]=useState(false);
@@ -105,7 +105,7 @@ export function App({ onDeleteLocal, onLogin, onViewChange, syncProgress=0, pend
           <section className="section-space"><SectionHeading title="課程成績" meta={`${semesterGrades.length} 筆`}/><div className="grade-table-wrap"><table className="grade-table"><colgroup><col/><col className="credits-column"/><col className="score-column"/><col className="score-column"/></colgroup><thead><tr><th scope="col">課程</th><th scope="col">學分</th><th scope="col">暫存</th><th scope="col">成績</th></tr></thead><tbody>{semesterGrades.map(row => <tr key={row.code || row.title}><th scope="row">{row.title}<span className="secondary">{row.type}</span></th><td>{row.credits}</td><td className="temporary-grade">{row.temporaryScore ?? row.temporaryScoreLabel ?? '—'}</td><td className={`grade-score${row.score === null ? " grade-status" : ""}`}>{row.score ?? row.scoreLabel?.replace(/（\+）/g, '') ?? "未公布"}</td></tr>)}</tbody></table></div></section><p className="footnote">{demo ? "示範成績 · 平均以本表學分加權計算，非正式成績單。" : snapshot.gradesStatus === "no_records_returned" ? "教務查詢尚未回傳成績列，請至原系統確認。" : snapshot.gradesStatus === "unavailable" ? "目前無法解析成績，請至原系統確認。" : "暫存成績可能調整，不計入平均；平均僅計入已公布的數值成績。"}</p><GradeAnalysis terms={gradeTerms} term={term} onTerm={setTerm}/>
         </> : <EmptyState title="尚未取得成績">{!authenticated?<AuthRequired onLogin={onLogin}/>:snapshot.gradesStatus === 'no_records_returned' ? '教務系統未回傳成績列，請至原系統確認。' : '同步完成後顯示成績。'}</EmptyState>)}
 
-        {view === 'timetable' && <>{!authenticated&&!rawSnapshot.timetable&&<AuthRequired onLogin={onLogin}/>}<TimetableView snapshot={rawSnapshot} workspace={workspace} onChange={onWorkspaceChange} load={loadTimetable} onEdit={s=>{setEditingSnapshot(s);setDialog('courses');}} onSelect={setDetail} today={today} syncing={syncing}/></>}
+        {view === 'timetable' && <>{!authenticated&&!rawSnapshot.timetable&&<AuthRequired onLogin={onLogin}/>}<TimetableView snapshot={rawSnapshot} workspace={workspace} onEdit={s=>{setEditingSnapshot(s);setDialog('courses');}} onSelect={setDetail} today={today} syncing={syncing}/></>}
 
         {view === 'calendar' && <>
           <CalendarView onAdd={()=>{setEditingEvent(undefined);setDialog('new-event');}} workspace={workspace} onManageCalendars={()=>setDialog('calendars')} snapshot={snapshot} events={events} today={today} date={selectedDate} onDate={chooseDay} onSelect={setDetail}/>

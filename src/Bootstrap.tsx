@@ -374,13 +374,6 @@ function WorkspaceApp() {
         rawSnapshot={data}
         workspace={workspace}
         onWorkspaceChange={persist}
-        loadTimetable={async (term, signal) => {
-          if (!auth.current) {
-            requestLogin();
-            throw new ApiClientError("UNAUTHORIZED", "請登入教務帳號");
-          }
-          return api.getTimetable(term, signal);
-        }}
         onLogout={signOut}
         onDeleteLocal={deleteLocal}
         onRefresh={() =>
