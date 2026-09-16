@@ -15,14 +15,14 @@ button {
 }
 /* Hover is deliberately pointer-only to avoid a sticky hover after touch taps. */
 @media (hover: hover) and (pointer: fine) {
-  button:enabled:hover:not(:disabled) {
+  button:enabled:hover:not(:disabled):not(.nav-tab) {
     background: var(--control-hover-bg); color: var(--control-hover-text);
     filter: none;
   }
   button:enabled:hover:not(:disabled) :where(span,small,strong,svg,code) { color: inherit; }
   :is(.button,.shortcut,.theme-option,.course-block):enabled:hover:not(:disabled) { border-color: var(--control-hover-edge); }
 }
-button:enabled:is(:active,[data-demo-state='pressed']):not(:disabled) {
+button:enabled:is(:active,[data-demo-state='pressed']):not(:disabled):not(.nav-tab) {
   background: var(--control-pressed-bg); color: var(--control-pressed-text);
   transform: translateY(1px); filter: none;
 }

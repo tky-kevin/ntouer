@@ -1,3 +1,4 @@
+import type {CSSProperties} from 'react';
 import {useElementScroll} from './lib/page-state';
 import type { AgendaItem } from './lib/model';
 import { durationLabel, timedDay, weekSegments } from './lib/calendar';
@@ -42,9 +43,10 @@ export function WeekTimeline({
             className="calendar-bar"
             data-kind={s.item.kind}
             style={{
+              '--calendar-color':s.item.color,
               gridColumn: `${s.start + 2}/${s.finish + 3}`,
               gridRow: s.lane + 1,
-            }}
+            } as CSSProperties}
             onClick={() => onSelect(s.item)}
             title={`${s.item.title} · ${durationLabel(s.item)}`}
           >
@@ -70,11 +72,12 @@ export function WeekTimeline({
                     className="timed-event"
                     data-kind={item.kind}
                     style={{
+                      '--calendar-color':item.color,
                       top: start,
                       height: Math.max(18, end - start),
                       left: `${(100 * lane) / columns}%`,
                       width: `${100 / columns}%`,
-                    }}
+                    } as CSSProperties}
                     aria-label={`${item.title} ${day} ${durationLabel(item)}`}
                     onClick={() => onSelect(item)}
                   >

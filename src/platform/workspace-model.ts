@@ -5,7 +5,10 @@ import type {
 } from '../../packages/contracts/index.ts';
 export type LocalCourse = Course & { note?: string; color?: string };
 export type CourseEdit = { note: string; color: string; hidden: boolean };
+export type CalendarCategory = { id: string; name: string; color: string };
 export type Workspace = {
+  calendarCategories?: CalendarCategory[];
+  eventCalendarIds?: Record<string,string>;
   version: 1;
   snapshot?: AcademicSnapshot;
   timetables?: Record<string,TimetableData>;
@@ -159,6 +162,8 @@ export function parseBackup(text: string): {
       typeof e.hidden !== 'boolean'
     )
       throw Error('備註或配色格式錯誤');
+  if(w.calendarCategories!==undefined && (!list(w.calendarCategories,50) || !w.calendarCategories.every((c:any)=>c && string(c.id,100) && c.id && string(c.name,40) && c.name.trim() && color(c.color)) || new Set(w.calendarCategories.map((c:any)=>c.id)).size!==w.calendarCategories.length)) throw Error('日曆分類格式錯誤');
+  if(w.eventCalendarIds!==undefined && (!w.eventCalendarIds || typeof w.eventCalendarIds!=='object' || Array.isArray(w.eventCalendarIds) || Object.keys(w.eventCalendarIds).length>4000 || !Object.entries(w.eventCalendarIds).every(([id,category])=>string(id,200)&&string(category,100)))) throw Error('活動分類格式錯誤');
   const s = w.snapshot;
   if (
     s &&
@@ -280,6 +285,8 @@ export function parseBackup(text: string): {
       edits: w.edits,
       courses: w.courses,
       events: w.events,
+      calendarCategories: w.calendarCategories || [],
+      eventCalendarIds: w.eventCalendarIds || {},
     },
     preferences:
       data.preferences === null ? null : JSON.stringify(data.preferences),

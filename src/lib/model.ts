@@ -1,5 +1,5 @@
 import type { CampusEvent, Course } from '../../packages/contracts/index.ts';
-export type AgendaItem = { academicTerm?: string; id: string; title: string; start: string; end: string; room: string; kind: '課程' | '校務' | '活動' | '個人'; description: string; date: string; startDate?: string; endDate?: string; sourceUrl?: string; color?: string };
+export type AgendaItem = { code?: string; calendarId?: string; calendarLabel?: string; academicTerm?: string; id: string; title: string; start: string; end: string; room: string; kind: '課程' | '校務' | '活動' | '個人'; description: string; date: string; startDate?: string; endDate?: string; sourceUrl?: string; color?: string };
 export function parseDate(value: string) { return new Date(`${value}T12:00:00`); }
 export function dateKey(date: Date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; }
 export function shiftDate(value: string, days: number) { const d = parseDate(value); d.setDate(d.getDate() + days); return dateKey(d); }

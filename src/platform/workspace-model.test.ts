@@ -117,3 +117,22 @@ test('local-only workspace backup is readable without school login',()=>{
  const restored=parseBackup(backupJSON(workspace,null)).workspace;
  assert.equal(restored.snapshot?.source,'local');assert.equal(restored.owner,'local');
 });
+
+import {calendars,calendarIdFor,categorize} from '../lib/calendar-categories.ts';
+test('calendar categories classify school events without changing authoritative event data',()=>{
+ const w=emptyWorkspace();
+ const sample={id:'holiday',title:'中秋節放假',kind:'校務' as const,date:'2026-09-25',start:'',end:'',room:'',description:''};
+ assert.equal(calendarIdFor(sample,w),'holidays');
+ assert.equal(calendarIdFor({...sample,title:'期末考試'},w),'exams');
+ assert.equal(calendarIdFor({...sample,title:'註冊截止'},w),'study');
+ assert.equal(calendarIdFor({...sample,title:'校內獎學金申請'},w),'school');
+ w.calendarCategories=[{id:'custom',name:'重要日期',color:'#123456'}];w.eventCalendarIds={holiday:'custom'};
+ assert.equal(categorize(sample,w).calendarLabel,'重要日期');assert.equal(categorize(sample,w).color,'#123456');assert.equal(sample.kind,'校務');assert.equal(sample.title,'中秋節放假');
+ assert.equal(calendars(w).filter(c=>c.id==='custom').length,1);
+});
+test('old backups acquire optional category defaults and new category assignments roundtrip',()=>{
+ const old=emptyWorkspace();const oldData=parseBackup(backupJSON(old,null));assert.deepEqual(oldData.workspace.calendarCategories,[]);assert.deepEqual(oldData.workspace.eventCalendarIds,{});
+ const next={...old,calendarCategories:[{id:'custom',name:'讀書會',color:'#abcdef'}],eventCalendarIds:{event1:'custom'}};
+ const restored=parseBackup(backupJSON(next,null)).workspace;assert.deepEqual(restored.calendarCategories,next.calendarCategories);assert.deepEqual(restored.eventCalendarIds,next.eventCalendarIds);
+ for(const categories of [[{id:'custom',name:'',color:'#abcdef'}],[{id:'custom',name:'名稱',color:'url(evil)'}],[...next.calendarCategories,...next.calendarCategories]]) assert.throws(()=>parseBackup(backupJSON({...next,calendarCategories:categories},null)),/分類格式/);
+});

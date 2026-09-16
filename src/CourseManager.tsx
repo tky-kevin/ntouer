@@ -5,11 +5,12 @@ import { courseKey, type Workspace } from './platform/workspace-model';
 export function CourseManager({
   snapshot,
   workspace,
-  onChange,
+  onChange, onDone,
 }: {
   snapshot: AcademicSnapshot;
   workspace: Workspace;
   onChange: (w: Workspace) => Promise<void>;
+  onDone:()=>void;
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
@@ -26,6 +27,7 @@ export function CourseManager({
     setError('');
     try {
       await onChange(w);
+      return true;
     } catch {
       setError('無法保存本機課表，請重試');
     } finally {
@@ -34,15 +36,17 @@ export function CourseManager({
   }
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if(busy)return;
     const fields = new FormData(event.currentTarget);
     const start = String(fields.get('start')),
       end = String(fields.get('end'));
+    if(!String(fields.get('title')).trim()){setError('請填寫課程名稱');return;}
     if (end <= start) {
       setError('結束時間須晚於開始時間');
       return;
     }
     const id = `${snapshot.term.id}:${crypto.randomUUID()}`;
-    await save({
+    const saved = await save({
       ...workspace,
       courses: [
         ...workspace.courses,
@@ -61,82 +65,15 @@ export function CourseManager({
         },
       ],
     });
+    if(saved)onDone();
   }
   return (
     <>
       <p className="secondary">
         修改只影響本機課表，不會更改教務選課。刪除的校方課程可還原。
       </p>
-      <div className="local-course-list">
-        {unique.map((course) => {
-          const key = courseKey(snapshot.term.id, course),
-            edit = workspace.edits[key] || {
-              note: 'note' in course ? String(course.note) : '',
-              color: 'color' in course ? String(course.color) : '#7ed8f3',
-              hidden: false,
-            };
-          return (
-            <form
-              key={key}
-              onSubmit={(event) => {
-                event.preventDefault();
-                const f = new FormData(event.currentTarget);
-                void save({
-                  ...workspace,
-                  edits: {
-                    ...workspace.edits,
-                    [key]: {
-                      ...edit,
-                      note: String(f.get('note')),
-                      color: String(f.get('color')),
-                    },
-                  },
-                });
-              }}
-            >
-              <h3>
-                {course.title}
-                {edit.hidden ? '（已刪除）' : ''}
-              </h3>
-              <label className="field">
-                自訂備註
-                <textarea
-                  name="note"
-                  key={edit.note}
-                  defaultValue={edit.note}
-                  maxLength={2000}
-                />
-              </label>
-              <label className="field">
-                課程顏色
-                <input type="color" name="color" defaultValue={edit.color} />
-              </label>
-              <div className="local-actions">
-                <button className="button" disabled={busy}>
-                  儲存備註與顏色
-                </button>
-                <button
-                  className="text-button"
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void save({
-                      ...workspace,
-                      edits: {
-                        ...workspace.edits,
-                        [key]: { ...edit, hidden: !edit.hidden },
-                      },
-                    })
-                  }
-                >
-                  {edit.hidden ? '還原課程' : '刪除課程'}
-                </button>
-              </div>
-            </form>
-          );
-        })}
-      </div>
-      <h3>新增自訂課程</h3>
+      {unique.some(c=>workspace.edits[courseKey(snapshot.term.id,c)]?.hidden)&&<details><summary>還原已刪除的校方課程</summary>{unique.filter(c=>workspace.edits[courseKey(snapshot.term.id,c)]?.hidden).map(c=><button key={c.id} className="button full-width" disabled={busy} onClick={()=>void save({...workspace,edits:{...workspace.edits,[courseKey(snapshot.term.id,c)]:{...workspace.edits[courseKey(snapshot.term.id,c)],hidden:false}}})}>還原 {c.title}</button>)}</details>}
+
       <form className="event-form" onSubmit={add}>
         <label className="field">
           課程名稱
@@ -144,7 +81,7 @@ export function CourseManager({
         </label>
         <label className="field">
           星期
-          <select name="day">
+          <select name="day" aria-label="星期">
             {['日', '一', '二', '三', '四', '五', '六'].map((d, i) => (
               <option key={d} value={i}>
                 {d}

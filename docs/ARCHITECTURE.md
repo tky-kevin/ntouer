@@ -84,3 +84,5 @@ Provider 細節集中在 adapter 或 runtime，UI 只接觸乾淨 API。OCR、�
 ### 全學期課表同步
 
 Bootstrap 沿用 api-client 的單學期乾淨 API，主要資料完成後序列取得歷史課表；不新增後端批次協定或並行操作同一教務 session。每學期成功即寫入既有 IndexedDB timetables，失敗保留快取；401／429 停止後續請求，沿用一次重登與錯誤批次彈窗。一般同步比原先多出已知歷史學期數量的 API 請求，只有使用者明確同步或登入時執行。無新 provider、runtime 耦合或儲存格式變更；Android／iOS 共用相同 API 與協調語意。以 fake HTTP 瀏覽器測試驗證序列、完整取得、背景導覽、快取及限流停止。
+
+課程詳情、活動編輯、分類管理各自使用小型 UI 元件；校方活動的自動分類是純呈現函式，覆寫保存在本機 Workspace，不改 backend DTO 或停課規則。沿用 platform 儲存與 JSON 備份邊界，沒有 Cloudflare／Node／原生 SDK 新耦合。分類為 v1 可選欄位相容擴充，舊資料透過讀取預設與匯入補值升級；fake workspace 與瀏覽器測試隔離真實教務系統。

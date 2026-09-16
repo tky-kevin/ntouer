@@ -17,3 +17,9 @@ WebAuthn 的 `userVerification: required` 由 OS 選擇生物辨識或既有裝�
 學期課表以可選欄位 `timetables` 保存乾淨 TimetableData DTO；查詢歷史學期才取得並保存，重新開啟可離線檢視。同步先保留上一學期快照，再更新目前學期。v1 舊備份沒有此欄位時採納為空集合，原資料及自訂內容保留；備份回歸測試涵蓋此升級與歷史課表往返。歷史課表不帶 session 資訊，備註與顏色仍依學期隔離。
 
 免登入 workspace 可保存 source=local 的空教務快照與公開校曆，沒有虛構成績／課程。首次登入會將訪客自訂活動與課程合併入該帳號（以 ID 去重），其餘帳號仍隔離。此來源值是 staging 的 v1 格式擴充，舊 v1 備份仍可讀，新增 local 往返測試。sessionExpiresAt 仍只留記憶體，不放備份／本機快照。
+
+### 日曆分類相容擴充
+
+Workspace v1 新增可選 calendarCategories（分類 id／名稱／顏色）與 eventCalendarIds（活動 id 對分類 id）。舊工作區缺少欄位時直接使用內建分類；舊 JSON 備份匯入會補空集合，不清空任何課程、活動或備註。新備份會保存分類與指派，匯入驗證數量、唯一 id、非空名稱及 hex 色碼。分類僅是本機呈現偏好，不改校方事件的 category 或 excludedDates。訪客登入轉移時一併合併分類；刪除自訂分類會將指派改為 personal，刪除活動同時清理其指派。
+
+回歸：workspace-model.test.ts 檢查舊版缺欄位、新版往返、無效配色／重複分類；verify-calendar-edit-browser.js 驗證增刪改、重整、課程還原及離線。

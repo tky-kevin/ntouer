@@ -427,3 +427,16 @@ progress:not([value])::-webkit-progress-bar { background:transparent; }
 .timetable-loading { display: grid; justify-items: center; gap: 12px; padding: 40px 16px; text-align: center; }
 .timetable-loading progress { width: min(240px, 100%); }
 .timetable-loading p { margin: 0; }
+
+.editor-fields { border:0; padding:0; margin:0; min-width:0; display:grid; gap:14px; }
+.calendar-category-editor { display:flex; align-items:center; gap:10px; }
+.calendar-category-editor input[type=color] { width:44px; flex:none; padding:3px; }
+.calendar-category-editor input:not([type=color]) { min-width:0; width:100%; }
+.calendar-date-cell { display:grid; place-items:center; text-align:center; padding:2px; }
+.calendar-date-cell > span { display:grid; place-items:center; width:26px; height:26px; border-radius:2px; }
+.calendar-date-cell.is-today > span,.week-time-heading .is-today strong { background:var(--accent); color:var(--on-accent); }
+.calendar-date-cell.is-selected { box-shadow:none; }
+.calendar-date-cell.is-selected > span { outline:1px solid var(--accent); outline-offset:1px; }
+.week-time-heading strong { display:grid; place-items:center; width:26px; height:26px; margin:4px auto 0; border-radius:2px; }
+
+.calendar-date-cell.is-today:enabled:hover:not(:disabled) > span { color:var(--on-accent); }

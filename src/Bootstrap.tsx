@@ -276,6 +276,8 @@ function WorkspaceApp() {
             ),
           ],
           edits: { ...guest.edits, ...w.edits },
+          calendarCategories: [...new Map([...(guest.calendarCategories||[]),...(w.calendarCategories||[])].map(c=>[c.id,c])).values()],
+          eventCalendarIds: {...guest.eventCalendarIds,...w.eventCalendarIds},
         });
       }
       setAuth(true);
