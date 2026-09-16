@@ -5,9 +5,30 @@ import { URL } from 'node:url';
 import { AisSession } from './http.ts';
 import { loadCourseList, parseCourseList, parseCourseDetail, matchCourseDetail, resolveSchedule } from './timetable.ts';
 import { academicSnapshot } from './academic.ts';
+import { mergeConsecutiveCourses } from '../../../src/lib/model.ts';
+import { courseScheduleNote } from '../../../src/lib/course-schedule.ts';
 const fixture = (name: string) => readFileSync(new URL(`../../fixtures/${name}`, import.meta.url), 'utf8');
 const timetable = fixture('ntou-timetable-reconciliation.html'), detail = fixture('ntou-course-detail.html');
 const html = (value: string) => new Response(value, { headers: { 'Content-Type': 'text/html' } });
+
+test('historical audit preserves changed rooms and enrollment without invented time slots', async () => {
+  const cases: {case:string;html:string}[] = JSON.parse(fixture('ntou-timetable-audit.json'));
+  for (const sample of cases) {
+    const list = parseCourseList(sample.html);
+    const schedule = await resolveSchedule(new AisSession(async () => { throw Error('Unexpected detail request'); }), sample.html, list);
+    assert.equal(schedule.ignoredCells, 0);
+    if (sample.case === 'room-changes') {
+      assert.equal(list.size, 1);
+      assert.deepEqual(schedule.courses.map(c => c.room), ['ROOM-A', 'ROOM-B', 'ROOM-A']);
+      assert.equal(mergeConsecutiveCourses(schedule.courses).length, 3);
+      assert.match(courseScheduleNote([...list.values()][0], schedule.courses), /不同教室/);
+    } else {
+      assert.equal(list.size, 2);
+      assert.equal(schedule.courses.length, 0);
+      for (const course of list.values()) assert.match(courseScheduleNote(course, schedule.courses), /尚無上課時段/);
+    }
+  }
+});
 
 test('enrollment reads every page with fresh ReQuery state and same session', async () => {
   const first = { url: 'https://ais.ntou.edu.tw/list', html: fixture('ntou-enrollment-page-1.html') };

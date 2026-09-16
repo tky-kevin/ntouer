@@ -420,3 +420,6 @@ progress:not([value])::-webkit-progress-bar { background:transparent; }
 .holiday-column strong { font-size:11px; line-height:1.7; font-weight:400; }
 .holiday-column > span { font-size:10px; }
 .holiday-badge { background:var(--surface); padding:2px 3px; white-space:nowrap; }
+
+.course-schedule-note { display: block; color: var(--muted); font-size: 12px; line-height: 1.6; margin-top: 4px; }
+.course-index > div > .secondary { white-space: nowrap; }

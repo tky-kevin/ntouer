@@ -1,3 +1,4 @@
+import {courseScheduleNote} from './lib/course-schedule';
 import {usePageState,validDate,validTerm} from './lib/page-state';
 import {useErrorDialog} from './design-system/Errors';
 
@@ -20,16 +21,16 @@ export function TimetableView({snapshot,workspace,onChange,load,onEdit,onSelect,
  const raw=record?{...snapshot,...record,term:record.term}:undefined;
  const data=raw?visibleSnapshot(workspace,raw):undefined;
  const historical=term!==snapshot.term.id;
- async function choose(id:string){
+ async function choose(id:string,force=false){
   controller.current?.abort();setTerm(id);setError('');
-  if(id===snapshot.term.id||latest.current.timetables?.[id]){setBusy(false);return;}
+  if(!force&&(id===snapshot.term.id||latest.current.timetables?.[id])){setBusy(false);return;}
   if(snapshot.source==='demo'){setError('示範模式沒有這個學期的課表');return;}
   const control=new AbortController();controller.current=control;const owner=workspace.owner;setBusy(true);
   try{const table=await load(id,control.signal);if(control.signal.aborted||latest.current.owner!==owner)return;if(table.term.id!==id)throw Error('課表學期不符，未保存資料');await onChange({...latest.current,timetables:{...latest.current.timetables,[id]:table}});}
   catch(e){if(!control.signal.aborted&&!(e&&typeof e==='object'&&'code' in e&&e.code==='UNAUTHORIZED')){setError('課表讀取失敗');report(e);}}
   finally{if(controller.current===control)setBusy(false);}
  }
- return <div ref={motion}><div className="content-controls"><select aria-label="課表學期" value={term} disabled={syncing||busy} onChange={e=>void choose(e.target.value)}>{terms.map(id=><option key={id} value={id}>{id} 學期</option>)}</select><button className="icon-button" aria-label="編輯課表" disabled={!raw||busy} onClick={()=>raw&&onEdit(raw)}><Pencil size={18}/></button>{!historical&&<div className="date-controls"><button className="icon-button" aria-label="上一週" onClick={()=>setWeek(shiftDate(week,-7))}><ChevronLeft size={18}/></button><button className="text-button" onClick={()=>setWeek(weekStart(today))}>{week===weekStart(today)?'本週':week.slice(5).replace('-','/')}</button><button className="icon-button" aria-label="下一週" onClick={()=>setWeek(shiftDate(week,7))}><ChevronRight size={18}/></button></div>}</div>
- {busy&&<div role="status"><progress aria-label="讀取學期課表"/><p>正在取得 {term} 課表，請稍候…</p></div>}{error&&<button className="text-button" disabled={busy} onClick={()=>void choose(term)}>重新取得課表</button>}
- {data&&!busy?<><Timetable snapshot={data} week={week} today={today} recurring={historical} onSelect={item=>onSelect(historical?{...item,academicTerm:term}:item)}/>{historical&&<p className="footnote">歷史學期顯示每週固定時段；已保存於本機。</p>}{data.timetable?.status==='partial'&&<p className="footnote">已略過 {data.timetable.ignoredCells} 個無法對應的格子，修課清單仍完整保留。</p>}<section className="section-space"><SectionHeading title="學期課程" meta={`${data.enrolledCourses?.length||0} 門課`}/><div className="course-index">{data.enrolledCourses?.map(c=><div key={c.id}><span>{c.title}</span><span className="secondary">{c.credits} 學分</span></div>)}</div></section></>:!busy&&!error&&<EmptyState title="尚未保存此學期課表"><button className="button" onClick={()=>void choose(term)}>取得此學期課表</button></EmptyState>}</div>;
+ return <div ref={motion}><div className="content-controls"><select aria-label="課表學期" value={term} disabled={syncing||busy} onChange={e=>void choose(e.target.value)}>{terms.map(id=><option key={id} value={id}>{id} 學期</option>)}</select>{historical&&<button className="text-button" disabled={busy||syncing} onClick={()=>void choose(term,true)}>重新取得</button>}<button className="icon-button" aria-label="編輯課表" disabled={!raw||busy} onClick={()=>raw&&onEdit(raw)}><Pencil size={18}/></button>{!historical&&<div className="date-controls"><button className="icon-button" aria-label="上一週" onClick={()=>setWeek(shiftDate(week,-7))}><ChevronLeft size={18}/></button><button className="text-button" onClick={()=>setWeek(weekStart(today))}>{week===weekStart(today)?'本週':week.slice(5).replace('-','/')}</button><button className="icon-button" aria-label="下一週" onClick={()=>setWeek(shiftDate(week,7))}><ChevronRight size={18}/></button></div>}</div>
+ {busy&&<div role="status"><progress aria-label="讀取學期課表"/><p>正在取得 {term} 課表，請稍候…</p></div>}{error&&<button className="text-button" disabled={busy} onClick={()=>void choose(term,true)}>重新取得課表</button>}
+ {data&&!busy?<><Timetable snapshot={data} week={week} today={today} recurring={historical} onSelect={item=>onSelect(historical?{...item,academicTerm:term}:item)}/>{historical&&<p className="footnote">歷史學期顯示每週固定時段；已保存於本機。</p>}{data.timetable?.status==='partial'&&<p className="footnote">已略過 {data.timetable.ignoredCells} 個無法對應的格子，修課清單仍完整保留。</p>}<section className="section-space"><SectionHeading title="學期課程" meta={`${data.enrolledCourses?.length||0} 門課`}/><div className="course-index">{data.enrolledCourses?.map(c=><div key={c.id}><span>{c.title}{courseScheduleNote(c,data.courses)&&<small className="course-schedule-note">{courseScheduleNote(c,data.courses)}</small>}</span><span className="secondary">{c.credits} 學分</span></div>)}</div></section></>:!busy&&!error&&<EmptyState title="尚未保存此學期課表"><button className="button" onClick={()=>void choose(term)}>取得此學期課表</button></EmptyState>}</div>;
 }
