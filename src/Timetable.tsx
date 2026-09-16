@@ -43,6 +43,6 @@ export function Timetable({ snapshot, week, today, onSelect, recurring=false }: 
         }))}
       </div>
     </div>
-    <div className="timetable-options"><span className="footnote">點課程看詳情</span><button className="text-button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? '摺疊空白時段' : '展開空白時段／週末'}</button></div>
+    <div className="timetable-options"><button className="text-button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? '摺疊空白時段' : '展開空白時段／週末'}</button></div>
   </>;
 }

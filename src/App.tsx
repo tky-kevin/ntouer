@@ -1,3 +1,4 @@
+import {SystemExamples,MotionSpec} from './design-system/SystemExamples';
 import {EventEditor} from './EventEditor';
 import {CalendarManager} from './CalendarManager';
 import {CourseDetailEditor} from './CourseDetailEditor';
@@ -112,11 +113,11 @@ export function App({ onDeleteLocal, onLogin, onViewChange, syncProgress=0, pend
         </>}
 
         {view === 'system' && <>
-          <p className="secondary system-intro">NTOUer / 視覺規範 0.1</p>
-          <section><SectionHeading title="配色" meta="COLOR"/><PalettePicker theme={theme} custom={custom} onSelect={setTheme} onSave={saveCustom}/><div className="token-swatches">{['canvas','surface','text','muted','accent','line'].map(token => <div key={token}><i style={{ background: `var(--${token})` }}/><code>--{token}</code></div>)}</div></section>
+          <p className="secondary system-intro">NTOUer / 共用元件與視覺規範</p>
+          <section><SectionHeading title="配色" meta="COLOR"/><PalettePicker theme={theme} custom={custom} onSelect={setTheme} onSave={saveCustom}/><p className="secondary">強調色用於按鈕、色塊與進度條；強調文字色維持對比，色塊上的文字另行配對。淺色與深色主題共用同一套元件。</p><div className="token-swatches">{['canvas','surface','text','muted','accent','accent-text','on-accent','line'].map(token => <div key={token}><i style={{ background: `var(--${token})` }}/><code>--{token}</code></div>)}</div></section>
           <section className="section-space"><SectionHeading title="文字層級" meta="TYPE"/><div className="type-spec"><div><span className="type-page">頁面標題</span><code>28 / 700</code></div><div><span className="type-section">區塊標題</span><code>22 / 700</code></div><div><span className="item-title">課程與活動標題</span><code>16 / 700</code></div><div><span>內文與操作標籤</span><code>14 / 400</code></div><div><span className="secondary">日期、地點與補充資訊</span><code>12 / 400</code></div></div><div className="type-display-example"><strong>56</strong><span className="outline-type">DAYS</span></div><p className="secondary">大數字是資訊強調；描邊只用於裝飾性單位，功能文字保持實心。</p></section>
-          <section className="section-space"><SectionHeading title="元件與狀態" meta="COMPONENTS"/><ControlStates onPreview={()=>setNotice('按鈕狀態示例已回應')}/><div className="spec-buttons"><button className="button button-primary" onClick={() => setNotice('操作已回應')}>主要操作 <ArrowRight size={16}/></button><button className="button" onClick={() => setDetail(dailyItems[0] || { id:'sample',title:'微積分', date:today, start:'09:10',end:'10:00',room:'MAF201',kind:'課程',description:'設計系統的示範資料。' })}>查看詳情</button><button className="button" disabled>不可操作</button></div><AgendaList items={agenda(DEMO_TODAY, calendarEvents).slice(0,1)} onSelect={setDetail}/><EmptyState title="尚無行程">空白狀態保留清楚的下一步。</EmptyState></section>
-          <section className="section-space"><SectionHeading title="動態" meta="MOTION"/><p>按壓 120ms，頁面進入 320ms；微圓角彈窗進場 360ms、退場 220ms。保留原生捲動，減少動態設定下立即切換。</p><p className="secondary">色彩與間距使用共用 token；按鈕、標題、行程列與對話框跨頁共用。</p></section>
+          <section className="section-space"><SectionHeading title="元件與狀態" meta="COMPONENTS"/><SystemExamples/><ControlStates onPreview={()=>setNotice('按鈕狀態示例已回應')}/><div className="spec-buttons"><button className="button button-primary" onClick={() => setNotice('操作已回應')}>主要操作 <ArrowRight size={16}/></button><button className="button" onClick={() => setDetail(dailyItems[0] || { id:'sample',title:'微積分', date:today, start:'09:10',end:'10:00',room:'MAF201',kind:'課程',description:'設計系統的示範資料。' })}>查看詳情</button><button className="button" disabled>不可操作</button></div><AgendaList items={agenda(DEMO_TODAY, calendarEvents).slice(0,1)} onSelect={setDetail}/><EmptyState title="尚無行程">空白狀態保留清楚的下一步。</EmptyState></section>
+          <section className="section-space"><SectionHeading title="動態" meta="MOTION"/><MotionSpec/><p className="secondary">色彩與間距使用共用 token；按鈕、標題、行程列與對話框跨頁共用。</p></section>
         </>}
       </main>
       <nav className="bottom-nav" data-active={view} aria-label="主要分頁">{navigation.map(n => <button key={n.id} className={`nav-tab ${view === n.id ? 'active' : ''}`} aria-current={view === n.id ? 'page' : undefined} onClick={() => go(n.id)}><span>{n.label}</span></button>)}</nav>

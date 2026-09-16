@@ -28,6 +28,12 @@ async page=>{
  await page.evaluate(()=>document.documentElement.style.setProperty('--accent','#ffbd59'));
  if(await page.locator('.course-block strong').first().evaluate(el=>getComputedStyle(el).color)!=='rgb(170, 102, 153)')throw Error('Explicit color lost');
  await page.locator('.course-block').first().click();await page.getByRole('checkbox',{name:'跟隨主題'}).check();await page.getByRole('button',{name:'儲存課程',exact:true}).click();
- await page.screenshot({path:'output/course-theme.png'});
+ await page.locator('dialog').waitFor({state:'hidden'});
+ if(await page.getByText('點課程看詳情',{exact:true}).count())throw Error('Old hint retained');
+ const add=page.getByRole('button',{name:'新增課程',exact:true});
+ if((await add.textContent()).trim())throw Error('Add course not icon only');
+ await add.click();await page.getByRole('dialog').getByRole('button',{name:'新增課程',exact:true}).waitFor();
+ await page.getByRole('button',{name:'關閉',exact:true}).click();await page.locator('dialog').waitFor({state:'hidden'});
+ await page.setViewportSize({width:399,height:799});await page.screenshot({path:'output/timetable-clean.png'});
  return {themeSwitch:true,notePreservesDefault:true,customColorPreserved:true,restoreDefault:true,requests};
 }
