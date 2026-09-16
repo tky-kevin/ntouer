@@ -408,3 +408,9 @@ progress:not([value]) { background:repeating-linear-gradient(110deg,var(--accent
 progress:not([value])::-webkit-progress-bar { background:transparent; }
 @keyframes signal-scan { to { background-position:38px 0; } }
 .error-diagnostics { margin:20px 0; font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
+
+.countdown-modal[open] { display:flex; flex-direction:column; overflow:hidden; }
+.countdown-modal .modal-heading, .countdown-modal .modal-footer { flex:none; }
+.countdown-modal .modal-scroll-content { min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; }
+.countdown-modal .modal-scroll-content > .secondary { margin:0; }
+.countdown-modal .modal-footer { background:var(--surface); padding-top:16px; }

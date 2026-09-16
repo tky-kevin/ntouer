@@ -13,14 +13,14 @@ export function AuthRequired({onLogin}:{onLogin:()=>void}) {
 export function AgendaList({ items, onSelect }: { items: AgendaItem[]; onSelect: (item: AgendaItem) => void }) {
   return items.length ? <div className="agenda-list">{items.map(item => <button className="agenda-row" key={item.id} onClick={() => onSelect(item)} aria-label={`${item.start || '全天'} ${item.title}，查看詳情`}><span className="agenda-time">{item.start || '全天'}{item.end && <small>{item.end}</small>}</span><span className="agenda-info"><span className="item-title">{item.title}</span><span className="secondary">{item.room}</span></span><span className="agenda-kind">{item.kind}</span><ArrowUpRight size={18} strokeWidth={1.4}/></button>)}</div> : <EmptyState title="這天沒有行程">留點時間給自己，或安排一件想做的事。</EmptyState>;
 }
-type ModalProps = { title: string; children: ReactNode; onClose: () => void; exiting?: boolean; onExited?: () => void };
+type ModalProps = { className?: string; title: string; children: ReactNode; onClose: () => void; exiting?: boolean; onExited?: () => void };
 // Preserve outgoing content until its exit finishes, including form submissions and navigation.
 export function ModalPresence({children}:{children:ReactElement<ModalProps>|false|null}) {
   const [last,setLast]=useState(children);
   useLayoutEffect(()=>{if(children) setLast(children);},[children]);
   return children || (last ? cloneElement(last,{exiting:true,onExited:()=>setLast(null)}) : null);
 }
-export function Modal({ title, children, onClose, exiting=false, onExited }: ModalProps) {
+export function Modal({ className='', title, children, onClose, exiting=false, onExited }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId=useId();
   const interrupted=useRef<{opacity:string;transform:string}|null>(null);
@@ -43,5 +43,5 @@ export function Modal({ title, children, onClose, exiting=false, onExited }: Mod
     reduced.addEventListener('change',motionChanged);
     return ()=>{active=false;interrupted.current={opacity:getComputedStyle(d).opacity,transform:getComputedStyle(d).transform};reduced.removeEventListener('change',motionChanged);animation.cancel();};
   },[exiting]);
-  return <dialog ref={ref} className="modal" data-exiting={exiting} inert={exiting} onCancel={event=>{event.preventDefault();if(!exiting)onClose();}} onClick={event => { if (!exiting && event.target === ref.current) { const r = ref.current.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) onClose(); } }} aria-labelledby={titleId}><div className="modal-heading"><h2 id={titleId}>{title}</h2><button className="icon-button" onClick={onClose} aria-label="關閉"><X size={22}/></button></div>{children}</dialog>;
+  return <dialog ref={ref} className={`modal ${className}`} data-exiting={exiting} inert={exiting} onCancel={event=>{event.preventDefault();if(!exiting)onClose();}} onClick={event => { if (!exiting && event.target === ref.current) { const r = ref.current.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) onClose(); } }} aria-labelledby={titleId}><div className="modal-heading"><h2 id={titleId}>{title}</h2><button className="icon-button" onClick={onClose} aria-label="關閉"><X size={22}/></button></div>{children}</dialog>;
 }
