@@ -452,3 +452,8 @@ progress:not([value])::-webkit-progress-bar { background:transparent; }
 .bottom-nav.navigation-example::before { bottom:10px; }
 
 .timetable-options > button { margin-left:auto; }
+
+.timetable-controls .date-controls { margin-left:0; flex-shrink:0; }
+.timetable-term-controls { margin-left:auto; display:flex; align-items:center; gap:4px; }
+.timetable-controls .icon-button,.timetable-controls .text-button,.timetable-controls select { height:44px; min-height:44px; }
+.timetable-controls .text-button { white-space:nowrap; padding-inline:6px; }
