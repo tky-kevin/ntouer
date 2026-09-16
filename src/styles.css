@@ -434,9 +434,12 @@ progress:not([value])::-webkit-progress-bar { background:transparent; }
 .calendar-category-editor input:not([type=color]) { min-width:0; width:100%; }
 .calendar-date-cell { display:grid; place-items:center; text-align:center; padding:2px; }
 .calendar-date-cell > span { display:grid; place-items:center; width:26px; height:26px; border-radius:2px; }
-.calendar-date-cell.is-today > span,.week-time-heading .is-today strong { background:var(--accent); color:var(--on-accent); }
+.calendar-date-cell.is-today { background:var(--accent); color:var(--on-accent); }
+.calendar-date-cell.is-today > span { color:var(--on-accent); }
+.week-time-heading > span.is-today { background:var(--accent); color:var(--on-accent); }
+.week-time-heading > span.is-today strong { color:var(--on-accent); }
 .calendar-date-cell.is-selected { box-shadow:none; }
-.calendar-date-cell.is-selected > span { outline:1px solid var(--accent); outline-offset:1px; }
+.calendar-date-cell.is-selected > span { outline:none; }
 .week-time-heading strong { display:grid; place-items:center; width:26px; height:26px; margin:4px auto 0; border-radius:2px; }
 
 .calendar-date-cell.is-today:enabled:hover:not(:disabled) > span { color:var(--on-accent); }
