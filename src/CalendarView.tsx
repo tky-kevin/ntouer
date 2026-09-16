@@ -1,6 +1,6 @@
 import {useSurfaceMotion} from './design-system/interaction';
 import { WeekTimeline } from './WeekTimeline';
-import { useState } from 'react';
+import {usePageState} from './lib/page-state';
 import { ChevronLeft, ChevronRight, Plus, SlidersHorizontal } from 'lucide-react';
 import type { AcademicSnapshot, CampusEvent } from '../packages/contracts/index';
 import { shiftDate, shiftMonth, weekStart, agendaFor, type AgendaItem } from './lib/model';
@@ -12,9 +12,9 @@ export function CalendarView({ snapshot, events, today, date, onDate, onSelect, 
   snapshot: AcademicSnapshot; events: CampusEvent[]; today: string; date: string;
   onDate: (date: string) => void; onSelect: (item: AgendaItem) => void;
 }) {
-  const [mode, setMode] = useState<Mode>('月');
-  const [filters,setFilters]=useState(false);
-  const [hidden, setHidden] = useState<string[]>([]);
+  const [mode, setMode] = usePageState<Mode>('calendar.mode','月',v=>['時間表','週','月'].includes(String(v)));
+  const [filters,setFilters]=usePageState<boolean>('calendar.filters',false);
+  const [hidden, setHidden] = usePageState<string[]>('calendar.hidden',[],v=>Array.isArray(v)&&v.every(k=>calendarKinds.includes(k)));
   const motion=useSurfaceMotion<HTMLElement>(`${mode}:${date}`);
   const month = date.slice(0,7);
   const days = mode === '週' ? Array.from({ length: 7 }, (_,i) => shiftDate(weekStart(date), i)) : calendarDays(month);

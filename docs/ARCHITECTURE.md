@@ -78,3 +78,5 @@ Provider 細節集中在 adapter 或 runtime，UI 只接觸乾淨 API。OCR、�
 前端錯誤翻譯在 `src/lib/error-message.ts`，HTTP client 僅保存狀態與追蹤識別；API 追加可選 `diagnosticCode`，不改既有穩定錯誤碼或 runtime 相依。刪除本機資料由 IndexedDB 邊界處理，離線登出待辦不包含憑證，啟動時先處理撤銷再探索登入狀態。帳密備援維持不可匯出 AES 金鑰，未引入 PIN 或新儲存格式。
 
 啟動僅探索 session，不抓資料。使用者操作後的登入／解鎖均以同步 ref guard 阻止重入；同步 401 至多觸發一次使用者授權的儲存帳密重登，重登後的同步不再遞迴恢復。429 停止剩餘項目，同批其他失敗集中一則 ErrorDialogs 並保留每個 requestId。登入 IP／帳號限流與同步鎖各有 diagnosticCode，後端限流閾值不放寬。瀏覽器回歸脚本見 scripts/verify-session-browser.js（Playwright CLI run-code --filename），使用假 transport 和合成加密帳密，不呼叫校方。
+
+分頁 UI 偏好由 `src/lib/page-state.tsx` 與 `src/platform/view-state.ts` 分開 React／儲存邊界，使用獨立 v1 sessionStorage 命名空間與工作區 key；不改既有 IndexedDB 或備份格式。資料讀完才建立頁面狀態，啟動即使目前 owner 同為 local 仍從 IndexedDB 載入。核心假期判斷為純函式，瀏覽器恢復／捲動／刪除以合成資料驗證；沒有新增 backend 或 runtime 耦合。

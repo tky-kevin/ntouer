@@ -1,3 +1,4 @@
+import {useElementScroll} from './lib/page-state';
 import type { AgendaItem } from './lib/model';
 import { durationLabel, timedDay, weekSegments } from './lib/calendar';
 export function WeekTimeline({
@@ -11,12 +12,13 @@ export function WeekTimeline({
   today: string;
   onSelect: (item: AgendaItem) => void;
 }) {
+  const scroll=useElementScroll("calendar.timeline");
   const allDay = weekSegments(
     items.filter((item) => !item.start),
     days[0],
   );
   return (
-    <div className="week-timeline">
+    <div ref={scroll} className="week-timeline">
       <div className="week-time-heading">
         <span>時間</span>
         {days.map((day, i) => (

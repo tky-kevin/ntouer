@@ -1,3 +1,4 @@
+import {usePageState,usePageScroll,validDate,validTerm} from './lib/page-state';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BookOpen, CalendarDays, Check, Home, LayoutGrid, Palette, Plus, RefreshCw, Settings2 } from 'lucide-react';
 import type { AcademicSnapshot, TimetableData } from '../packages/contracts/index';
@@ -29,25 +30,24 @@ function savedPreferences(): { theme: Theme; custom: CustomPalette; countdowns: 
   try { const s = JSON.parse(platform.preferences.get('ntouer.preferences.v1') || '{}'); return { theme: s.theme === 'custom' || themes.some(t => t.id === s.theme) ? s.theme : 'harbor', custom: readCustom(s.custom), countdowns: Array.isArray(s.countdowns) ? [...new Set<string>(s.countdowns.filter((id: unknown) => typeof id === 'string' && id.length < 100))] : ['midterm','add-drop'], primary: typeof s.primary === 'string' ? s.primary : 'midterm', shortcuts: Array.isArray(s.shortcuts) ? [...new Set<Shortcut>(s.shortcuts.filter((id: unknown) => shortcuts.some(s => s.id === id)))].slice(0, 4) : ['grades', 'timetable', 'calendar'] }; }
   catch { return { theme: 'harbor', custom: {...defaultCustom}, countdowns: ['midterm','add-drop'], primary: 'midterm', shortcuts: ['grades', 'timetable', 'calendar'] }; }
 }
-const initialPrefs = savedPreferences();
 const dateLabel = (value: string) => new Intl.DateTimeFormat('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' }).format(parseDate(value));
 
 export function App({ onDeleteLocal, onLogin, onViewChange, syncProgress=0, pendingSections=[], initializing=false, snapshot, onLogout, onRefresh, syncing, syncError, operation = 'snapshot', authenticated = false, rawSnapshot, workspace, onWorkspaceChange, loadTimetable }: { onDeleteLocal:()=>Promise<void>; onLogin:()=>void; onViewChange:(view:string)=>void; syncProgress?:number; pendingSections?:SyncSection[]; initializing?:boolean; loadTimetable:(term:string,signal?:AbortSignal)=>Promise<TimetableData>; rawSnapshot: AcademicSnapshot; workspace: Workspace; onWorkspaceChange: (workspace: Workspace) => Promise<void>; snapshot: AcademicSnapshot; onLogout: () => Promise<void>; onRefresh: () => void; syncing: boolean; syncError: string; operation?: Operation; authenticated?: boolean }) {
+  const [initialPrefs]=useState(savedPreferences);
   const reportError=useErrorDialog();
   const [deleting,setDeleting]=useState(false),[confirmDelete,setConfirmDelete]=useState(false);
   const { calendarEvents, courses, gradeTerms, referenceDate: DEMO_TODAY } = snapshot;
   const demo = snapshot.source === 'demo';
   const agenda = (date: string, events: typeof calendarEvents) => agendaFor(date, events, courses, snapshot.term, snapshot.calendar?.excludedDates);
-  const [view, setView] = useState<View>('home');
+  const [view, setView] = usePageState<View>('view','home',v=>['home','grades','timetable','calendar','system'].includes(String(v)));
   const [theme, setTheme] = useState<Theme>(initialPrefs.theme);
   const [custom, setCustom] = useState<CustomPalette>(initialPrefs.custom);
   const saveCustom = (palette: CustomPalette) => {setCustom(palette);setTheme('custom');setNotice('已套用自訂配色');};
-  const [today, setToday] = useState(DEMO_TODAY);
+  const [today, setToday] = usePageState('home.date',DEMO_TODAY,validDate);
   const events = calendarEvents;
-  useEffect(() => { setToday(DEMO_TODAY); }, [DEMO_TODAY]);
-  const [selectedDate, setSelectedDate] = useState(DEMO_TODAY);
-  const [term, setTerm] = useState(Object.keys(gradeTerms)[0] || '');
-  useEffect(() => { if (!gradeTerms[term]) setTerm(Object.keys(gradeTerms)[0] || ''); }, [gradeTerms, term]);
+  const [selectedDate, setSelectedDate] = usePageState('calendar.date',DEMO_TODAY,validDate);
+  const [term, setTerm] = usePageState('grades.term',Object.keys(gradeTerms)[0] || '',validTerm);
+  useEffect(() => { if (Object.keys(gradeTerms).length && !gradeTerms[term]) setTerm(Object.keys(gradeTerms)[0] || ''); }, [gradeTerms, term]);
   const [countdownId, setCountdownId] = useState(initialPrefs.primary);
   const [countdownIds,setCountdownIds]=useState(initialPrefs.countdowns.some(id => calendarEvents.some(e => e.id === id)) ? initialPrefs.countdowns : calendarEvents.filter(e => e.date >= DEMO_TODAY).slice(0,2).map(e => e.id));
   const initializedCountdowns=useRef(calendarEvents.length>0);
@@ -73,7 +73,9 @@ export function App({ onDeleteLocal, onLogin, onViewChange, syncProgress=0, pend
   useEffect(() => { const root=document.documentElement; root.dataset.theme = theme; for(const [key,value] of Object.entries(customTokens(custom))) {const property=key==='color-scheme'?key:`--${key}`;if(theme==='custom')root.style.setProperty(property,value);else root.style.removeProperty(property);} document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim()); }, [theme, custom]);
   useEffect(() => { try { platform.preferences.set('ntouer.preferences.v1', JSON.stringify({ theme, custom, countdowns: countdownIds, primary: countdownId, shortcuts: selectedShortcuts })); setStorageFailed(false); } catch { setStorageFailed(true); } }, [theme, custom, countdownIds, countdownId, selectedShortcuts]);
   useEffect(() => { if (!notice) return; const id = window.setTimeout(() => setNotice(''), 2600); return () => clearTimeout(id); }, [notice]);
-  function go(next: View) { setView(next); onViewChange(next); setDialog(null); setDetail(null); window.scrollTo({ top: 0, behavior: 'instant' }); }
+  const captureScroll=usePageScroll(view,!initializing);
+  useEffect(()=>onViewChange(view),[view,onViewChange]);
+  function go(next: View) { if(next!==view)captureScroll(); setView(next); onViewChange(next); setDialog(null); setDetail(null); }
   function chooseDay(day: string) { setSelectedDate(day); }
   function editShortcuts() { setDraftShortcuts([...selectedShortcuts]); setDialog('shortcuts'); }
   function changeDemoDate(day: string) { if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < '2026-01-01' || day > '2027-12-31') return; setToday(day); chooseDay(day); }

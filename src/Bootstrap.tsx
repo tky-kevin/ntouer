@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createApiClient, ApiClientError } from "../packages/api-client";
 import type { AcademicSnapshot, SyncSection } from "../packages/contracts";
+import { writeView, VIEW_PREFIX } from "./platform/view-state";
+import { PageStateScope } from "./lib/page-state";
 import { App } from "./App";
 import { Modal, ModalPresence } from "./design-system/components";
 import { ErrorDialogs, useErrorDialog } from "./design-system/Errors";
@@ -75,9 +77,9 @@ function WorkspaceApp() {
       setData(next);
     }
   }
-  async function adopt(owner: string) {
+  async function adopt(owner: string, fromStorage = false) {
     const w =
-      owner === current.current.owner
+      owner === current.current.owner && !fromStorage
         ? current.current
         : (await readLocal<Workspace>(`workspace:${owner}`)) ||
           emptyWorkspace(owner);
@@ -177,7 +179,7 @@ function WorkspaceApp() {
       try {
         const owner = (await readLocal<string>("active-owner")) || "local";
         if (!active) return;
-        await adopt(owner);
+        await adopt(owner,true);
         setSaved(await credentialMode());
       } catch {
         report("無法讀取本機資料。");
@@ -233,6 +235,7 @@ function WorkspaceApp() {
         throw Error("登入狀態無法確認，請重試");
       const guest =
         current.current.owner === "local" ? current.current : undefined;
+      writeView(VIEW_PREFIX+session.profileId+":view",view.current);
       await adopt(session.profileId);
       if (guest) {
         const w = current.current;
@@ -339,7 +342,8 @@ function WorkspaceApp() {
   }
   return (
     <>
-      <App
+      {!ready && <div className="primary-loading" role="status"><p>讀取本機資料…</p><progress aria-label="讀取本機資料"/></div>}
+      {ready && <PageStateScope key={workspace.owner} owner={workspace.owner}><App
         snapshot={visibleSnapshot(workspace, data)}
         rawSnapshot={data}
         workspace={workspace}
@@ -369,7 +373,7 @@ function WorkspaceApp() {
         syncProgress={progress}
         pendingSections={waiting}
         initializing={!ready}
-      />
+      /></PageStateScope>}
       <ModalPresence>
         {login && (
           <Modal title="登入教務帳號" onClose={() => setLogin(false)}>

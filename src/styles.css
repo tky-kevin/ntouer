@@ -414,3 +414,9 @@ progress:not([value])::-webkit-progress-bar { background:transparent; }
 .countdown-modal .modal-scroll-content { min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; }
 .countdown-modal .modal-scroll-content > .secondary { margin:0; }
 .countdown-modal .modal-footer { background:var(--surface); padding-top:16px; }
+
+.week-label.is-holiday { color:var(--muted); }
+.holiday-column { z-index:1; min-width:0; margin:2px; padding:14px 3px; display:flex; flex-direction:column; align-items:center; gap:12px; color:var(--muted); text-align:center; background:repeating-linear-gradient(135deg,transparent 0 8px,color-mix(in srgb,var(--muted) 8%,transparent) 8px 10px); border:1px dashed var(--line); border-radius:var(--radius-control); overflow-wrap:anywhere; }
+.holiday-column strong { font-size:11px; line-height:1.7; font-weight:400; }
+.holiday-column > span { font-size:10px; }
+.holiday-badge { background:var(--surface); padding:2px 3px; white-space:nowrap; }

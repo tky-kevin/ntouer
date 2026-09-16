@@ -1,3 +1,4 @@
+import {clearViewState} from './view-state.ts';
 let connection: Promise<IDBDatabase> | undefined;
 function database() {
   return (connection ??= new Promise<IDBDatabase>((resolve, reject) => {
@@ -59,5 +60,6 @@ export async function clearLocalData() {
     tx.objectStore('records').clear();
     tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error); tx.onabort=()=>reject(tx.error);
   });
+  clearViewState();
   for(const key of ['ntouer.preferences.v1','ntouer.storage.version']) localStorage.removeItem(key);
 }

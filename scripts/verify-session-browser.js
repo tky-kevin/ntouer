@@ -28,9 +28,11 @@ async page=>{
  await new Promise(resolve=>{const tx=db.transaction('records','readwrite');tx.objectStore('records').put({mode:'local',key,iv,encrypted},'credentials');tx.oncomplete=resolve;});db.close();
  });
  calls.length=0;await page.reload();await page.waitForTimeout(350);if(calls.some(x=>x!=='auth/session'))throw Error('Reload synced');
+ await page.evaluate(()=>localStorage.setItem('ntouer.preferences.v1',JSON.stringify({...JSON.parse(localStorage.getItem('ntouer.preferences.v1')||'{}'),theme:'amber'})));
  calls.length=0;await page.getByRole('button',{name:'更新資料',exact:true}).evaluate(el=>{el.click();el.click();});
  await page.waitForTimeout(800);await page.locator('.sync-percent').waitFor({state:'hidden'});await page.locator('dialog').waitFor({state:'hidden'});
  if(calls.filter(x=>x==='auth/login').length!==1||!calls.includes('sync?section=courses'))throw Error('Saved login failed '+calls);
+ if(await page.evaluate(()=>document.documentElement.dataset.theme)!=='amber')throw Error('Owner change lost preferences');
  const savedLogin=[...calls];
  calls.length=0;await page.reload();await page.waitForTimeout(350);if(calls.some(x=>x!=='auth/session'))throw Error('Authenticated reload synced '+calls);
  mode='expire';calls.length=0;await page.getByRole('button',{name:'更新資料',exact:true}).click();await page.waitForTimeout(800);await page.locator('.sync-percent').waitFor({state:'hidden'});await page.locator('dialog').waitFor({state:'hidden'});
