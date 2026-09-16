@@ -57,3 +57,18 @@ test('shared scheduled job writes monitor state and prunes expired sessions', as
   assert.equal(await runtime.sessions!.get('old',-1),null);
 });
 
+
+test('new same-account session atomically retires the old token without affecting another account',async()=>{
+ const store=memorySessions(),secret=Buffer.alloc(32,7).toString('base64');
+ const payload={username:'SYNTHETIC',cookies:await new CookieJar().serialize()};
+ const old=await createSession(store,secret,payload);
+ const other=await createSession(store,secret,{...payload,username:'OTHER'});
+ const replacement=await createSession(store,secret,payload);
+ assert.equal(await getSession(store,secret,old.token),null);
+ assert.ok(await getSession(store,secret,replacement.token));
+ assert.ok(await getSession(store,secret,other.token));
+ await store.update(await hash(old.token),'late write');
+ assert.equal(await getSession(store,secret,old.token),null);
+ const lastTwo=await Promise.all([createSession(store,secret,payload),createSession(store,secret,payload)]);
+ assert.equal((await Promise.all(lastTwo.map(s=>getSession(store,secret,s.token)))).filter(Boolean).length,1);
+});

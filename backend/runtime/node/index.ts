@@ -2,8 +2,9 @@ import type { Runtime, SessionStore } from '../ports.ts';
 import type { MonitorState } from '../../monitoring/health.ts';
 
 export function memorySessions(): SessionStore {
-  const rows = new Map<string, { payload: string; expires: number; busy: number }>();
+  const rows = new Map<string, { payload: string; expires: number; busy: number; account?:string }>();
   return {
+    async replaceAccount(account,hash,payload,expires) { for(const [id,row] of rows)if(row.account===account)rows.delete(id);rows.set(hash,{payload,expires,busy:0,account}); },
     async insert(hash, payload, expires) { if (rows.has(hash)) throw new Error('Duplicate session'); rows.set(hash, { payload, expires, busy: 0 }); },
     async get(hash, now) { const row = rows.get(hash); return row && row.expires > now ? { payload: row.payload, expiresAt: row.expires } : null; },
     async delete(hash) { rows.delete(hash); },

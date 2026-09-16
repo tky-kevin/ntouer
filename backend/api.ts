@@ -1,8 +1,9 @@
+import { loadCalendar } from './adapters/calendar.ts';
 import type { ApiErrorCode } from '../packages/contracts/index.ts';
 import { demoAdapter } from './adapters/academic.ts';
 import { AisSession, ProtocolError, readLimited } from './adapters/ntou/http.ts';
 import { login } from './adapters/ntou/login.ts';
-import { academicSnapshot, academicTimetable } from './adapters/ntou/academic.ts';
+import { academicSnapshot, academicTimetable, academicPart } from './adapters/ntou/academic.ts';
 import { createSession, deleteSession, expiredCookie, getSession, hash, readToken, seal } from './auth/session.ts';
 import type { Runtime } from './runtime/ports.ts';
 import type { MonitorState } from './monitoring/health.ts';
@@ -42,6 +43,18 @@ export async function handleRequest(request: Request, env: Runtime, context: { c
           stale, authenticatedProtocol: 'on_demand', notificationsConfigured: Boolean(env.DISCORD_WEBHOOK_URL),
         });
       }
+      case '/api/v1/calendar': {
+        const term=url.searchParams.get('term');
+        if(!term||!/^\d{3}-[1-4]$/.test(term))return error('INVALID_REQUEST','請選擇有效學期',400);
+        const calendar=await loadCalendar(term);
+        if(!calendar)return error('UPSTREAM_UNAVAILABLE','目前無法取得這個學期的校曆',503);
+        return json({section:'calendar',calendarEvents:calendar.events,calendar:{status:'available',delivery:calendar.delivery,sourceUrl:calendar.sourceUrl,checkedAt:calendar.checkedAt,excludedDates:calendar.excludedDates},term:{id:term,start:calendar.start,end:calendar.end}});
+      }
+      case '/api/v1/auth/session': {
+        const token=readToken(request);
+        const stored=token&&env.sessions&&env.SESSION_ENCRYPTION_KEY?await getSession(env.sessions,env.SESSION_ENCRYPTION_KEY,token):null;
+        return json({authenticated:!!stored,profileId:stored?await hash(stored.username.toUpperCase()):undefined,sessionExpiresAt:stored?new Date(stored.expiresAt*1000).toISOString():undefined});
+      }
       case '/api/v1/demo': return json(await demoAdapter.snapshot());
       case '/api/v1/auth/login': {
         if (!env.sessions || !env.solveCaptcha || !env.SESSION_ENCRYPTION_KEY || !env.LOGIN_LIMITER) return error('UPSTREAM_NOT_CONFIGURED', '登入服務尚未設定', 503);
@@ -62,8 +75,11 @@ export async function handleRequest(request: Request, env: Runtime, context: { c
         const token = readToken(request); if (token && env.sessions) await deleteSession(env.sessions, token);
         headers.set('Set-Cookie', expiredCookie); return json({ authenticated: false });
       }
+      case '/api/v1/sync':
       case '/api/v1/timetable':
       case '/api/v1/snapshot': {
+        const section=url.searchParams.get('section');
+        if(url.pathname.endsWith('/sync')&&!['courses','grades'].includes(section||''))return error('INVALID_REQUEST','同步項目不符',400);
         const term=url.searchParams.get('term');
         if(url.pathname.endsWith('/timetable')&&(!term||!/^\d{3}-[1-4]$/.test(term)))return error('INVALID_REQUEST','請選擇有效學期',400);
         const token = readToken(request);
@@ -77,7 +93,8 @@ export async function handleRequest(request: Request, env: Runtime, context: { c
         if (!lock) return error('RATE_LIMITED', '資料正在同步，請稍後重試', 429);
         const ais = new AisSession(fetch, stored.cookies);
         try {
-          const snapshot = url.pathname.endsWith('/timetable') ? await academicTimetable(ais,term!,requestId) : await academicSnapshot(ais, stored.username, requestId);
+          const snapshot = url.pathname.endsWith('/sync') ? {...await academicPart(ais,stored.username,section as 'courses'|'grades',requestId),section} : url.pathname.endsWith('/timetable') ? await academicTimetable(ais,term!,requestId) : await academicSnapshot(ais, stored.username, requestId);
+          if(!await env.sessions.get(tokenHash,Math.floor(Date.now()/1000)))return error('UNAUTHORIZED','此帳號已在其他裝置登入，請重新登入',401);
           await env.sessions.update(tokenHash, await seal({ username: stored.username, cookies: await ais.jar.serialize() }, env.SESSION_ENCRYPTION_KEY));
           return json(url.pathname.endsWith('/timetable')?snapshot:{ ...snapshot, profileId: await hash(stored.username.toUpperCase()), sessionExpiresAt: new Date(stored.expiresAt * 1000).toISOString() });
         } catch (failure) {

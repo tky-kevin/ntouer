@@ -1,3 +1,7 @@
+import {memorySessions} from './runtime/node/index.ts';
+import {createSession,getSession} from './auth/session.ts';
+import {CookieJar} from 'tough-cookie';
+import {readFileSync} from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handleRequest } from './api.ts';
@@ -58,4 +62,26 @@ test('API client preserves error request ID for support without exposing respons
 test('timetable API rejects invalid semester before transport and requires an authenticated session',async()=>{
  const invalid=await handleRequest(new Request('https://api.example/api/v1/timetable?term=114-5'),{...env,DATA_SOURCE:'ntou'});assert.equal(invalid.status,400);
  const denied=await handleRequest(new Request('https://api.example/api/v1/timetable?term=114-1'),{...env,DATA_SOURCE:'ntou'});assert.equal(denied.status,401);
+});
+
+test('anonymous session discovery is public while school sections require login',async()=>{
+ const real={...env,DATA_SOURCE:'ntou'};
+ const r=await handleRequest(new Request('https://api.example/api/v1/auth/session'),real);
+ assert.equal(r.status,200);assert.equal((await r.json() as {data:{authenticated:boolean}}).data.authenticated,false);
+ for(const section of ['courses','grades'])assert.equal((await handleRequest(new Request('https://api.example/api/v1/sync?section='+section),real)).status,401);
+ assert.equal((await handleRequest(new Request('https://api.example/api/v1/calendar?term=invalid'),real)).status,400);
+});
+
+test('invalid login cannot revoke an existing account session',async(t)=>{
+ const sessions=memorySessions(),secret=Buffer.alloc(32,7).toString('base64');
+ const previous=await createSession(sessions,secret,{username:'SYNTHETIC',cookies:await new CookieJar().serialize()});
+ const fixture=readFileSync('backend/fixtures/ntou-login.html','utf8');
+ t.mock.method(globalThis,'fetch',async(input:RequestInfo|URL,init?:RequestInit)=>{
+  const path=new URL(String(input)).pathname;
+  if(path==='/DefaultQ.aspx')return new Response("location.href='Default.aspx';",{headers:{'Content-Type':'text/html'}});
+  if(path.includes('Captcha'))return new Response('synthetic-image',{headers:{'Content-Type':'image/png'}});
+  return new Response(init?.method==='POST'?'<script>alert("Invalid login");</script>':fixture,{headers:{'Content-Type':'text/html'}});
+ });
+ const response=await handleRequest(new Request('https://api.example/api/v1/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'synthetic',password:'wrong'})}),{...env,DATA_SOURCE:'ntou',sessions,SESSION_ENCRYPTION_KEY:secret,solveCaptcha:async()=> 'AB12',LOGIN_LIMITER:{limit:async()=>({success:true})}});
+ assert.equal(response.status,401);assert.ok(await getSession(sessions,secret,previous.token));
 });

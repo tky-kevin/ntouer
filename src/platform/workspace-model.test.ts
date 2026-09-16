@@ -110,3 +110,10 @@ test('history adopts old workspace snapshots, preserves old terms and round trip
  assert.ok(w.timetables?.['115-1']);assert.ok(w.timetables?.['115-2']);const json=backupJSON(w,null);assert.equal(json.includes('sessionExpiresAt'),false);assert.deepEqual(parseBackup(json).workspace.timetables,JSON.parse(JSON.stringify(w.timetables)));
  const invalid=JSON.parse(json);invalid.workspace.timetables['115-1'].term.id='114-1';assert.throws(()=>parseBackup(JSON.stringify(invalid)));
 });
+
+test('local-only workspace backup is readable without school login',()=>{
+ const workspace=emptyWorkspace();
+ workspace.snapshot={source:'local',referenceDate:'2026-09-16',term:{id:'115-1',start:null,end:null},courses:[],gradeTerms:{},calendarEvents:[]};
+ const restored=parseBackup(backupJSON(workspace,null)).workspace;
+ assert.equal(restored.snapshot?.source,'local');assert.equal(restored.owner,'local');
+});

@@ -30,7 +30,7 @@ export function Modal({ title, children, onClose, exiting=false, onExited }: Mod
     if(reduced.matches || !d.animate) {if(exiting) exited.current?.();return;}
     // Start exit at the current visual state if the user dismisses during entry.
     const from=interrupted.current||{opacity:getComputedStyle(d).opacity,transform:getComputedStyle(d).transform};
-    const frames=exiting?[from,{opacity:0,transform:'translateY(10px) scale(.985)'}]:[{opacity:0,transform:'translateY(16px) scale(.98)'},{opacity:1,transform:'none'}];
+    const frames=exiting?[from,{opacity:0,transform:'translateY(36px) scale(.94)'}]:[{opacity:0,transform:'translateY(48px) scale(.94)'},{opacity:1,transform:'none'}];
     const animation=d.animate(frames,{duration,easing:exiting?'cubic-bezier(.4,0,1,1)':'cubic-bezier(.16,1,.3,1)',fill:'forwards'});
     let active=true;
     const finish=()=>{if(active&&exiting) exited.current?.();};

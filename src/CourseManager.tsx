@@ -1,3 +1,4 @@
+import {ErrorNotice} from './design-system/Errors';
 import { useState, type FormEvent } from 'react';
 import type { AcademicSnapshot } from '../packages/contracts';
 import { courseKey, type Workspace } from './platform/workspace-model';
@@ -178,7 +179,7 @@ export function CourseManager({
         </button>
       </form>
       {busy && <progress aria-label="正在保存課表" />}
-      {error && <p role="alert">{error}</p>}
+      <ErrorNotice message={error}/>
     </>
   );
 }

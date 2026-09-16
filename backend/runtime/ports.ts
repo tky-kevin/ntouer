@@ -3,6 +3,7 @@ import type { MonitorEnvironment } from '../monitoring/health.ts';
 
 // Storage sees encrypted payloads and token hashes only. Lock acquisition must be atomic.
 export interface SessionStore {
+  replaceAccount(account: string, hash: string, payload: string, expiresAt: number): Promise<void>;
   insert(hash: string, payload: string, expiresAt: number): Promise<void>;
   get(hash: string, now: number): Promise<{ payload: string; expiresAt: number } | null>;
   delete(hash: string): Promise<void>;

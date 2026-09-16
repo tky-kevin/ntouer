@@ -72,3 +72,5 @@ Provider 細節集中在 adapter 或 runtime，UI 只接觸乾淨 API。OCR、�
 較大修改的 PR 用幾句話說明新增耦合放在哪裡、責任如何分配，以及核心測試如何隔離外部服務。有實際影響時才補充 Android／iOS 或 runtime 移植的取捨；不必逐項回答固定問卷，也不為這份提醒擴大修改範圍。
 
 本機資料的純模型／JSON 驗證在 `src/platform/workspace-model.ts`，IndexedDB 在 `local-db.ts`；教務快照與使用者覆寫分開，更新快照不清除備註、配色或自訂課程。帳密 vault 注入儲存及裝置保護能力，可用 fake adapter 與真實 Web Crypto 測試。WebAuthn／IndexedDB 僅在平台邊界；Android／iOS 後續替換此邊界，Cloudflare／Node 後端不新增依賴。
+
+分段同步使用 /api/v1/sync?section=courses|grades，以及公開 /api/v1/calendar?term=115-1。仍由 API client 取得乾淨部分 DTO；前端只負責排序、合併及保存，校方協定留在 adapter。每個受保護請求沿用 session 原子鎖，前端順序執行，切頁只改未開始項目的順序。session 狀態查詢不抓教務資料。SessionStore 新增 replaceAccount 原子取代，D1 batch 与 Node 記憶體實作一致；沒有引入部署平台相依到 UI。

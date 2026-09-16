@@ -4,7 +4,7 @@ export type CampusEvent = { id: string; title: string; date: string; endDate?: s
 export type Grade = { code?: string; title: string; credits: number; score: number | null; scoreLabel?: string; temporaryScore?: number | null; temporaryScoreLabel?: string; type: string };
 export type AcademicSnapshot = {
   profileId?: string;
-  source: 'demo' | 'ntou';
+  source: 'demo' | 'ntou' | 'local';
   referenceDate: string;
   term: { id: string; start: string | null; end: string | null };
   courses: Course[];
@@ -26,3 +26,6 @@ export type TimetableData = Pick<AcademicSnapshot, "term" | "courses" | "enrolle
 
 // Public explanatory link for the academic grading convention, not a fetch endpoint.
 export const GPA_SOURCE='https://academic.ntou.edu.tw/p/405-1005-19661,c3442.php?Lang=zh-tw';
+
+export type SyncSection = 'courses' | 'grades' | 'calendar';
+export type AcademicPart = Partial<AcademicSnapshot> & { section: SyncSection };

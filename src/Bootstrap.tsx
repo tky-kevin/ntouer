@@ -1,346 +1,409 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ApiClientError, createApiClient } from '../packages/api-client/index';
-import type { AcademicSnapshot } from '../packages/contracts/index';
-import { App } from './App';
-import { AsyncStatus, type Operation } from './design-system/AsyncStatus';
-import { readLocal, writeLocalEntries } from './platform/local-db';
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { createApiClient, ApiClientError } from "../packages/api-client";
+import type { AcademicSnapshot, SyncSection } from "../packages/contracts";
+import { App } from "./App";
+import { Modal, ModalPresence } from "./design-system/components";
+import { ErrorDialogs, useErrorDialog } from "./design-system/Errors";
+import { AsyncStatus, type Operation } from "./design-system/AsyncStatus";
+import { readLocal, writeLocalEntries } from "./platform/local-db";
 import {
-  cleanSnapshot, withSnapshot,
   emptyWorkspace,
   visibleSnapshot,
+  withSnapshot,
+  cleanSnapshot,
   type Workspace,
-} from './platform/workspace-model';
+} from "./platform/workspace-model";
 import {
   credentialMode,
   loadCredentials,
   saveCredentials,
   forgetCredentials,
-} from './platform/credentials';
-const api = createApiClient(import.meta.env.VITE_API_BASE_URL || '');
+} from "./platform/credentials";
+import { localSnapshot, mergePart, sectionForView } from "./lib/sync";
+const api = createApiClient(import.meta.env.VITE_API_BASE_URL || "");
 const describe = (e: unknown) =>
   e instanceof ApiClientError
-    ? `${e.message}${e.requestId ? `（查詢編號：${e.requestId}）` : ''}`
+    ? `${e.message}${e.requestId ? `（查詢編號：${e.requestId}）` : ""}`
     : e instanceof Error
       ? e.message
-      : '請確認網路連線後重試';
+      : "請確認網路連線後重試";
 export function Bootstrap() {
+  return (
+    <ErrorDialogs>
+      <WorkspaceApp />
+    </ErrorDialogs>
+  );
+}
+function WorkspaceApp() {
+  const report = useErrorDialog();
   const [workspace, setWorkspace] = useState<Workspace>(emptyWorkspace()),
     [ready, setReady] = useState(false),
-    [data, setData] = useState<AcademicSnapshot>();
-  const current = useRef(workspace);
+    [data, setData] = useState<AcademicSnapshot>(localSnapshot);
+  const current = useRef(workspace),
+    latest = useRef(data);
   current.current = workspace;
+  latest.current = data;
   const [login, setLogin] = useState(false),
     [busy, setBusy] = useState(false),
-    [operation, setOperation] = useState<Operation>('snapshot'),
+    [operation, setOperation] = useState<Operation>("snapshot"),
     [authenticated, setAuthenticated] = useState(false);
-  const [message, setMessage] = useState(''),
+  const controller = useRef<AbortController | null>(null);
+  const auth = useRef(false),
+    running = useRef(false),
+    view = useRef("home"),
+    generation = useRef(0);
+  const [progress, setProgress] = useState(0),
+    [waiting, setWaiting] = useState<SyncSection[]>([]),
     [remember, setRemember] = useState(false),
-    [saved, setSaved] = useState<'device' | 'local'>();
-  const generation = useRef(0);
+    [saved, setSaved] = useState<"device" | "local">();
+  const setAuth = (value: boolean) => {
+    auth.current = value;
+    setAuthenticated(value);
+  };
   async function persist(w: Workspace) {
     await writeLocalEntries([
       [`workspace:${w.owner}`, w],
-      ['active-owner', w.owner],
+      ["active-owner", w.owner],
     ]);
     current.current = w;
     setWorkspace(w);
+    if (w.snapshot) {
+      const next = {
+        ...w.snapshot,
+        sessionExpiresAt: auth.current
+          ? latest.current.sessionExpiresAt
+          : undefined,
+      };
+      latest.current = next;
+      setData(next);
+    }
+  }
+  async function adopt(owner: string) {
+    const w =
+      owner === current.current.owner
+        ? current.current
+        : (await readLocal<Workspace>(`workspace:${owner}`)) ||
+          emptyWorkspace(owner);
+    current.current = w;
+    setWorkspace(w);
+    const s = w.snapshot || localSnapshot();
+    latest.current = s;
+    setData(s);
+  }
+  async function refresh(allowAuth = auth.current) {
+    if (running.current) return;
+    running.current = true;
+    const control = new AbortController();
+    controller.current = control;
+    const run = ++generation.current;
+    setBusy(true);
+    setOperation("snapshot");
+    setProgress(0);
+    const pending: SyncSection[] = allowAuth
+      ? ["courses", "grades", "calendar"]
+      : ["calendar"];
+    setWaiting([...pending]);
+    let total = pending.length,
+      complete = 0;
+    try {
+      while (pending.length && run === generation.current) {
+        const preferred = sectionForView(view.current);
+        const index = pending.includes(preferred)
+          ? pending.indexOf(preferred)
+          : 0;
+        const section = pending[index];
+        try {
+          const part =
+            section === "calendar"
+              ? await api.getCalendar(latest.current.term.id, control.signal)
+              : await api.getPart(section, control.signal);
+          if (run !== generation.current) return;
+          if (part.profileId && part.profileId !== current.current.owner)
+            await adopt(part.profileId);
+          if (
+            section === "courses" &&
+            part.term?.id !== latest.current.term.id &&
+            !pending.includes("calendar")
+          ) {
+            pending.push("calendar");
+            total++;
+          }
+          const next = mergePart(latest.current, part);
+          latest.current = next;
+          setData(next);
+          const w =
+            section === "courses"
+              ? withSnapshot(current.current, next)
+              : { ...current.current, snapshot: cleanSnapshot(next) };
+          current.current = w;
+          setWorkspace(w);
+          try {
+            await persist(w);
+          } catch {
+            report("已取得資料，但無法保存於本機。");
+          }
+          complete++;
+          setProgress(Math.round((complete / total) * 100));
+        } catch (e) {
+          if (run !== generation.current) return;
+          if (e instanceof ApiClientError && e.code === "UNAUTHORIZED") {
+            setAuth(false);
+            report(
+              "教務登入已失效。已保留本機資料，需要更新時請登入教務帳號。",
+            );
+            pending.splice(
+              0,
+              pending.length,
+              ...pending.filter((x) => x === "calendar"),
+            );
+          } else report(describe(e));
+        }
+        const at = pending.indexOf(section);
+        if (at >= 0) pending.splice(at, 1);
+        setWaiting([...pending]);
+      }
+    } finally {
+      if (run === generation.current) {
+        running.current = false;
+        setBusy(false);
+        setWaiting([]);
+      }
+    }
   }
   useEffect(() => {
     let active = true;
     void (async () => {
       try {
-        const owner = (await readLocal<string>('active-owner')) || 'local';
-        const w =
-          (await readLocal<Workspace>(`workspace:${owner}`)) ||
-          emptyWorkspace(owner);
-        if (active) {
-          current.current = w;
-          setWorkspace(w);
-          setData(w.snapshot);
-          setSaved(await credentialMode());
-        }
+        const owner = (await readLocal<string>("active-owner")) || "local";
+        if (!active) return;
+        await adopt(owner);
+        setSaved(await credentialMode());
       } catch {
-        if (active) setMessage('無法讀取本機資料，請確認瀏覽器儲存權限。');
-      } finally {
-        if (active) setReady(true);
+        report("無法讀取本機資料。");
+      }
+      if (!active) return;
+      setReady(true);
+      const discovery = generation.current;
+      try {
+        const session = await api.session();
+        if (!active || discovery !== generation.current) return;
+        setAuth(session.authenticated);
+        if (session.profileId) await adopt(session.profileId);
+        if (session.sessionExpiresAt) {
+          latest.current = {
+            ...latest.current,
+            sessionExpiresAt: session.sessionExpiresAt,
+          };
+          setData(latest.current);
+        }
+        void refresh(session.authenticated);
+      } catch (e) {
+        if (active && discovery === generation.current) report(describe(e));
       }
     })();
     return () => {
       active = false;
     };
   }, []);
-  async function refresh() {
-    const run = ++generation.current;
-    setBusy(true);
-    setOperation('snapshot');
-    setMessage('');
-    try {
-      const result = await api.getSnapshot();
-      if (run !== generation.current) return;
-      const owner = result.profileId || current.current.owner;
-      const target =
-        owner === current.current.owner
-          ? current.current
-          : (await readLocal<Workspace>(`workspace:${owner}`)) ||
-            emptyWorkspace(owner);
-      if (run !== generation.current) return;
-      setData(result);
-      setAuthenticated(true);
-      setLogin(false);
-      const next = withSnapshot(target,result);
-      current.current = next;
-      setWorkspace(next);
-      try {
-        await persist(next);
-      } catch {
-        setMessage('已取得資料，但無法寫入本機；請匯出備份。');
-      }
-    } catch (e) {
-      if (run !== generation.current) return;
-      if (e instanceof ApiClientError && e.code === 'UNAUTHORIZED') {
-        setAuthenticated(false);
-        if (!current.current.snapshot) setLogin(true);
-        setMessage(
-          current.current.snapshot
-            ? '目前顯示本機資料；重新登入後可更新。'
-            : '',
-        );
-      } else setMessage(describe(e));
-    } finally {
-      if (run === generation.current) setBusy(false);
-    }
-  }
   useEffect(() => {
-    if (ready) void refresh();
-  }, [ready]);
-  useEffect(() => {
-    if (!data?.sessionExpiresAt) return;
+    if (!authenticated || !data.sessionExpiresAt) return;
     const timer = setTimeout(
-      () => {
-        setAuthenticated(false);
-        setMessage('登入已過期，本機資料仍可檢視。');
-      },
+      () => setAuth(false),
       Math.max(0, Date.parse(data.sessionExpiresAt) - Date.now()),
     );
     return () => clearTimeout(timer);
-  }, [data?.sessionExpiresAt]);
+  }, [authenticated, data.sessionExpiresAt]);
   async function signIn(username: string, password: string, fromSaved = false) {
-    if (busy) return;
+    if (running.current) {
+      if (auth.current) return;
+      controller.current?.abort();
+      generation.current++;
+      setWaiting([]);
+      running.current = false;
+    }
+    generation.current++;
+    running.current = true;
     setBusy(true);
-    setOperation('login');
-    setMessage('');
+    setOperation("login");
     try {
       await api.login(username, password);
-      const owner = btoa(
-        String.fromCharCode(
-          ...new Uint8Array(
-            await crypto.subtle.digest(
-              'SHA-256',
-              new TextEncoder().encode(username.toUpperCase()),
+      const session = await api.session();
+      if (!session.authenticated || !session.profileId)
+        throw Error("登入狀態無法確認，請重試");
+      const guest =
+        current.current.owner === "local" ? current.current : undefined;
+      await adopt(session.profileId);
+      if (guest) {
+        const w = current.current;
+        await persist({
+          ...w,
+          events: [
+            ...w.events,
+            ...guest.events.filter((e) => !w.events.some((x) => x.id === e.id)),
+          ],
+          courses: [
+            ...w.courses,
+            ...guest.courses.filter(
+              (c) => !w.courses.some((x) => x.id === c.id),
             ),
-          ),
-        ),
-      );
-      const w =
-        owner === current.current.owner
-          ? current.current
-          : (await readLocal<Workspace>(`workspace:${owner}`)) ||
-            emptyWorkspace(owner);
-      current.current = w;
-      setWorkspace(w);
-      setData(undefined);
-      setAuthenticated(true);
-      let saveWarning = '';
-      if (!fromSaved && remember) {
+          ],
+          edits: { ...guest.edits, ...w.edits },
+        });
+      }
+      setAuth(true);
+      latest.current = {
+        ...latest.current,
+        sessionExpiresAt: session.sessionExpiresAt,
+      };
+      setData(latest.current);
+      if (!fromSaved) {
         try {
-          setSaved(await saveCredentials(username, password));
+          if (remember) setSaved(await saveCredentials(username, password));
+          else {
+            await forgetCredentials();
+            setSaved(undefined);
+          }
         } catch (e) {
-          saveWarning = describe(e);
-        }
-      } else if (!fromSaved) {
-        try {
-          await forgetCredentials();
-          setSaved(undefined);
-        } catch {
-          saveWarning = '登入成功，但無法移除先前保存的帳密；請至設定重試。';
+          report(describe(e));
         }
       }
       setLogin(false);
+      running.current = false;
       setBusy(false);
-      await refresh();
-      if (saveWarning) setMessage(saveWarning);
+      await refresh(true);
     } catch (e) {
-      setMessage(describe(e));
+      report(describe(e));
+    } finally {
+      running.current = false;
       setBusy(false);
     }
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const values = new FormData(event.currentTarget);
-    await signIn(
-      String(values.get('username')).trim(),
-      String(values.get('password')),
-    );
+    const f = new FormData(event.currentTarget);
+    await signIn(String(f.get("username")).trim(), String(f.get("password")));
   }
   async function unlock() {
-    if (busy) return;
+    if (running.current && auth.current) return;
     setBusy(true);
-    setOperation('login');
-    setMessage('');
+    setOperation("login");
     try {
-      const credentials = await loadCredentials();
-      setBusy(false);
-      if (credentials) {
-        setRemember(true);
-        await signIn(credentials.username, credentials.password, true);
-      }
+      const c = await loadCredentials();
+      if (c) await signIn(c.username, c.password, true);
     } catch (e) {
-      setMessage(describe(e));
-      setBusy(false);
-    }
-  }
-  async function signOut() {
-    if (busy) return;
-    ++generation.current;
-    setBusy(true);
-    setOperation('logout');
-    try {
-      await api.logout();
-      setAuthenticated(false);
-      setLogin(true);
-      setSaved(await credentialMode());
-      setMessage('已登出；本機資料與自訂內容保留。');
-    } catch (e) {
-      setMessage(describe(e));
+      report(describe(e));
     } finally {
       setBusy(false);
     }
   }
-  if (!ready)
-    return (
-      <main className="page-content">
-        <AsyncStatus operation="snapshot" />
-      </main>
-    );
-  if (data && !login)
-    return (
+  async function signOut() {
+    if (running.current) return;
+    generation.current++;
+    running.current = true;
+    setBusy(true);
+    setOperation("logout");
+    try {
+      await api.logout();
+      setAuth(false);
+    } catch (e) {
+      report(describe(e));
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }
+  const requestLogin = () => setLogin(true);
+  return (
+    <>
       <App
         snapshot={visibleSnapshot(workspace, data)}
         rawSnapshot={data}
         workspace={workspace}
         onWorkspaceChange={persist}
-        loadTimetable={api.getTimetable}
+        loadTimetable={async (term, signal) => {
+          if (!auth.current) {
+            requestLogin();
+            throw new ApiClientError("UNAUTHORIZED", "請登入教務帳號");
+          }
+          return api.getTimetable(term, signal);
+        }}
         onLogout={signOut}
-        onRefresh={() => (authenticated ? void refresh() : setLogin(true))}
+        onRefresh={() =>
+          auth.current || view.current === "calendar" || view.current === "home"
+            ? void refresh()
+            : requestLogin()
+        }
         syncing={busy}
-        syncError={message}
+        syncError=""
         operation={operation}
         authenticated={authenticated}
+        onLogin={requestLogin}
+        onViewChange={(v) => {
+          view.current = v;
+        }}
+        syncProgress={progress}
+        pendingSections={waiting}
+        initializing={!ready}
       />
-    );
-  return (
-    <div className="app-shell">
-      <header className="app-header">
-        <h1>海大人</h1>
-      </header>
-      <main className="page-content">
-        <section className="login-panel">
-          <h2>登入教務系統</h2>
-          <form className="event-form" onSubmit={submit}>
-            <label className="field">
-              學號
-              <input
-                name="username"
-                autoComplete="username"
-                required
-                disabled={busy}
-              />
-            </label>
-            <label className="field">
-              密碼
-              <input
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                disabled={busy}
-              />
-            </label>
-            <label className="remember-credentials">
-              <input
-                type="checkbox"
-                checked={remember}
-                disabled={busy}
-                onChange={(e) => setRemember(e.target.checked)}
-              />
-              將學號與密碼儲存在這部裝置
-            </label>
-            <p className="secondary">
-              支援時使用裝置驗證保護；否則採本機加密，不另設
-              PIN。本機加密無法防止他人使用已解鎖的瀏覽器。
-            </p>
-            {message && (
-              <p role="alert" className="error-note">
-                {message}
+      <ModalPresence>
+        {login && (
+          <Modal title="登入教務帳號" onClose={() => setLogin(false)}>
+            <form className="event-form" onSubmit={submit}>
+              <label className="field">
+                學號
+                <input
+                  name="username"
+                  autoComplete="username"
+                  required
+                  disabled={busy && operation === "login"}
+                />
+              </label>
+              <label className="field">
+                密碼
+                <input
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  disabled={busy && operation === "login"}
+                />
+              </label>
+              <label className="remember-credentials">
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  disabled={busy && operation === "login"}
+                  onChange={(e) => setRemember(e.target.checked)}
+                />
+                將帳密儲存在這部裝置
+              </label>
+              <p className="secondary">
+                可用時以裝置驗證保護，否則使用本機加密。登入後會登出其他裝置的舊
+                session；本機資料保留。
               </p>
+              <button
+                className="button button-primary"
+                disabled={busy && operation === "login"}
+              >
+                登入
+              </button>
+            </form>
+            {saved && (
+              <button
+                className="button"
+                disabled={busy && operation === "login"}
+                onClick={() => void unlock()}
+              >
+                {saved === "device" ? "使用裝置驗證登入" : "使用已儲存帳密登入"}
+              </button>
             )}
-            <button className="button button-primary" disabled={busy}>
-              登入
+            {busy && operation === "login" && <AsyncStatus operation="login" />}
+            <button className="text-button" onClick={() => setLogin(false)}>
+              繼續使用本機功能
             </button>
-          </form>
-          {saved && (
-            <button
-              className="button"
-              disabled={busy}
-              onClick={() => void unlock()}
-            >
-              {saved === 'device' ? '使用裝置驗證登入' : '使用已儲存帳密登入'}
-            </button>
-          )}
-          {current.current.snapshot && (
-            <button
-              className="text-button"
-              disabled={busy}
-              onClick={() => {
-                setData(current.current.snapshot);
-                setLogin(false);
-              }}
-            >
-              查看本機資料
-            </button>
-          )}
-          <button
-            className="text-button"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              setOperation('demo');
-              try {
-                const result = await api.getSnapshot(undefined, true);
-                const demoWorkspace =
-                  (await readLocal<Workspace>('workspace:demo')) ||
-                  emptyWorkspace('demo');
-                current.current = demoWorkspace;
-                await persist({
-                  ...demoWorkspace,
-                  snapshot: cleanSnapshot(result),
-                });
-                setData(result);
-                setLogin(false);
-              } catch (e) {
-                setMessage(describe(e));
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            先看示範資料
-          </button>
-          {busy && (
-            <AsyncStatus operation={operation} authenticated={authenticated} />
-          )}
-        </section>
-      </main>
-    </div>
+          </Modal>
+        )}
+      </ModalPresence>
+    </>
   );
 }

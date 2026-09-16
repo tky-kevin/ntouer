@@ -162,7 +162,7 @@ export function parseBackup(text: string): {
   const s = w.snapshot;
   if (
     s &&
-    (!['ntou', 'demo'].includes(s.source) ||
+    (!['ntou', 'demo', 'local'].includes(s.source) ||
       !date(s.referenceDate) ||
       !s.term ||
       !string(s.term.id, 30) ||

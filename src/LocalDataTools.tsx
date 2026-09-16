@@ -1,3 +1,4 @@
+import {useErrorDialog} from './design-system/Errors';
 import { useState } from 'react';
 import {
   backupJSON,
@@ -13,6 +14,7 @@ export function LocalDataTools({
   workspace: Workspace;
   onChange: (w: Workspace) => Promise<void>;
 }) {
+  const report=useErrorDialog();
   const [pending, setPending] = useState<ReturnType<typeof parseBackup>>(),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState('');
@@ -45,7 +47,7 @@ export function LocalDataTools({
               setTimeout(() => URL.revokeObjectURL(url), 1000);
               setMessage('已匯出 JSON');
             } catch {
-              setMessage('匯出失敗，請確認儲存權限');
+              report('匯出失敗，請確認儲存權限');
             }
           }}
         >
@@ -68,7 +70,7 @@ export function LocalDataTools({
                 setPending(parseBackup(await file.text()));
                 setMessage('請確認下方內容，再取代本機資料');
               } catch (e) {
-                setMessage(e instanceof Error ? e.message : '檔案格式錯誤');
+                report(e instanceof Error ? e.message : '檔案格式錯誤');
               } finally {
                 setBusy(false);
               }
@@ -108,7 +110,7 @@ export function LocalDataTools({
                     old || '{}',
                   );
                 } catch {}
-                setMessage('匯入未完成，請確認儲存權限；課表未取代');
+                report('匯入未完成，請確認儲存權限；課表未取代');
                 setBusy(false);
               }
             }}
@@ -133,7 +135,7 @@ export function LocalDataTools({
             await forgetCredentials();
             setMessage('已移除本機保存的帳密');
           } catch {
-            setMessage('移除失敗，請重試');
+            report('移除失敗，請重試');
           } finally {
             setBusy(false);
           }

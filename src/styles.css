@@ -385,3 +385,8 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent);
 .grade-method{margin-top:24px;color:var(--muted);font-size:12px;line-height:1.8;}
 .grade-method summary{cursor:pointer;}
 @media(max-width:600px){.compact-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:14px 0;}.compact-summary strong{font-size:38px;}.view-grades .section-space{margin-top:28px;}.content-controls select{max-width:124px;}.calendar-content-heading h2{font-size:18px;}}
+
+.header-actions .icon-button { position:relative; }
+.sync-percent { position:absolute; bottom:-7px; font-size:10px; font-variant-numeric:tabular-nums; }
+.primary-loading { display:flex; flex-direction:column; align-items:center; gap:10px; padding:24px 12px; color:var(--muted); }
+.primary-loading p { margin:0; } .primary-loading progress { width:180px; }
