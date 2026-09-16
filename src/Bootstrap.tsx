@@ -21,7 +21,7 @@ import {
   saveCredentials,
   forgetCredentials,
 } from "./platform/credentials";
-import { localSnapshot, mergePart, sectionForView } from "./lib/sync";
+import { localSnapshot, mergePart, sectionForView, historicalTerms } from "./lib/sync";
 const api = createApiClient(import.meta.env.VITE_API_BASE_URL || "");
 export function Bootstrap() {
   return (
@@ -103,7 +103,7 @@ function WorkspaceApp() {
       : ["calendar"];
     setWaiting([...pending]);
     const errors: unknown[]=[...initialErrors];
-    let expired=false;
+    let expired=false, stopped=false;
     let total = pending.length,
       complete = 0;
     try {
@@ -144,22 +144,46 @@ function WorkspaceApp() {
             errors.push("已取得資料，但無法保存於本機。請確認可用儲存空間後重試。");
           }
           complete++;
-          setProgress(Math.round((complete / total) * 100));
+          setProgress(Math.round((complete / total) * (allowAuth ? 60 : 100)));
         } catch (e) {
           if (run !== generation.current) return;
           if (e instanceof ApiClientError && e.code === "UNAUTHORIZED") {
             setAuth(false);
-            expired=true;
+            expired=true; stopped=true;
             if(!recoverLogin) errors.push(e);
             break;
           }
           errors.push(e);
           // A shared limit/lock is not a section error: stop, never fan out or auto-retry.
-          if(e instanceof ApiClientError && (e.code==='RATE_LIMITED'||e.status===429)) break;
+          if(e instanceof ApiClientError && (e.code==='RATE_LIMITED'||e.status===429)) { stopped=true; break; }
         }
         const at = pending.indexOf(section);
         if (at >= 0) pending.splice(at, 1);
         setWaiting([...pending]);
+      }
+      // School queries mutate shared session view state: fetch semesters sequentially.
+      // The main sections are already usable; only the header remains busy now.
+      if (allowAuth && !stopped && run === generation.current) {
+        const terms = historicalTerms(latest.current, Object.keys(current.current.timetables || {}));
+        for (const [index, term] of terms.entries()) {
+          try {
+            const table = await api.getTimetable(term, control.signal);
+            if (run !== generation.current) return;
+            if (table.term.id !== term) throw Error('課表學期不符，未保存資料');
+            await persist({...current.current, timetables: {...current.current.timetables, [term]: table}});
+          } catch (e) {
+            if (run !== generation.current) return;
+            if (e instanceof ApiClientError && e.code === 'UNAUTHORIZED') {
+              setAuth(false); expired=true; stopped=true;
+              if (!recoverLogin) errors.push(e);
+              break;
+            }
+            errors.push(e);
+            if (e instanceof ApiClientError && (e.code === 'RATE_LIMITED' || e.status === 429)) { stopped=true; break; }
+          }
+          setProgress(60 + Math.round(((index + 1) / terms.length) * 40));
+        }
+        if (!stopped) setProgress(100);
       }
     } finally {
       if (run === generation.current) {

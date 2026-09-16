@@ -9,8 +9,8 @@
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 48px;
   --radius-control: 2px; --radius-dialog: var(--radius-control);
   --duration-press: 120ms; --duration-enter: 220ms; --ease-out: cubic-bezier(.16, 1, .3, 1);
-  --duration-page-enter: 320ms; --duration-modal-enter: 360ms; --duration-modal-exit: 220ms;
-  --content-width: 1120px; --nav-height: 76px; --header-height: 77px;
+  --duration-page-enter: 320ms; --duration-modal-enter: 280ms; --duration-modal-exit: 170ms;
+  --content-width: 1120px; --nav-height: 64px; --header-height: 77px;
 }
 @media (max-width: 760px) { :root { --header-height: 69px; } }
 :root[data-theme='coral'] { --canvas: #151515; --surface: #222222; --text: #f3f0ea; --muted: #b8b5af; --accent: #ff6257; --on-accent: #151515; --line: #41403e; }

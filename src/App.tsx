@@ -20,7 +20,6 @@ import { AgendaList, AuthRequired, EmptyState, Modal, ModalPresence, SectionHead
 
 import { customTokens, defaultCustom, readCustom, themes, type Theme, type CustomPalette } from './design-system/palette';
 import { PalettePicker } from './design-system/PalettePicker';
-import { FilledNavIcon } from './design-system/FilledNavIcon';
 import { ControlStates } from './design-system/ControlStates';
 type View = 'home' | 'grades' | 'timetable' | 'calendar' | 'system';
 const navigation = [{ id: 'home', label: '首頁', icon: Home }, { id: 'grades', label: '成績', icon: BookOpen }, { id: 'timetable', label: '課表', icon: LayoutGrid }, { id: 'calendar', label: '行事曆', icon: CalendarDays }] as const;
@@ -129,7 +128,7 @@ export function App({ onDeleteLocal, onLogin, onViewChange, syncProgress=0, pend
           <section className="section-space"><SectionHeading title="動態" meta="MOTION"/><p>按壓 120ms，頁面進入 320ms；微圓角彈窗進場 360ms、退場 220ms。保留原生捲動，減少動態設定下立即切換。</p><p className="secondary">色彩與間距使用共用 token；按鈕、標題、行程列與對話框跨頁共用。</p></section>
         </>}
       </main>
-      <nav className="bottom-nav" data-active={view} aria-label="主要分頁">{navigation.map(n => <button key={n.id} className={view === n.id ? 'active' : ''} aria-current={view === n.id ? 'page' : undefined} onClick={() => go(n.id)}>{view === n.id ? <FilledNavIcon name={n.id}/> : <n.icon size={21} strokeWidth={1.5}/>}<span>{n.label}</span></button>)}</nav>
+      <nav className="bottom-nav" data-active={view} aria-label="主要分頁">{navigation.map(n => <button key={n.id} className={view === n.id ? 'active' : ''} aria-current={view === n.id ? 'page' : undefined} onClick={() => go(n.id)}><span>{n.label}</span></button>)}</nav>
     </div>
     <div className={`toast ${notice ? 'visible' : ''}`} role="status">{notice && <><Check size={16}/>{notice}</>}</div>
     <ModalPresence>{dialog === 'settings' && <Modal title="設定" onClose={() => setDialog(null)}><p className="secondary">外觀與預覽</p><button className="button full-width" onClick={()=>setDialog('local-data')}>本機資料與匯入／匯出</button><h3 className="modal-subheading">調色盤</h3><PalettePicker theme={theme} custom={custom} onSelect={setTheme} onSave={saveCustom}/><h3 className="modal-subheading">{demo ? "示範日期" : "行程日期"}</h3><label className="field">切換日期探索行程<input type="date" aria-label="示範日期" value={today} min="2026-01-01" max="2027-12-31" onChange={e => changeDemoDate(e.target.value)}/></label><p className="secondary">{demo ? "目前為模擬模式，未連接教務系統。" : authenticated?"已登入教務系統。":"未登入；本機功能仍可使用。"} {snapshot.calendar?.status === 'available' ? '已套用校方上課週次與公告停課日；臨時異動請依通知。' : '課程依週次重複，尚未套用校曆。'}</p><button className="button full-width" onClick={() => go('system')}><Palette size={18}/>查看設計系統<ArrowUpRight size={16}/></button><ErrorNotice message={storageFailed?"瀏覽器無法保存設定，本次操作仍可使用。":""}/><button className="button full-width" disabled={syncing} onClick={() => { if(authenticated)void onLogout();else {setDialog(null);onLogin();} }}>{syncing && operation === 'logout' ? '正在登出…' : authenticated ? "登出" : "登入教務帳號"}</button>{syncing && operation === 'logout' && <AsyncStatus operation="logout"/>}<button className="button full-width danger-button" disabled={syncing} onClick={()=>setConfirmDelete(true)}>刪除本機資料</button><p className="footnote">外觀、倒數選擇及常用入口儲存於此瀏覽器；個人活動與課表自訂內容儲存在本機。</p></Modal>}</ModalPresence>

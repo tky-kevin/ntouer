@@ -80,3 +80,7 @@ Provider 細節集中在 adapter 或 runtime，UI 只接觸乾淨 API。OCR、�
 啟動僅探索 session，不抓資料。使用者操作後的登入／解鎖均以同步 ref guard 阻止重入；同步 401 至多觸發一次使用者授權的儲存帳密重登，重登後的同步不再遞迴恢復。429 停止剩餘項目，同批其他失敗集中一則 ErrorDialogs 並保留每個 requestId。登入 IP／帳號限流與同步鎖各有 diagnosticCode，後端限流閾值不放寬。瀏覽器回歸脚本見 scripts/verify-session-browser.js（Playwright CLI run-code --filename），使用假 transport 和合成加密帳密，不呼叫校方。
 
 分頁 UI 偏好由 `src/lib/page-state.tsx` 與 `src/platform/view-state.ts` 分開 React／儲存邊界，使用獨立 v1 sessionStorage 命名空間與工作區 key；不改既有 IndexedDB 或備份格式。資料讀完才建立頁面狀態，啟動即使目前 owner 同為 local 仍從 IndexedDB 載入。核心假期判斷為純函式，瀏覽器恢復／捲動／刪除以合成資料驗證；沒有新增 backend 或 runtime 耦合。
+
+### 全學期課表同步
+
+Bootstrap 沿用 api-client 的單學期乾淨 API，主要資料完成後序列取得歷史課表；不新增後端批次協定或並行操作同一教務 session。每學期成功即寫入既有 IndexedDB timetables，失敗保留快取；401／429 停止後續請求，沿用一次重登與錯誤批次彈窗。一般同步比原先多出已知歷史學期數量的 API 請求，只有使用者明確同步或登入時執行。無新 provider、runtime 耦合或儲存格式變更；Android／iOS 共用相同 API 與協調語意。以 fake HTTP 瀏覽器測試驗證序列、完整取得、背景導覽、快取及限流停止。

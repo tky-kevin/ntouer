@@ -27,6 +27,12 @@ export function localSnapshot(): AcademicSnapshot {
 }
 export const sectionForView = (view: string): SyncSection =>
   view === "grades" ? "grades" : view === "calendar" ? "calendar" : "courses";
+
+export function historicalTerms(snapshot: AcademicSnapshot, cached: string[] = []): string[] {
+  return [...new Set([...Object.keys(snapshot.gradeTerms), ...cached])]
+    .filter(term => /^\d{3}-[1-4]$/.test(term) && term !== snapshot.term.id)
+    .sort((a, b) => b.localeCompare(a, undefined, {numeric: true}));
+}
 export function mergePart(
   snapshot: AcademicSnapshot,
   part: AcademicPart,

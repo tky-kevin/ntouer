@@ -61,8 +61,8 @@ h3 { font-size: var(--text-title); line-height: 1.5; }
 .shortcut-add { justify-content: center; }
 .footnote { font-size: 11px; margin-top: var(--space-8); line-height: 1.8; }
 .bottom-nav { position: fixed; z-index: 5; bottom: 0; left: 50%; transform: translateX(-50%); width: min(100%,var(--content-width)); padding: 0 24px env(safe-area-inset-bottom); min-height: var(--nav-height); display: grid; grid-template-columns: repeat(4,1fr); background: var(--canvas); border-top: 1px solid var(--line); }
-.bottom-nav button { position: relative; min-height: var(--nav-height); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; color: var(--muted); font-size: 12px; }
-.bottom-nav button.active { color: var(--accent); }
+.bottom-nav button { position: relative; min-height: var(--nav-height); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; color: var(--muted); font-size: 16px; font-weight: 700; }
+.bottom-nav button.active { color: var(--on-accent); }
 .bottom-nav button.active { font-weight: 700; }
 .page-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 0 0 28px; }
 .page-toolbar > .secondary { font-size: 13px; }
@@ -423,3 +423,7 @@ progress:not([value])::-webkit-progress-bar { background:transparent; }
 
 .course-schedule-note { display: block; color: var(--muted); font-size: 12px; line-height: 1.6; margin-top: 4px; }
 .course-index > div > .secondary { white-space: nowrap; }
+
+.timetable-loading { display: grid; justify-items: center; gap: 12px; padding: 40px 16px; text-align: center; }
+.timetable-loading progress { width: min(240px, 100%); }
+.timetable-loading p { margin: 0; }

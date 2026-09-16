@@ -1,6 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {localSnapshot,mergePart,sectionForView} from './sync.ts';
+import {localSnapshot,mergePart,sectionForView,historicalTerms} from './sync.ts';
+
+test('history sync includes all known semesters without duplicating current or guessing empty terms',()=>{
+ const s={...localSnapshot(),term:{id:'115-1',start:null,end:null},gradeTerms:{'115-1':[],'114-2':[],'114-1':[],'113-3':[]}};
+ assert.deepEqual(historicalTerms(s,['114-2','113-4','invalid']),['114-2','114-1','113-4','113-3']);
+});
 test('anonymous snapshot contains no invented school data; focused section controls priority',()=>{
  const s=localSnapshot();assert.equal(s.source,'local');assert.deepEqual(s.courses,[]);assert.deepEqual(s.gradeTerms,{});assert.equal(s.calendar,undefined);
  assert.equal(sectionForView('grades'),'grades');assert.equal(sectionForView('calendar'),'calendar');assert.equal(sectionForView('timetable'),'courses');
