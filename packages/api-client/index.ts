@@ -9,6 +9,7 @@ export class ApiClientError extends Error {
 
 // No React, browser storage, school protocol or Cloudflare dependencies here.
 export function createApiClient(baseUrl = '', transport: typeof fetch = fetch) {
+  let schoolTail: Promise<void> = Promise.resolve();
   async function request<T>(path: string, init: RequestInit = {}, timeout = 120000): Promise<T> {
     const options = {
       ...init, credentials: 'include' as const, headers: { Accept: 'application/json', ...init.headers }, cache: 'no-store' as const,
@@ -34,16 +35,39 @@ export function createApiClient(baseUrl = '', transport: typeof fetch = fetch) {
     if(!('data' in result)) throw fail();
     return result.data;
   }
+  function schoolRequest<T>(path: string, signal?: AbortSignal): Promise<T> {
+    if (signal?.aborted) return Promise.reject(signal.reason);
+    const task = schoolTail.then(() => {
+      // A cancelled queued view needs no request. Once sent, however, retain the
+      // connection until completion: aborting fetch does not release a server lock.
+      if (signal?.aborted) return undefined as T;
+      return request<T>(path);
+    });
+    const barrier = task.then(() => undefined);
+    schoolTail = barrier;
+    const reset = () => { if (schoolTail === barrier) schoolTail = Promise.resolve(); };
+    // A failed request stops requests already queued behind it; a later explicit
+    // action may try again. Never automatically retry a server lock or rate limit.
+    void barrier.then(reset, reset);
+    if (!signal) return task;
+    return new Promise<T>((resolve, reject) => {
+      const abort = () => reject(signal.reason);
+      signal.addEventListener('abort', abort, {once:true});
+      const clean = () => signal.removeEventListener('abort', abort);
+      void task.then(value => { clean(); resolve(value); }, error => { clean(); reject(error); });
+      if (signal.aborted) abort();
+    });
+  }
   return {
     session:()=>request<{authenticated:boolean;profileId?:string;sessionExpiresAt?:string}>('/api/v1/auth/session'),
-    getPart:(section:'courses'|'grades',signal?:AbortSignal)=>request<AcademicPart>('/api/v1/sync?section='+section,{signal}),
+    getPart:(section:'courses'|'grades',signal?:AbortSignal)=>schoolRequest<AcademicPart>('/api/v1/sync?section='+section,signal),
     getCalendar:(term:string,signal?:AbortSignal)=>request<AcademicPart>('/api/v1/calendar?term='+encodeURIComponent(term),{signal}),
     async getSnapshot(signal?: AbortSignal, demo = false): Promise<AcademicSnapshot> {
-      const data = await request<AcademicSnapshot>(demo ? '/api/v1/demo' : '/api/v1/snapshot', { signal });
+      const data = await (demo ? request<AcademicSnapshot>('/api/v1/demo', {signal}) : schoolRequest<AcademicSnapshot>('/api/v1/snapshot', signal));
       if (!data || !Array.isArray(data.courses) || !Array.isArray(data.calendarEvents) || !data.term || !data.gradeTerms) throw new ApiClientError('API_RESPONSE_INVALID', '資料格式異常');
       return data;
     },
-    async getTimetable(term:string,signal?:AbortSignal){const data=await request<TimetableData>(`/api/v1/timetable?term=${encodeURIComponent(term)}`,{signal});if(!data||data.term?.id!==term||!Array.isArray(data.courses)||!Array.isArray(data.calendarEvents))throw new ApiClientError('API_RESPONSE_INVALID','課表學期或資料格式異常');return data;},
+    async getTimetable(term:string,signal?:AbortSignal){const data=await schoolRequest<TimetableData>(`/api/v1/timetable?term=${encodeURIComponent(term)}`,signal);if(!data||data.term?.id!==term||!Array.isArray(data.courses)||!Array.isArray(data.calendarEvents))throw new ApiClientError('API_RESPONSE_INVALID','課表學期或資料格式異常');return data;},
     login: (username: string, password: string) => request<{ authenticated: boolean }>('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) }),
     logout: () => request('/api/v1/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' },10000),
   };
