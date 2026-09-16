@@ -2,7 +2,9 @@ import type { AcademicSnapshot, TimetableData, ApiResult, AcademicPart } from '.
 export class ApiClientError extends Error {
   readonly code: string;
   readonly requestId?: string;
-  constructor(code: string, message: string, requestId?: string) { super(message); this.code = code; this.requestId = requestId; }
+  readonly status?: number;
+  readonly diagnosticCode?: string;
+  constructor(code: string, message: string, requestId?: string, status?: number, diagnosticCode?: string) { super(message); this.code = code; this.requestId = requestId; this.status=status; this.diagnosticCode=diagnosticCode; }
 }
 
 // No React, browser storage, school protocol or Cloudflare dependencies here.
@@ -12,10 +14,24 @@ export function createApiClient(baseUrl = '', transport: typeof fetch = fetch) {
       ...init, credentials: 'include' as const, headers: { Accept: 'application/json', ...init.headers }, cache: 'no-store' as const,
       signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout),
     };
-    const response = await transport(`${baseUrl.replace(/\/$/, '')}${path}`, options);
-    if (!response.headers.get('content-type')?.includes('application/json')) throw new ApiClientError('API_RESPONSE_INVALID', '服務回應格式異常');
-    const result: ApiResult<T> = await response.json();
-    if (!response.ok || 'error' in result) throw new ApiClientError('error' in result ? result.error.code : 'API_UNAVAILABLE', 'error' in result ? result.error.message : '服務暫時無法使用', result.requestId);
+    let response: Response;
+    try { response=await transport(`${baseUrl.replace(/\/$/, '')}${path}`,options); }
+    catch(error) {
+      if(init.signal?.aborted) throw error;
+      throw new ApiClientError(options.signal.aborted?'REQUEST_TIMEOUT':'NETWORK_UNAVAILABLE',options.signal.aborted?'等待回應逾時，請稍後再試。':'無法連線，請確認網路後再試。');
+    }
+    const headerId=response.headers.get('X-Request-Id')||response.headers.get('CF-Ray')||undefined;
+    const safeId=(id:unknown)=>typeof id==='string'&&/^[a-zA-Z0-9-]{1,100}$/.test(id)?id:undefined;
+    const fail=()=>new ApiClientError(response.ok?'API_RESPONSE_INVALID':'API_UNAVAILABLE',response.ok?'收到的資料無法讀取，請更新資料後再試。':'服務暫時無法使用，請稍後再試。',safeId(headerId),response.status);
+    if (!response.headers.get('content-type')?.includes('application/json')) throw fail();
+    let result: ApiResult<T>;
+    try { result=await response.json(); } catch { throw fail(); }
+    if(!result||typeof result!=='object') throw fail();
+    if (!response.ok || 'error' in result) {
+      if(!('error' in result)||!result.error||typeof result.error.code!=='string'||typeof result.error.message!=='string') throw fail();
+      throw new ApiClientError(result.error.code,result.error.message,safeId(result.requestId)||safeId(headerId),response.status,result.error.diagnosticCode);
+    }
+    if(!('data' in result)) throw fail();
     return result.data;
   }
   return {
@@ -29,6 +45,6 @@ export function createApiClient(baseUrl = '', transport: typeof fetch = fetch) {
     },
     async getTimetable(term:string,signal?:AbortSignal){const data=await request<TimetableData>(`/api/v1/timetable?term=${encodeURIComponent(term)}`,{signal});if(!data||data.term?.id!==term||!Array.isArray(data.courses)||!Array.isArray(data.calendarEvents))throw new ApiClientError('API_RESPONSE_INVALID','課表學期或資料格式異常');return data;},
     login: (username: string, password: string) => request<{ authenticated: boolean }>('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) }),
-    logout: () => request('/api/v1/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }),
+    logout: () => request('/api/v1/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' },10000),
   };
 }

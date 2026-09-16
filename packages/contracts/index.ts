@@ -19,7 +19,7 @@ export type AcademicSnapshot = {
   gradesStatus?: 'available' | 'no_records_returned' | 'unavailable';
 };
 export type ApiErrorCode = 'NOT_FOUND' | 'METHOD_NOT_ALLOWED' | 'UPSTREAM_NOT_CONFIGURED' | 'INTERNAL_ERROR' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'INVALID_REQUEST' | 'RATE_LIMITED' | 'LOGIN_REJECTED' | 'CAPTCHA_FAILED' | 'UPSTREAM_UNAVAILABLE';
-export type ApiResult<T> = { data: T; requestId: string } | { error: { code: ApiErrorCode; message: string }; requestId: string };
+export type ApiResult<T> = { data: T; requestId: string } | { error: { code: ApiErrorCode; message: string; diagnosticCode?: string }; requestId: string };
 export type ProtocolCheck = { status: 'healthy' | 'unhealthy' | 'not_configured'; code: string; checkedAt: string; scope: 'public-entry' };
 
 export type TimetableData = Pick<AcademicSnapshot, "term" | "courses" | "enrolledCourses" | "timetable" | "scheduleSlots" | "calendar" | "calendarEvents" | "syncedAt">;

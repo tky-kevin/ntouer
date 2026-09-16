@@ -17,7 +17,7 @@ export async function handleRequest(request: Request, env: Runtime, context: { c
     headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS'); headers.set('Access-Control-Allow-Headers', 'Content-Type');
   }
   const json = (data: unknown, status = 200) => Response.json({ data, requestId }, { status, headers });
-  const error = (code: ApiErrorCode, message: string, status: number) => Response.json({ error: { code, message }, requestId }, { status, headers });
+  const error = (code: ApiErrorCode, message: string, status: number, diagnosticCode?: string) => Response.json({ error: { code, message, ...(diagnosticCode ? {diagnosticCode} : {}) }, requestId }, { status, headers });
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   const authRoute = ['/api/v1/auth/login', '/api/v1/auth/logout'].includes(url.pathname);
   if (request.method !== (authRoute ? 'POST' : 'GET')) { headers.set('Allow', authRoute ? 'POST, OPTIONS' : 'GET, OPTIONS'); return error('METHOD_NOT_ALLOWED', '不支援此方法', 405); }
@@ -109,10 +109,10 @@ export async function handleRequest(request: Request, env: Runtime, context: { c
     if(code==='TIMETABLE_TERM_INVALID')return error('INVALID_REQUEST','教務系統不提供此學期',400);
     console.error(JSON.stringify({ event: 'api_error', requestId, route: url.pathname, code }));
     if (code === 'LOGIN_REJECTED') return error('LOGIN_REJECTED', '登入未成功，請確認帳密後重試', 401);
-    if (code === 'CAPTCHA_IMAGE_UNAVAILABLE') return error('UPSTREAM_UNAVAILABLE', '教務系統的驗證碼圖片暫時無法取得，請稍後重新登入。', 503);
-    if (code === 'CAPTCHA_FAILED') return error('CAPTCHA_FAILED', '驗證碼辨識未成功，請重試', 503);
-    if (/^UPSTREAM_HTTP_\d{3}$/.test(code)) return error('UPSTREAM_UNAVAILABLE', '教務系統暫時無法回應，請稍候再試。', 503);
-    if (['UPSTREAM_NETWORK_ERROR', 'UPSTREAM_TIMEOUT'].includes(code)) return error('UPSTREAM_UNAVAILABLE', '連線至教務系統失敗或逾時，請稍後重試。', 503);
-    return error('UPSTREAM_UNAVAILABLE', '教務服務暫時無法完成請求，請稍後重試', 502);
+    if (code === 'CAPTCHA_IMAGE_UNAVAILABLE') return error('UPSTREAM_UNAVAILABLE', '教務系統的驗證碼圖片暫時無法取得，請稍後重新登入。', 503, code);
+    if (code === 'CAPTCHA_FAILED') return error('CAPTCHA_FAILED', '驗證碼辨識未成功，請重試', 503, code);
+    if (/^UPSTREAM_HTTP_\d{3}$/.test(code)) return error('UPSTREAM_UNAVAILABLE', '教務系統暫時無法回應，請稍候再試。', 503, code);
+    if (['UPSTREAM_NETWORK_ERROR', 'UPSTREAM_TIMEOUT'].includes(code)) return error('UPSTREAM_UNAVAILABLE', '連線至教務系統失敗或逾時，請稍後重試。', 503, code);
+    return error('UPSTREAM_UNAVAILABLE', '教務服務暫時無法完成請求，請稍後重試', 502, code);
   }
 }

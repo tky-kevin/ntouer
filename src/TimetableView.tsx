@@ -1,4 +1,5 @@
-import {ErrorNotice} from './design-system/Errors';
+import {useErrorDialog} from './design-system/Errors';
+
 import {useSurfaceMotion} from './design-system/interaction';
 import {useEffect,useRef,useState} from 'react';
 import {ChevronLeft,ChevronRight,Pencil} from 'lucide-react';
@@ -8,6 +9,7 @@ import {visibleSnapshot,type Workspace} from './platform/workspace-model';
 import {shiftDate,weekStart,type AgendaItem} from './lib/model';
 import {SectionHeading,EmptyState} from './design-system/components';
 export function TimetableView({snapshot,workspace,onChange,load,onEdit,onSelect,today,syncing}:{snapshot:AcademicSnapshot;workspace:Workspace;onChange:(w:Workspace)=>Promise<void>;load:(term:string,signal?:AbortSignal)=>Promise<TimetableData>;onEdit:(snapshot:AcademicSnapshot)=>void;onSelect:(item:AgendaItem)=>void;today:string;syncing:boolean}){
+ const report=useErrorDialog();
  const [term,setTerm]=useState(snapshot.term.id),[week,setWeek]=useState(weekStart(today)),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const motion=useSurfaceMotion<HTMLDivElement>(`${term}:${week}:${busy}`);
  const controller=useRef<AbortController|null>(null),latest=useRef(workspace);latest.current=workspace;
@@ -23,10 +25,10 @@ export function TimetableView({snapshot,workspace,onChange,load,onEdit,onSelect,
   if(snapshot.source==='demo'){setError('示範模式沒有這個學期的課表');return;}
   const control=new AbortController();controller.current=control;const owner=workspace.owner;setBusy(true);
   try{const table=await load(id,control.signal);if(control.signal.aborted||latest.current.owner!==owner)return;if(table.term.id!==id)throw Error('課表學期不符，未保存資料');await onChange({...latest.current,timetables:{...latest.current.timetables,[id]:table}});}
-  catch(e){if(!control.signal.aborted&&!(e&&typeof e==='object'&&'code' in e&&e.code==='UNAUTHORIZED'))setError(e instanceof Error?`${e.message}${'requestId' in e&&e.requestId?`（查詢編號：${e.requestId}）`:''}`:'課表讀取失敗');}
+  catch(e){if(!control.signal.aborted&&!(e&&typeof e==='object'&&'code' in e&&e.code==='UNAUTHORIZED')){setError('課表讀取失敗');report(e);}}
   finally{if(controller.current===control)setBusy(false);}
  }
  return <div ref={motion}><div className="content-controls"><select aria-label="課表學期" value={term} disabled={syncing||busy} onChange={e=>void choose(e.target.value)}>{terms.map(id=><option key={id} value={id}>{id} 學期</option>)}</select><button className="icon-button" aria-label="編輯課表" disabled={!raw||busy} onClick={()=>raw&&onEdit(raw)}><Pencil size={18}/></button>{!historical&&<div className="date-controls"><button className="icon-button" aria-label="上一週" onClick={()=>setWeek(shiftDate(week,-7))}><ChevronLeft size={18}/></button><button className="text-button" onClick={()=>setWeek(weekStart(today))}>{week===weekStart(today)?'本週':week.slice(5).replace('-','/')}</button><button className="icon-button" aria-label="下一週" onClick={()=>setWeek(shiftDate(week,7))}><ChevronRight size={18}/></button></div>}</div>
- {busy&&<div role="status"><progress aria-label="讀取學期課表"/><p>正在取得 {term} 課表，請稍候…</p></div>}<ErrorNotice message={error}/>{error&&<button className="text-button" disabled={busy} onClick={()=>void choose(term)}>重新取得課表</button>}
+ {busy&&<div role="status"><progress aria-label="讀取學期課表"/><p>正在取得 {term} 課表，請稍候…</p></div>}{error&&<button className="text-button" disabled={busy} onClick={()=>void choose(term)}>重新取得課表</button>}
  {data&&!busy?<><Timetable snapshot={data} week={week} today={today} recurring={historical} onSelect={item=>onSelect(historical?{...item,academicTerm:term}:item)}/>{historical&&<p className="footnote">歷史學期顯示每週固定時段；已保存於本機。</p>}{data.timetable?.status==='partial'&&<p className="footnote">已略過 {data.timetable.ignoredCells} 個無法對應的格子，修課清單仍完整保留。</p>}<section className="section-space"><SectionHeading title="學期課程" meta={`${data.enrolledCourses?.length||0} 門課`}/><div className="course-index">{data.enrolledCourses?.map(c=><div key={c.id}><span>{c.title}</span><span className="secondary">{c.credits} 學分</span></div>)}</div></section></>:!busy&&!error&&<EmptyState title="尚未保存此學期課表"/>}</div>;
 }

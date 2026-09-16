@@ -70,7 +70,7 @@ export function LocalDataTools({
                 setPending(parseBackup(await file.text()));
                 setMessage('請確認下方內容，再取代本機資料');
               } catch (e) {
-                report(e instanceof Error ? e.message : '檔案格式錯誤');
+                report(e);
               } finally {
                 setBusy(false);
               }

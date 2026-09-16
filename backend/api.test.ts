@@ -85,3 +85,10 @@ test('invalid login cannot revoke an existing account session',async(t)=>{
  const response=await handleRequest(new Request('https://api.example/api/v1/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'synthetic',password:'wrong'})}),{...env,DATA_SOURCE:'ntou',sessions,SESSION_ENCRYPTION_KEY:secret,solveCaptcha:async()=> 'AB12',LOGIN_LIMITER:{limit:async()=>({success:true})}});
  assert.equal(response.status,401);assert.ok(await getSession(sessions,secret,previous.token));
 });
+
+test('school transport failure exposes a fixed diagnostic code without response internals',async(t)=>{
+ t.mock.method(globalThis,'fetch',async()=>{throw Error('sensitive upstream internals');});
+ const response=await handleRequest(new Request('https://api.example/api/v1/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'synthetic',password:'synthetic'})}),{...env,DATA_SOURCE:'ntou',sessions:memorySessions(),SESSION_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),solveCaptcha:async()=> 'AB12',LOGIN_LIMITER:{limit:async()=>({success:true})}});
+ const result=await response.json() as {error:{code:string;diagnosticCode:string};requestId:string};
+ assert.equal(response.status,503);assert.equal(result.error.code,'UPSTREAM_UNAVAILABLE');assert.equal(result.error.diagnosticCode,'UPSTREAM_NETWORK_ERROR');assert.ok(result.requestId);assert.equal(JSON.stringify(result).includes('sensitive'),false);
+});

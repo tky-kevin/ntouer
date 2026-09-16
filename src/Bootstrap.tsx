@@ -5,7 +5,7 @@ import { App } from "./App";
 import { Modal, ModalPresence } from "./design-system/components";
 import { ErrorDialogs, useErrorDialog } from "./design-system/Errors";
 import { AsyncStatus, type Operation } from "./design-system/AsyncStatus";
-import { readLocal, writeLocalEntries } from "./platform/local-db";
+import { readLocal, writeLocalEntries, clearLocalData, pendingLocalLogout, completeLocalLogout } from "./platform/local-db";
 import {
   emptyWorkspace,
   visibleSnapshot,
@@ -21,12 +21,6 @@ import {
 } from "./platform/credentials";
 import { localSnapshot, mergePart, sectionForView } from "./lib/sync";
 const api = createApiClient(import.meta.env.VITE_API_BASE_URL || "");
-const describe = (e: unknown) =>
-  e instanceof ApiClientError
-    ? `${e.message}${e.requestId ? `（查詢編號：${e.requestId}）` : ""}`
-    : e instanceof Error
-      ? e.message
-      : "請確認網路連線後重試";
 export function Bootstrap() {
   return (
     <ErrorDialogs>
@@ -60,7 +54,9 @@ function WorkspaceApp() {
     auth.current = value;
     setAuthenticated(value);
   };
+  const deletingLocal=useRef(false);
   async function persist(w: Workspace) {
+    if(deletingLocal.current) throw Error("正在刪除本機資料，請稍候。");
     await writeLocalEntries([
       [`workspace:${w.owner}`, w],
       ["active-owner", w.owner],
@@ -148,15 +144,13 @@ function WorkspaceApp() {
           if (run !== generation.current) return;
           if (e instanceof ApiClientError && e.code === "UNAUTHORIZED") {
             setAuth(false);
-            report(
-              "教務登入已失效。已保留本機資料，需要更新時請登入教務帳號。",
-            );
+            report(e);
             pending.splice(
               0,
               pending.length,
               ...pending.filter((x) => x === "calendar"),
             );
-          } else report(describe(e));
+          } else report(e);
         }
         const at = pending.indexOf(section);
         if (at >= 0) pending.splice(at, 1);
@@ -183,6 +177,12 @@ function WorkspaceApp() {
       }
       if (!active) return;
       setReady(true);
+      if(pendingLocalLogout()) {
+        try { await api.logout(); completeLocalLogout(); }
+        catch { report('本機資料已刪除。連線恢復後會完成登出，目前可使用本機功能。'); }
+        if(active) void refresh(false);
+        return;
+      }
       const discovery = generation.current;
       try {
         const session = await api.session();
@@ -198,7 +198,7 @@ function WorkspaceApp() {
         }
         void refresh(session.authenticated);
       } catch (e) {
-        if (active && discovery === generation.current) report(describe(e));
+        if (active && discovery === generation.current) report(e);
       }
     })();
     return () => {
@@ -227,6 +227,7 @@ function WorkspaceApp() {
     setOperation("login");
     try {
       await api.login(username, password);
+      completeLocalLogout();
       const session = await api.session();
       if (!session.authenticated || !session.profileId)
         throw Error("登入狀態無法確認，請重試");
@@ -264,7 +265,7 @@ function WorkspaceApp() {
             setSaved(undefined);
           }
         } catch (e) {
-          report(describe(e));
+          report(e);
         }
       }
       setLogin(false);
@@ -272,7 +273,7 @@ function WorkspaceApp() {
       setBusy(false);
       await refresh(true);
     } catch (e) {
-      report(describe(e));
+      report(e);
     } finally {
       running.current = false;
       setBusy(false);
@@ -289,9 +290,9 @@ function WorkspaceApp() {
     setOperation("login");
     try {
       const c = await loadCredentials();
-      if (c) await signIn(c.username, c.password, true);
+      if (c) { setSaved(await credentialMode()); await signIn(c.username, c.password, true); }
     } catch (e) {
-      report(describe(e));
+      report(e);
     } finally {
       setBusy(false);
     }
@@ -306,11 +307,23 @@ function WorkspaceApp() {
       await api.logout();
       setAuth(false);
     } catch (e) {
-      report(describe(e));
+      report(e);
     } finally {
       running.current = false;
       setBusy(false);
     }
+  }
+  async function deleteLocal() {
+    if (running.current) throw Error('請等目前操作完成後再刪除本機資料。');
+    deletingLocal.current=true;
+    generation.current++;
+    controller.current?.abort();
+    try {
+      await clearLocalData();
+      setAuth(false);
+      try { await api.logout(); completeLocalLogout(); } catch { /* Retry revocation on next launch without restoring the account. */ }
+      location.reload();
+    } catch(error) { deletingLocal.current=false; throw error; }
   }
   const requestLogin = () => setLogin(true);
   return (
@@ -328,6 +341,7 @@ function WorkspaceApp() {
           return api.getTimetable(term, signal);
         }}
         onLogout={signOut}
+        onDeleteLocal={deleteLocal}
         onRefresh={() =>
           auth.current || view.current === "calendar" || view.current === "home"
             ? void refresh()
@@ -378,8 +392,7 @@ function WorkspaceApp() {
                 將帳密儲存在這部裝置
               </label>
               <p className="secondary">
-                可用時以裝置驗證保護，否則使用本機加密。登入後會登出其他裝置的舊
-                session；本機資料保留。
+                帳密只儲存在這部裝置，可隨時移除。登入後，其他裝置需重新登入；各裝置的本機資料會保留。
               </p>
               <button
                 className="button button-primary"

@@ -47,3 +47,17 @@ export async function removeLocal(key: string) {
     tx.onerror = () => reject(tx.error);
   });
 }
+
+const LOGOUT_PENDING='ntouer.logout-pending';
+export const pendingLocalLogout=()=>localStorage.getItem(LOGOUT_PENDING)==='1';
+export const completeLocalLogout=()=>localStorage.removeItem(LOGOUT_PENDING);
+export async function clearLocalData() {
+  localStorage.setItem(LOGOUT_PENDING,'1');
+  const db=await database();
+  await new Promise<void>((resolve,reject)=>{
+    const tx=db.transaction('records','readwrite');
+    tx.objectStore('records').clear();
+    tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error); tx.onabort=()=>reject(tx.error);
+  });
+  for(const key of ['ntouer.preferences.v1','ntouer.storage.version']) localStorage.removeItem(key);
+}

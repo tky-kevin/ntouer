@@ -74,3 +74,5 @@ Provider 細節集中在 adapter 或 runtime，UI 只接觸乾淨 API。OCR、�
 本機資料的純模型／JSON 驗證在 `src/platform/workspace-model.ts`，IndexedDB 在 `local-db.ts`；教務快照與使用者覆寫分開，更新快照不清除備註、配色或自訂課程。帳密 vault 注入儲存及裝置保護能力，可用 fake adapter 與真實 Web Crypto 測試。WebAuthn／IndexedDB 僅在平台邊界；Android／iOS 後續替換此邊界，Cloudflare／Node 後端不新增依賴。
 
 分段同步使用 /api/v1/sync?section=courses|grades，以及公開 /api/v1/calendar?term=115-1。仍由 API client 取得乾淨部分 DTO；前端只負責排序、合併及保存，校方協定留在 adapter。每個受保護請求沿用 session 原子鎖，前端順序執行，切頁只改未開始項目的順序。session 狀態查詢不抓教務資料。SessionStore 新增 replaceAccount 原子取代，D1 batch 与 Node 記憶體實作一致；沒有引入部署平台相依到 UI。
+
+前端錯誤翻譯在 `src/lib/error-message.ts`，HTTP client 僅保存狀態與追蹤識別；API 追加可選 `diagnosticCode`，不改既有穩定錯誤碼或 runtime 相依。刪除本機資料由 IndexedDB 邊界處理，離線登出待辦不包含憑證，啟動時先處理撤銷再探索登入狀態。帳密備援維持不可匯出 AES 金鑰，未引入 PIN 或新儲存格式。
