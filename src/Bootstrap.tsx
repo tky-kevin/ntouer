@@ -343,7 +343,7 @@ function WorkspaceApp() {
         onLogout={signOut}
         onDeleteLocal={deleteLocal}
         onRefresh={() =>
-          auth.current || view.current === "calendar" || view.current === "home"
+          auth.current
             ? void refresh()
             : requestLogin()
         }

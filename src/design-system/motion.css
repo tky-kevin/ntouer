@@ -24,8 +24,8 @@ html[data-input-method='pointer'] :is(button,a,input,select,textarea,summary):fo
 @media(max-width:760px) { .bottom-nav { --nav-inset:10px; } }
 
 /* Short page handover; content and controls remain available throughout. */
-.page-content { animation: content-arrive 200ms var(--ease-out); }
-@keyframes content-arrive { from { opacity:.7; transform:translateY(3px); } to { opacity:1; transform:none; } }
+.page-content { transform-origin:50% 0; animation: content-arrive var(--duration-page-enter) var(--ease-out); }
+@keyframes content-arrive { from { opacity:.25; transform:translateY(24px) scale(.98); } to { opacity:1; transform:none; } }
 .calendar-categories { animation: filters-reveal 180ms var(--ease-out); }
 @keyframes filters-reveal { from { clip-path:inset(0 0 100%); opacity:.5; } to { clip-path:inset(0); opacity:1; } }
 .grade-chart .trend-line { stroke-dasharray:1; animation: trend-trace 380ms var(--ease-out); }
