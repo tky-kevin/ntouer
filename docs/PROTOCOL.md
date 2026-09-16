@@ -57,3 +57,5 @@ AIS session 的所有 fetch（含 redirect、圖片和 POST）明確使用標準
 取得圖片 404 時仍共用原有三輪上限；未提交任何帳密的情況下，最多清除一次此次未登入的 Cookie，重新走 DefaultQ → Default → 圖片的正常握手。已提交過帳密則不重建 session，未知 POST 失敗也不重試。fake transport 驗證持續失敗上限、舊 affinity 清除、重建後恢復、cache 邊界與 POST 不重送。這是補強復原路徑，不能承諾校方圖片持續故障時一定登入成功。
 
 學期課表：`GET /api/v1/timetable?term=114-1` 沿用已登入 session、同步鎖與撤銷語意。後端驗證教務選單 Q_AYEAR／Q_SMS 支援值並核對 POST 後回填學期，才解析清單與時段；學期碼接受 1–4，不猜測 3／4 名稱。歷史課表不重新查所有成績，無可驗證歷史校曆時回 unavailable；UI 只呈現固定每週時段，不配上當前日期。fixture 覆蓋學期選取與未知值拒絕；114-1 真實唯讀驗證取得 11 門修課、28 個時段。
+
+2026-09-16 手機／電腦不同結果調查：對校方 MenuTree.aspx 的無登入唯讀探測，實際得到 HTTP 200、script-only「使用時間逾時／自動登出」並跳轉 /logout.aspx。舊 requireAuthenticated 僅認登入表單或 Default URL，會漏判並在 formFields 報 FORM_CHANGED。新增去識別 fixture 及精確的逾時訊息＋logout 跳轉辨識，接回既有 SESSION_EXPIRED → 撤銷本機 session／401 流程。一般登出連結和頁面說明文字不可觸發。使用者回報的 requestId 6c13dad7-2914-43af-aeb9-7d4b2ccd86ef 尚未取得對應歷史日誌，不能宣稱已證實该筆根因；也未證實另一裝置登入會使舊 session 失效。

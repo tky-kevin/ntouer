@@ -23,6 +23,12 @@ export function loginForm(page: AisPage) {
   return { fields: fieldsFromForm($, true, form), action: aisUrl(form.attr('action') || '', page.url).href, captcha: aisUrl(captcha, page.url).href };
 }
 export function requireAuthenticated(page: AisPage, $ = load(page.html)) {
-  if ($('#LoginPWD').length || /Default(?:Q)?\.aspx$/i.test(new URL(page.url).pathname)) throw new ProtocolError('SESSION_EXPIRED');
+  // AIS also returns HTTP 200 with a script-only timeout page, not a login form.
+  const expiredScript = $('script').toArray().some(element => {
+    const script = $(element).html() || '';
+    return /alert\(\s*['"][^'"]*使用時間逾時[^'"]*自動登出/.test(script)
+      && /top\.location\.href\s*=\s*['"]\/?logout\.aspx['"]/i.test(script);
+  });
+  if (expiredScript || $('#LoginPWD').length || /(?:Default(?:Q)?|logout)\.aspx$/i.test(new URL(page.url).pathname)) throw new ProtocolError('SESSION_EXPIRED');
 }
 

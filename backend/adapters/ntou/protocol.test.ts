@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import { AisSession, aisUrl, readLimited } from './http.ts';
 import { login } from './login.ts';
-import { formFields, loginForm } from './forms.ts';
+import { formFields, loginForm, requireAuthenticated } from './forms.ts';
 import { parseCourseList, parseGrades, parseSchedule } from './academic.ts';
 import { CookieJar } from 'tough-cookie';
 import { seal, unseal, hash, readToken } from '../../auth/session.ts';
@@ -204,4 +204,11 @@ test('login fields stay scoped to account form without reparsing or changing dup
  assert.equal(result.fields.has('outside'),false);
  assert.equal(result.fields.has('disabled'),false);
  assert.equal(result.fields.has('LoginPWD'),false);
+});
+
+test('HTTP 200 AIS timeout script is session expiry, not a missing form',()=>{
+ const html=readFileSync(new URL('../../fixtures/ntou-session-expired.html',import.meta.url),'utf8');
+ assert.throws(()=>requireAuthenticated({url:'https://ais.ntou.edu.tw/MenuTree.aspx',html}),/SESSION_EXPIRED/);
+ assert.doesNotThrow(()=>requireAuthenticated({url:'https://ais.ntou.edu.tw/MenuTree.aspx',html:'<form><a href="/logout.aspx">Logout</a></form>'}));
+ assert.doesNotThrow(()=>requireAuthenticated({url:'https://ais.ntou.edu.tw/MenuTree.aspx',html:'<form><p>使用時間逾時 自動登出</p></form>'}));
 });
