@@ -58,13 +58,13 @@ export async function handleRequest(request: Request, env: Runtime, context: { c
       case '/api/v1/demo': return json(await demoAdapter.snapshot());
       case '/api/v1/auth/login': {
         if (!env.sessions || !env.solveCaptcha || !env.SESSION_ENCRYPTION_KEY || !env.LOGIN_LIMITER) return error('UPSTREAM_NOT_CONFIGURED', '登入服務尚未設定', 503);
-        if (!(await env.LOGIN_LIMITER.limit({ key: `ip:${context.clientIp}` })).success) return error('RATE_LIMITED', '登入次數過多，請稍後再試', 429);
+        if (!(await env.LOGIN_LIMITER.limit({ key: `ip:${context.clientIp}` })).success) { headers.set('Retry-After','60'); return error('RATE_LIMITED', '登入次數較多，請等候一分鐘後再試。', 429, 'LOGIN_IP_RATE_LIMIT'); }
         let body: { username?: unknown; password?: unknown };
         try { body = JSON.parse(new TextDecoder().decode(await readLimited(new Response(request.body), 4096))); }
         catch { return error('INVALID_REQUEST', '請輸入有效帳密', 400); }
         if (!body || typeof body.username !== 'string' || typeof body.password !== 'string' || !/^[a-z0-9]{4,32}$/i.test(body.username) || !body.password || body.password.length > 256) return error('INVALID_REQUEST', '請輸入有效帳密', 400);
         const username = body.username.toUpperCase();
-        if (!(await env.LOGIN_LIMITER.limit({ key: `account:${await hash(username)}` })).success) return error('RATE_LIMITED', '登入次數過多，請稍後再試', 429);
+        if (!(await env.LOGIN_LIMITER.limit({ key: `account:${await hash(username)}` })).success) { headers.set('Retry-After','60'); return error('RATE_LIMITED', '登入次數較多，請等候一分鐘後再試。', 429, 'LOGIN_ACCOUNT_RATE_LIMIT'); }
         const ais = new AisSession(); await login(ais, username, body.password, env.solveCaptcha);
         body.password = ''; // Never persist credentials.
         const previous = readToken(request); if (previous) await deleteSession(env.sessions, previous);
@@ -90,7 +90,7 @@ export async function handleRequest(request: Request, env: Runtime, context: { c
         if (!stored) { headers.set('Set-Cookie', expiredCookie); return error('UNAUTHORIZED', '登入已過期，請重新登入', 401); }
         const tokenHash = await hash(token), now = Math.floor(Date.now() / 1000);
         const lock = await env.sessions.acquire(tokenHash, now, now + 120);
-        if (!lock) return error('RATE_LIMITED', '資料正在同步，請稍後重試', 429);
+        if (!lock) { headers.set('Retry-After','5'); return error('RATE_LIMITED', '這個帳號有資料正在同步，請等候同步結束後再試。', 429, 'SYNC_ALREADY_RUNNING'); }
         const ais = new AisSession(fetch, stored.cookies);
         try {
           const snapshot = url.pathname.endsWith('/sync') ? {...await academicPart(ais,stored.username,section as 'courses'|'grades',requestId),section} : url.pathname.endsWith('/timetable') ? await academicTimetable(ais,term!,requestId) : await academicSnapshot(ais, stored.username, requestId);

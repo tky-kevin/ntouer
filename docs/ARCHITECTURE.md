@@ -24,7 +24,7 @@ Session cookie 為 Secure、HttpOnly、SameSite=Lax、__Host- 前綴。D1 只存
 
 課表、歷年成績及校曆透過同一 snapshot 提供乾淨 DTO。成績查詢必須完成明細頁的 ReQuery postback，再依欄名解析；初始空外殼不是無成績。校曆 adapter 只讀固定的教務處公開來源，回傳跨日活動、上課週次與明確停課日。臨時異動仍以教師／校方通知為準，來源異動或不支援學年時回報 unavailable。
 
-前端顯示同步時間與來源，可手動更新；更新失敗保留上次資料並標示，401 或 session 硬到期清除私人資料。部分失敗不阻擋其餘已取得內容。瀏覽器不持久化課表／成績。
+前端可手動更新；更新失敗、401 或 session 硬到期都保留本機快照。課表／成績保存於 IndexedDB，部分失敗不阻擋已取得內容；教務 Cookie 不存於前端資料庫。
 
 
 ## 平台移植
@@ -40,7 +40,7 @@ Session cookie 為 Secure、HttpOnly、SameSite=Lax、__Host- 前綴。D1 只存
 
 ## PWA 與資料
 
-Manifest、192／512 圖示、Apple touch icon、SW precache 已建立，圖示由原有中文定稿縮放。SW 只快取公開程式殼與字體，不快取 `/api`、帳密或個資。首次需連線；安裝後離線可開啟殼與重試頁。已開啟畫面的資料只在記憶體保留，重整不保留。
+Manifest、192／512 圖示、Apple touch icon、SW precache 已建立，圖示由原有中文定稿縮放。SW 只快取公開程式殼與字體，不快取 `/api`、帳密或個資。首次需連線；安裝後離線可開啟殼與重試頁。個人資料保存於 IndexedDB，重新整理讀取本機快照，不觸發教務同步。
 
 SW 下載新版後啟用，不提示或強制重載正在操作的頁面；下次開啟或重整載入新版。API 不進 SW cache。個人資料改存 IndexedDB，詳見 [LOCAL-DATA.md](LOCAL-DATA.md)。
 
@@ -76,3 +76,5 @@ Provider 細節集中在 adapter 或 runtime，UI 只接觸乾淨 API。OCR、�
 分段同步使用 /api/v1/sync?section=courses|grades，以及公開 /api/v1/calendar?term=115-1。仍由 API client 取得乾淨部分 DTO；前端只負責排序、合併及保存，校方協定留在 adapter。每個受保護請求沿用 session 原子鎖，前端順序執行，切頁只改未開始項目的順序。session 狀態查詢不抓教務資料。SessionStore 新增 replaceAccount 原子取代，D1 batch 与 Node 記憶體實作一致；沒有引入部署平台相依到 UI。
 
 前端錯誤翻譯在 `src/lib/error-message.ts`，HTTP client 僅保存狀態與追蹤識別；API 追加可選 `diagnosticCode`，不改既有穩定錯誤碼或 runtime 相依。刪除本機資料由 IndexedDB 邊界處理，離線登出待辦不包含憑證，啟動時先處理撤銷再探索登入狀態。帳密備援維持不可匯出 AES 金鑰，未引入 PIN 或新儲存格式。
+
+啟動僅探索 session，不抓資料。使用者操作後的登入／解鎖均以同步 ref guard 阻止重入；同步 401 至多觸發一次使用者授權的儲存帳密重登，重登後的同步不再遞迴恢復。429 停止剩餘項目，同批其他失敗集中一則 ErrorDialogs 並保留每個 requestId。登入 IP／帳號限流與同步鎖各有 diagnosticCode，後端限流閾值不放寬。瀏覽器回歸脚本見 scripts/verify-session-browser.js（Playwright CLI run-code --filename），使用假 transport 和合成加密帳密，不呼叫校方。

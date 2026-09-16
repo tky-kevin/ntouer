@@ -92,3 +92,22 @@ test('school transport failure exposes a fixed diagnostic code without response 
  const result=await response.json() as {error:{code:string;diagnosticCode:string};requestId:string};
  assert.equal(response.status,503);assert.equal(result.error.code,'UPSTREAM_UNAVAILABLE');assert.equal(result.error.diagnosticCode,'UPSTREAM_NETWORK_ERROR');assert.ok(result.requestId);assert.equal(JSON.stringify(result).includes('sensitive'),false);
 });
+
+test('IP and account login limits stop before school traffic with distinct safe diagnostics',async(t)=>{
+ t.mock.method(globalThis,'fetch',async()=>{assert.fail('limited login must not reach school');});
+ for(const scope of ['ip','account']){
+  const calls:string[]=[];
+  const response=await handleRequest(new Request('https://api.example/api/v1/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'synthetic',password:'synthetic'})}),{...env,DATA_SOURCE:'ntou',sessions:memorySessions(),SESSION_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),solveCaptcha:async()=> 'AB12',LOGIN_LIMITER:{limit:async({key})=>{calls.push(key);return {success:!key.startsWith(scope+':')};}}});
+  assert.equal(response.status,429);assert.equal(response.headers.get('Retry-After'),'60');
+  const result=await response.json() as {error:{diagnosticCode:string}};
+  assert.equal(result.error.diagnosticCode,scope==='ip'?'LOGIN_IP_RATE_LIMIT':'LOGIN_ACCOUNT_RATE_LIMIT');
+  assert.equal(calls.length,scope==='ip'?1:2);
+ }
+});
+test('sync lock collision is distinguished from login throttling',async()=>{
+ const sessions=memorySessions(),secret=Buffer.alloc(32,7).toString('base64');
+ const previous=await createSession(sessions,secret,{username:'SYNTHETIC',cookies:await new CookieJar().serialize()});
+ const response=await handleRequest(new Request('https://api.example/api/v1/sync?section=courses',{headers:{Cookie:previous.cookie.split(';')[0]}}),{...env,DATA_SOURCE:'ntou',sessions:{...sessions,acquire:async()=>false},SESSION_ENCRYPTION_KEY:secret});
+ assert.equal(response.status,429);assert.equal(response.headers.get('Retry-After'),'5');
+ const result=await response.json() as {error:{diagnosticCode:string}};assert.equal(result.error.diagnosticCode,'SYNC_ALREADY_RUNNING');
+});

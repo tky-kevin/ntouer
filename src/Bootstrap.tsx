@@ -44,6 +44,7 @@ function WorkspaceApp() {
   const controller = useRef<AbortController | null>(null);
   const auth = useRef(false),
     running = useRef(false),
+    unlocking = useRef(false),
     view = useRef("home"),
     generation = useRef(0);
   const [progress, setProgress] = useState(0),
@@ -86,7 +87,7 @@ function WorkspaceApp() {
     latest.current = s;
     setData(s);
   }
-  async function refresh(allowAuth = auth.current) {
+  async function refresh(allowAuth = auth.current, recoverLogin = false, initialErrors: unknown[] = []) {
     if (running.current) return;
     running.current = true;
     const control = new AbortController();
@@ -99,6 +100,8 @@ function WorkspaceApp() {
       ? ["courses", "grades", "calendar"]
       : ["calendar"];
     setWaiting([...pending]);
+    const errors: unknown[]=[...initialErrors];
+    let expired=false;
     let total = pending.length,
       complete = 0;
     try {
@@ -136,7 +139,7 @@ function WorkspaceApp() {
           try {
             await persist(w);
           } catch {
-            report("已取得資料，但無法保存於本機。");
+            errors.push("已取得資料，但無法保存於本機。請確認可用儲存空間後重試。");
           }
           complete++;
           setProgress(Math.round((complete / total) * 100));
@@ -144,13 +147,13 @@ function WorkspaceApp() {
           if (run !== generation.current) return;
           if (e instanceof ApiClientError && e.code === "UNAUTHORIZED") {
             setAuth(false);
-            report(e);
-            pending.splice(
-              0,
-              pending.length,
-              ...pending.filter((x) => x === "calendar"),
-            );
-          } else report(e);
+            expired=true;
+            if(!recoverLogin) errors.push(e);
+            break;
+          }
+          errors.push(e);
+          // A shared limit/lock is not a section error: stop, never fan out or auto-retry.
+          if(e instanceof ApiClientError && (e.code==='RATE_LIMITED'||e.status===429)) break;
         }
         const at = pending.indexOf(section);
         if (at >= 0) pending.splice(at, 1);
@@ -162,6 +165,10 @@ function WorkspaceApp() {
         setBusy(false);
         setWaiting([]);
       }
+    }
+    if(run===generation.current) {
+      if(errors.length) report(errors);
+      if(expired&&recoverLogin) void requestLogin();
     }
   }
   useEffect(() => {
@@ -180,7 +187,6 @@ function WorkspaceApp() {
       if(pendingLocalLogout()) {
         try { await api.logout(); completeLocalLogout(); }
         catch { report('本機資料已刪除。連線恢復後會完成登出，目前可使用本機功能。'); }
-        if(active) void refresh(false);
         return;
       }
       const discovery = generation.current;
@@ -196,7 +202,6 @@ function WorkspaceApp() {
           };
           setData(latest.current);
         }
-        void refresh(session.authenticated);
       } catch (e) {
         if (active && discovery === generation.current) report(e);
       }
@@ -214,17 +219,12 @@ function WorkspaceApp() {
     return () => clearTimeout(timer);
   }, [authenticated, data.sessionExpiresAt]);
   async function signIn(username: string, password: string, fromSaved = false) {
-    if (running.current) {
-      if (auth.current) return;
-      controller.current?.abort();
-      generation.current++;
-      setWaiting([]);
-      running.current = false;
-    }
+    if (running.current || (unlocking.current && !fromSaved)) return;
     generation.current++;
     running.current = true;
     setBusy(true);
     setOperation("login");
+    const issues:unknown[]=[];
     try {
       await api.login(username, password);
       completeLocalLogout();
@@ -265,15 +265,15 @@ function WorkspaceApp() {
             setSaved(undefined);
           }
         } catch (e) {
-          report(e);
+          issues.push(e);
         }
       }
       setLogin(false);
       running.current = false;
       setBusy(false);
-      await refresh(true);
+      await refresh(true,false,issues);
     } catch (e) {
-      report(e);
+      report([...issues,e]);
     } finally {
       running.current = false;
       setBusy(false);
@@ -285,15 +285,22 @@ function WorkspaceApp() {
     await signIn(String(f.get("username")).trim(), String(f.get("password")));
   }
   async function unlock() {
-    if (running.current && auth.current) return;
+    if (running.current || unlocking.current) return;
+    unlocking.current=true;
+    generation.current++;
+    setLogin(true);
     setBusy(true);
     setOperation("login");
     try {
       const c = await loadCredentials();
       if (c) { setSaved(await credentialMode()); await signIn(c.username, c.password, true); }
+      else setSaved(undefined);
     } catch (e) {
-      report(e);
+      report(e instanceof DOMException && e.name==='NotAllowedError'
+        ? new ApiClientError('DEVICE_UNLOCK_CANCELLED','裝置驗證未完成。請重試，或輸入學號與密碼登入。')
+        : e);
     } finally {
+      unlocking.current=false;
       setBusy(false);
     }
   }
@@ -325,7 +332,11 @@ function WorkspaceApp() {
       location.reload();
     } catch(error) { deletingLocal.current=false; throw error; }
   }
-  const requestLogin = () => setLogin(true);
+  function requestLogin() {
+    if(running.current || unlocking.current) return;
+    // This only runs after a user action, never during page initialization.
+    void unlock();
+  }
   return (
     <>
       <App
@@ -344,7 +355,7 @@ function WorkspaceApp() {
         onDeleteLocal={deleteLocal}
         onRefresh={() =>
           auth.current
-            ? void refresh()
+            ? void refresh(true, true)
             : requestLogin()
         }
         syncing={busy}

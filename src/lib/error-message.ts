@@ -1,6 +1,9 @@
 import {ApiClientError} from '../../packages/api-client/index.ts';
 export type ErrorMessage={message:string;code:string;requestId?:string;status?:number};
 const guidance:Record<string,string>={
+ LOGIN_IP_RATE_LIMIT:'登入次數較多，請等候一分鐘後再試。',
+ LOGIN_ACCOUNT_RATE_LIMIT:'登入次數較多，請等候一分鐘後再試。',
+ SYNC_ALREADY_RUNNING:'這個帳號有資料正在同步，請等候同步結束後再試。',
  UNAUTHORIZED:'登入已過期。需要更新教務資料時，請重新登入；本機資料仍可使用。',
  LOGIN_REJECTED:'登入未成功，請確認學號與密碼後重試。',
  RATE_LIMITED:'操作較頻繁，請稍等一會再試。',
@@ -11,7 +14,7 @@ const guidance:Record<string,string>={
  REQUEST_TIMEOUT:'等待回應逾時，請稍後重試；不需要刪除本機資料。',
 };
 export function errorMessage(error:unknown):ErrorMessage {
- if(error instanceof ApiClientError)return {message:guidance[error.code]||error.message,code:error.diagnosticCode||error.code,status:error.status,requestId:error.requestId};
+ if(error instanceof ApiClientError)return {message:guidance[error.diagnosticCode||error.code]||guidance[error.code]||error.message,code:error.diagnosticCode||error.code,status:error.status,requestId:error.requestId};
  if(error instanceof SyntaxError)return {message:'檔案無法讀取，請選擇由 NTOUer 匯出的 JSON 備份。',code:'BACKUP_INVALID_JSON'};
  const message=typeof error==='string'?error:error instanceof Error?error.message:'';
  // Do not expose browser exception bodies or native implementation details.
