@@ -136,3 +136,15 @@ test('old backups acquire optional category defaults and new category assignment
  const restored=parseBackup(backupJSON(next,null)).workspace;assert.deepEqual(restored.calendarCategories,next.calendarCategories);assert.deepEqual(restored.eventCalendarIds,next.eventCalendarIds);
  for(const categories of [[{id:'custom',name:'',color:'#abcdef'}],[{id:'custom',name:'名稱',color:'url(evil)'}],[...next.calendarCategories,...next.calendarCategories]]) assert.throws(()=>parseBackup(backupJSON({...next,calendarCategories:categories},null)),/分類格式/);
 });
+
+test('theme-following course colors roundtrip without rewriting explicit legacy colors',()=>{
+ const w=emptyWorkspace();const item={id:'C',title:'課程',kind:'課程' as const,date:'2026-09-16',start:'13:10',end:'14:00',room:'',description:''};
+ assert.equal(categorize(item,w).color,undefined);
+ w.edits['115-1:C']={note:'備註',color:'',hidden:false};
+ w.calendarCategories=[{id:'courses',name:'課程',color:''}];
+ const restored=parseBackup(backupJSON(w,null)).workspace;
+ assert.equal(restored.edits['115-1:C'].color,'');assert.equal(categorize(item,restored).color,undefined);
+ assert.equal(categorize({...item,color:'#80d8f7'},restored).color,'#80d8f7');
+ w.calendarCategories=[{id:'courses',name:'課程',color:'#123456'}];
+ assert.equal(categorize(item,parseBackup(backupJSON(w,null)).workspace).color,'#123456');
+});

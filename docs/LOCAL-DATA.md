@@ -23,3 +23,5 @@ WebAuthn 的 `userVerification: required` 由 OS 選擇生物辨識或既有裝�
 Workspace v1 新增可選 calendarCategories（分類 id／名稱／顏色）與 eventCalendarIds（活動 id 對分類 id）。舊工作區缺少欄位時直接使用內建分類；舊 JSON 備份匯入會補空集合，不清空任何課程、活動或備註。新備份會保存分類與指派，匯入驗證數量、唯一 id、非空名稱及 hex 色碼。分類僅是本機呈現偏好，不改校方事件的 category 或 excludedDates。訪客登入轉移時一併合併分類；刪除自訂分類會將指派改為 personal，刪除活動同時清理其指派。
 
 回歸：workspace-model.test.ts 檢查舊版缺欄位、新版往返、無效配色／重複分類；verify-calendar-edit-browser.js 驗證增刪改、重整、課程還原及離線。
+
+課程編輯與課程日曆分類的 `color: ""` 表示跟隨主題；未自訂時不保存當下主題色。舊資料中的明確 hex 顏色完整保留，可在編輯器勾選「跟隨主題」還原。JSON 匯入／匯出保留此語意。

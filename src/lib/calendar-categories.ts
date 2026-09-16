@@ -2,7 +2,7 @@ import type {CalendarCategory, Workspace} from '../platform/workspace-model.ts';
 import type {AgendaItem} from './model.ts';
 
 export const defaultCalendars: CalendarCategory[] = [
-  {id:'courses',name:'課程',color:'#80d8f7'},
+  {id:'courses',name:'課程',color:''},
   {id:'holidays',name:'假期與停課',color:'#c797a6'},
   {id:'study',name:'選課與註冊',color:'#dfb465'},
   {id:'exams',name:'考試與成績',color:'#aba1d5'},
@@ -28,5 +28,5 @@ export function calendarIdFor(item: Pick<AgendaItem,'id'|'title'|'kind'>, worksp
 export function categorize(item: AgendaItem, workspace: Pick<Workspace,'calendarCategories'|'eventCalendarIds'>): AgendaItem {
   const available=calendars(workspace);
   const category=available.find(c=>c.id===calendarIdFor(item,workspace)) || available.find(c=>c.id==='personal')!;
-  return {...item,calendarId:category.id,calendarLabel:category.name,color:item.kind==='課程'&&item.color?item.color:category.color};
+  return {...item,calendarId:category.id,calendarLabel:category.name,color:item.kind==='課程'&&item.color?item.color:category.color||undefined};
 }

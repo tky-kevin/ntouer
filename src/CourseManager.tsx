@@ -1,3 +1,4 @@
+import {CourseColor} from './design-system/CourseColor';
 import {ErrorNotice} from './design-system/Errors';
 import { useState, type FormEvent } from 'react';
 import type { AcademicSnapshot } from '../packages/contracts';
@@ -12,6 +13,7 @@ export function CourseManager({
   onChange: (w: Workspace) => Promise<void>;
   onDone:()=>void;
 }) {
+  const [color,setColor]=useState('');
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const all = [
@@ -107,10 +109,7 @@ export function CourseManager({
           備註
           <textarea name="note" maxLength={2000} />
         </label>
-        <label className="field">
-          顏色
-          <input name="color" type="color" defaultValue="#7ed8f3" />
-        </label>
+        <CourseColor name="color" value={color} onChange={setColor}/>
         <button className="button button-primary" disabled={busy}>
           新增課程
         </button>

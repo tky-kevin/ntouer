@@ -158,11 +158,11 @@ export function parseBackup(text: string): {
       !string(key, 300) ||
       !e ||
       !string(e.note) ||
-      !color(e.color) ||
+      !(e.color === '' || color(e.color)) ||
       typeof e.hidden !== 'boolean'
     )
       throw Error('備註或配色格式錯誤');
-  if(w.calendarCategories!==undefined && (!list(w.calendarCategories,50) || !w.calendarCategories.every((c:any)=>c && string(c.id,100) && c.id && string(c.name,40) && c.name.trim() && color(c.color)) || new Set(w.calendarCategories.map((c:any)=>c.id)).size!==w.calendarCategories.length)) throw Error('日曆分類格式錯誤');
+  if(w.calendarCategories!==undefined && (!list(w.calendarCategories,50) || !w.calendarCategories.every((c:any)=>c && string(c.id,100) && c.id && string(c.name,40) && c.name.trim() && (color(c.color) || (c.id === 'courses' && c.color === ''))) || new Set(w.calendarCategories.map((c:any)=>c.id)).size!==w.calendarCategories.length)) throw Error('日曆分類格式錯誤');
   if(w.eventCalendarIds!==undefined && (!w.eventCalendarIds || typeof w.eventCalendarIds!=='object' || Array.isArray(w.eventCalendarIds) || Object.keys(w.eventCalendarIds).length>4000 || !Object.entries(w.eventCalendarIds).every(([id,category])=>string(id,200)&&string(category,100)))) throw Error('活動分類格式錯誤');
   const s = w.snapshot;
   if (
