@@ -29,7 +29,7 @@ async function receipt(id, kind) {
 }
 let lastId;
 const report = { environment: 'staging', worker: config.name, release, startedAt: new Date().toISOString(), scope: 'public-entry', steps: [] };
-async function waitFor(label, predicate, timeout = 6 * 60_000) {
+async function waitFor(label, predicate, timeout = 8 * 60_000) {
   const end = Date.now() + timeout;
   while (Date.now() < end) {
     const value = await state();
@@ -49,15 +49,20 @@ async function waitFor(label, predicate, timeout = 6 * 60_000) {
 }
 const id = crypto.randomUUID();
 let injected = false;
+function renewFault() {
+  cli('kv', 'key', 'put', 'monitor-drill:v1', JSON.stringify({ id, expiresAt: Date.now() + 10 * 60_000 }), '--binding', 'MONITOR', '--env', 'staging', '--remote', '--ttl', '600');
+}
 try {
   await waitFor('baseline', s => s.check.status === 'healthy' && !s.incident, 18 * 60_000);
-  cli('kv', 'key', 'put', 'monitor-drill:v1', JSON.stringify({ id, expiresAt: Date.now() + 10 * 60_000 }), '--binding', 'MONITOR', '--env', 'staging', '--remote', '--ttl', '600');
+  renewFault();
   injected = true;
   const first = await waitFor('first-failure', s => s.failures >= 1);
   if (first.failures !== 1 || first.history.at(-1).alert !== null) throw new Error('First failure should not notify');
+  renewFault(); // Five-minute Cron needs three runs; keep each lease bounded to ten minutes.
   const incident = await waitFor('incident', s => s.failures >= 2);
   if (incident.failures !== 2 || incident.lastNotification?.kind !== 'incident' || incident.delivery !== 'sent') throw new Error('Second failure should notify');
   report.incidentReceiptVerified = await receipt(incident.lastNotification.messageId, 'incident');
+  renewFault();
   const repeated = await waitFor('suppressed-repeat', s => s.failures >= 3);
   if (repeated.history.at(-1).alert !== null || repeated.lastNotification.messageId !== incident.lastNotification.messageId) throw new Error('Duplicate notification not suppressed');
   cli('kv', 'key', 'delete', 'monitor-drill:v1', '--binding', 'MONITOR', '--env', 'staging', '--remote');

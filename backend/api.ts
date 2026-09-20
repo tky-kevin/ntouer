@@ -5,6 +5,7 @@ import { login } from './adapters/ntou/login.ts';
 import { academicSnapshot } from './adapters/ntou/academic.ts';
 import { createSession, deleteSession, expiredCookie, getSession, hash, readToken, seal } from './auth/session.ts';
 import type { Runtime } from './runtime/ports.ts';
+import type { MonitorState } from './monitoring/health.ts';
 
 export async function handleRequest(request: Request, env: Runtime, context: { clientIp: string } = { clientIp: 'unknown' }): Promise<Response> {
   const requestId = crypto.randomUUID(), url = new URL(request.url), origin = request.headers.get('Origin');
@@ -25,7 +26,12 @@ export async function handleRequest(request: Request, env: Runtime, context: { c
     switch (url.pathname) {
       case '/api/v1/health': return json({ status: 'ok', service: 'ntouer-api', channel: env.RELEASE_CHANNEL || 'local', release: env.RELEASE_SHA || 'local' });
       case '/api/v1/status': {
-        const state = await env.MONITOR.get('protocol:v1', 'json');
+        let state: MonitorState | null;
+        try { state = await env.MONITOR.get('protocol:v1', 'json'); }
+        catch (failure) {
+          console.error(JSON.stringify({ event: 'monitor_storage_failed', operation: 'get', errorType: failure instanceof Error ? failure.name : 'unknown', requestId }));
+          return error('UPSTREAM_UNAVAILABLE', '監測狀態暫時無法取得', 503);
+        }
         const stale = !state || Date.now() - Date.parse(state.check.checkedAt) > 45 * 60 * 1000;
         return json({
           channel: env.RELEASE_CHANNEL || 'local', lastRun: state?.run ?? null,
@@ -80,7 +86,7 @@ export async function handleRequest(request: Request, env: Runtime, context: { c
     }
   } catch (failure) {
     const code = failure instanceof ProtocolError ? failure.code : 'INTERNAL_ERROR';
-    console.error(JSON.stringify({ event: 'api_error', requestId, code }));
+    console.error(JSON.stringify({ event: 'api_error', requestId, route: url.pathname, code }));
     if (code === 'LOGIN_REJECTED') return error('LOGIN_REJECTED', '登入未成功，請確認帳密後重試', 401);
     if (code === 'CAPTCHA_FAILED') return error('CAPTCHA_FAILED', '驗證碼辨識未成功，請重試', 503);
     return error('UPSTREAM_UNAVAILABLE', '教務服務暫時無法完成請求，請稍後重試', 502);

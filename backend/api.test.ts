@@ -28,6 +28,16 @@ test('real mode cannot fall back to demo; monitor starts unconfigured', async ()
   assert.equal(result.data.stale, true);
   assert.equal(result.data.protocol.status, 'not_configured');
 });
+test('monitor storage failure is explicit and not reported as healthy', async () => {
+  const response = await handleRequest(new Request('https://api.example/api/v1/status'), {
+    ...env,
+    MONITOR: { get: async () => { throw new Error('KV unavailable'); }, put: async () => {} },
+  });
+  assert.equal(response.status, 503);
+  const result = await response.json() as { error: { code: string }; requestId: string };
+  assert.equal(result.error.code, 'UPSTREAM_UNAVAILABLE');
+  assert.match(result.requestId, /^[0-9a-f-]{36}$/);
+});
 test('browser cross-origin and non-JSON login/logout are rejected before touching credentials', async () => {
   for (const path of ['login', 'logout']) {
     const response = await handleRequest(new Request(`https://api.example/api/v1/auth/${path}`, { method: 'POST', headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' }, body: '{}' }), env);
