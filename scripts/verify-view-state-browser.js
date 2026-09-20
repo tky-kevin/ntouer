@@ -1,6 +1,6 @@
 // Fresh browser session; npm run preview on port 4173. Synthetic data only.
 // playwright-cli run-code --filename scripts/verify-view-state-browser.js
-async (page) => {
+async function verify(page) {
   const calls = [];
   await page.route('**/api/v1/**', (route) => {
     calls.push(route.request().url());
@@ -164,4 +164,4 @@ async (page) => {
     termWeekFiltersMetricRetained: true,
     noSync: true,
   };
-};
+}

@@ -1,5 +1,5 @@
 // Synthetic data only. Run against a fresh preview browser session.
-async (page) => {
+async function verify(page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   let requests = 0;
   await page.route('**/api/v1/**', async (route) => {
@@ -101,4 +101,4 @@ async (page) => {
     widths: [320, 399, 1366],
     requests,
   };
-};
+}

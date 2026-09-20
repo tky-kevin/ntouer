@@ -1,6 +1,148 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { localSnapshot, mergePart, sectionForView, historicalTerms } from './sync.ts';
+import { runSync } from './sync-run.ts';
+import { emptyWorkspace, type Workspace } from '../platform/workspace-model.ts';
+import { ApiClientError } from '../../packages/api-client/index.ts';
+import type { AcademicSnapshot } from '../../packages/contracts/index.ts';
+
+function syncHarness() {
+  let snapshot: AcademicSnapshot = {
+    ...localSnapshot(),
+    term: { id: '115-1', start: null, end: null },
+    profileId: 'account-a',
+    gradeTerms: { '114-1': [], '113-2': [] },
+  };
+  let workspace: Workspace = { ...emptyWorkspace('account-a'), snapshot };
+  const calls: string[] = [];
+  const saved: string[] = [];
+  const ports: Parameters<typeof runSync>[0] = {
+    owner: 'account-a',
+    authenticated: true,
+    signal: new AbortController().signal,
+    active: () => true,
+    view: () => 'home',
+    read: () => ({ workspace, snapshot }),
+    publish: (w, s) => {
+      workspace = w;
+      snapshot = s;
+    },
+    save: async (w) => {
+      saved.push(w.owner);
+    },
+    progress: () => {},
+    api: {
+      getPart: async (section) => {
+        calls.push(section);
+        return {
+          section,
+          profileId: 'account-a',
+          ...(section === 'courses'
+            ? { term: snapshot.term, courses: [] }
+            : { gradeTerms: snapshot.gradeTerms }),
+        };
+      },
+      getCalendar: async () => {
+        calls.push('calendar');
+        return { section: 'calendar', calendarEvents: [] };
+      },
+      getTimetable: async (term) => {
+        calls.push(term);
+        return {
+          profileId: 'account-a',
+          term: { id: term, start: null, end: null },
+          courses: [],
+          calendarEvents: [],
+        };
+      },
+    },
+  };
+  return { ports, calls, saved };
+}
+
+test('sync waits for each response and save, then fetches known historical terms in order', async () => {
+  const { ports, calls } = syncHarness();
+  ports.save = async () => {
+    calls.push('save');
+  };
+  const result = await runSync(ports);
+  assert.deepEqual(result, { errors: [], expired: false, accountChanged: false });
+  assert.deepEqual(calls, [
+    'courses',
+    'save',
+    'grades',
+    'save',
+    'calendar',
+    'save',
+    '114-1',
+    'save',
+    '113-2',
+    'save',
+  ]);
+});
+
+for (const profileId of ['account-b', undefined]) {
+  for (const history of [false, true]) {
+    test(`sync rejects ${profileId || 'missing'} identity in ${history ? 'history' : 'school section'}`, async () => {
+      const { ports, calls, saved } = syncHarness();
+      if (history) {
+        const original = ports.api.getTimetable;
+        ports.api.getTimetable = async (...args) => ({ ...(await original(...args)), profileId });
+      } else ports.api.getPart = async (section) => ({ section, profileId });
+      const result = await runSync(ports);
+      assert.equal(result.accountChanged, true);
+      assert.equal(result.expired, false); // Never automatically log in the saved account on mismatch.
+      assert.equal(result.errors.length, 1);
+      assert.equal(saved.length, history ? 3 : 0);
+      assert.equal(ports.read().workspace.owner, 'account-a');
+      assert.equal(ports.read().workspace.timetables?.['114-1'], undefined);
+      assert.ok(!calls.includes('113-2'));
+    });
+  }
+}
+
+for (const code of ['UNAUTHORIZED', 'RATE_LIMITED']) {
+  test(`sync stops after one ${code} without subsequent requests`, async () => {
+    const { ports, calls, saved } = syncHarness();
+    ports.api.getPart = async () => {
+      calls.push('failed');
+      throw new ApiClientError(code, code);
+    };
+    const result = await runSync(ports);
+    assert.deepEqual(calls, ['failed']);
+    assert.deepEqual(saved, []);
+    assert.equal(result.expired, code === 'UNAUTHORIZED');
+    assert.equal(result.errors.length, 1);
+  });
+}
+
+test('an old response cannot publish or save after the run or account changes', async () => {
+  for (const accountChange of [false, true]) {
+    const { ports, saved } = syncHarness();
+    ports.api.getPart = async (section) => {
+      if (accountChange) {
+        const current = ports.read();
+        ports.publish({ ...current.workspace, owner: 'account-b' }, current.snapshot);
+      } else ports.active = () => false;
+      return { section, profileId: 'account-a', gradeTerms: { '111-1': [] } };
+    };
+    const before = ports.read().snapshot;
+    await runSync(ports);
+    assert.equal(ports.read().snapshot, before);
+    assert.deepEqual(saved, []);
+  }
+});
+
+test('storage failure preserves fetched data in memory and reports failure while continuing', async () => {
+  const { ports, calls } = syncHarness();
+  ports.save = async () => {
+    throw Error('quota');
+  };
+  const result = await runSync(ports);
+  assert.equal(result.errors.length, 5);
+  assert.ok(ports.read().workspace.timetables?.['114-1']);
+  assert.deepEqual(calls, ['courses', 'grades', 'calendar', '114-1', '113-2']);
+});
 
 test('history sync includes all known semesters without duplicating current or guessing empty terms', () => {
   const s = {

@@ -1,5 +1,5 @@
 // Synthetic data only. Run against a fresh preview browser session.
-async (page) => {
+async function verify(page) {
   let requests = 0;
   await page.route('**/api/v1/**', async (route) => {
     const path = route.request().url().split('/api/v1/')[1];
@@ -86,4 +86,4 @@ async (page) => {
   await page.getByText('尚無上課時段；課程仍保留在清單中').waitFor();
   await page.context().setOffline(false);
   return { requests, roomChangesPreserved: true, missingTimeVisible: true, offlineCache: true };
-};
+}

@@ -1,5 +1,5 @@
 // Synthetic workspace only; verifies local editing without academic network calls.
-async (page) => {
+async function verify(page) {
   const calls = [];
   await page.route('**/api/v1/**', (r) => {
     calls.push(r.request().url());
@@ -233,4 +233,4 @@ async (page) => {
     countdownFormat: true,
     noSchoolRequests: true,
   };
-};
+}

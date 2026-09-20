@@ -1,6 +1,6 @@
 // Run against a fresh browser session and npm run preview on port 4173.
 // playwright-cli run-code --filename scripts/verify-session-browser.js
-async (page) => {
+async function verify(page) {
   let signed = false,
     mode = 'success',
     expired = false;
@@ -280,4 +280,4 @@ async (page) => {
     oneErrorDialogPerSync: true,
     deviceCancellationStops: true,
   };
-};
+}

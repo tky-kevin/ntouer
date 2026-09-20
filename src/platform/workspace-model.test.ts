@@ -125,6 +125,20 @@ test('local-only workspace backup is readable without school login', () => {
   assert.equal(restored.owner, 'local');
 });
 
+test('v1 history remains readable without identity, but explicit foreign history is rejected', () => {
+  const workspace = make();
+  const table = { term: { id: '114-1', start: null, end: null }, courses: [], calendarEvents: [] };
+  workspace.timetables = { '114-1': table };
+  assert.deepEqual(parseBackup(backupJSON(workspace, null)).workspace.timetables?.['114-1'], table);
+  workspace.timetables['114-1'] = { ...table, profileId: 'account-a' };
+  assert.equal(
+    parseBackup(backupJSON(workspace, null)).workspace.timetables?.['114-1'].profileId,
+    'account-a',
+  );
+  workspace.timetables['114-1'] = { ...table, profileId: 'account-b' };
+  assert.throws(() => parseBackup(backupJSON(workspace, null)));
+});
+
 import { calendars, calendarIdFor, categorize } from '../lib/calendar-categories.ts';
 test('calendar categories classify school events without changing authoritative event data', () => {
   const w = emptyWorkspace();

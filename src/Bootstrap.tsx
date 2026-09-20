@@ -14,20 +14,15 @@ import {
   pendingLocalLogout,
   completeLocalLogout,
 } from './platform/local-db';
-import {
-  emptyWorkspace,
-  visibleSnapshot,
-  withSnapshot,
-  cleanSnapshot,
-  type Workspace,
-} from './platform/workspace-model';
+import { emptyWorkspace, visibleSnapshot, type Workspace } from './platform/workspace-model';
 import {
   credentialMode,
   loadCredentials,
   saveCredentials,
   forgetCredentials,
 } from './platform/credentials';
-import { localSnapshot, mergePart, sectionForView, historicalTerms } from './lib/sync';
+import { localSnapshot } from './lib/sync';
+import { runSync } from './lib/sync-run';
 const api = createApiClient(import.meta.env.VITE_API_BASE_URL || '');
 export function Bootstrap() {
   return (
@@ -72,25 +67,39 @@ function WorkspaceApp() {
     ]);
     current.current = w;
     setWorkspace(w);
-    if (w.snapshot) {
-      const next = {
-        ...w.snapshot,
-        sessionExpiresAt: auth.current ? latest.current.sessionExpiresAt : undefined,
-      };
-      latest.current = next;
-      setData(next);
+    const next = {
+      ...(w.snapshot || localSnapshot()),
+      sessionExpiresAt: auth.current ? latest.current.sessionExpiresAt : undefined,
+    };
+    latest.current = next;
+    setData(next);
+  }
+  async function changeWorkspace(w: Workspace) {
+    if (running.current || unlocking.current) throw Error('請等目前操作完成後再保存本機資料。');
+    running.current = true;
+    generation.current++;
+    try {
+      if (w.owner !== current.current.owner) setAuth(false);
+      await persist(w);
+    } finally {
+      running.current = false;
     }
   }
   async function adopt(owner: string, fromStorage = false) {
+    const expected = generation.current;
     const w =
       owner === current.current.owner && !fromStorage
         ? current.current
         : (await readLocal<Workspace>(`workspace:${owner}`)) || emptyWorkspace(owner);
+    if (expected !== generation.current || deletingLocal.current) return false;
+    if (!fromStorage) await writeLocalEntries([['active-owner', owner]]);
+    if (expected !== generation.current || deletingLocal.current) return false;
     current.current = w;
     setWorkspace(w);
     const s = w.snapshot || localSnapshot();
     latest.current = s;
     setData(s);
+    return true;
   }
   async function refresh(
     allowAuth = auth.current,
@@ -105,105 +114,40 @@ function WorkspaceApp() {
     setBusy(true);
     setOperation('snapshot');
     setProgress(0);
-    const pending: SyncSection[] = allowAuth ? ['courses', 'grades', 'calendar'] : ['calendar'];
-    setWaiting([...pending]);
-    const errors: unknown[] = [...initialErrors];
-    let expired = false,
-      stopped = false;
-    let total = pending.length,
-      complete = 0;
     try {
-      while (pending.length && run === generation.current) {
-        const preferred = sectionForView(view.current);
-        const index = pending.includes(preferred) ? pending.indexOf(preferred) : 0;
-        const section = pending[index];
-        try {
-          const part =
-            section === 'calendar'
-              ? await api.getCalendar(latest.current.term.id, control.signal)
-              : await api.getPart(section, control.signal);
-          if (run !== generation.current) return;
-          if (part.profileId && part.profileId !== current.current.owner)
-            await adopt(part.profileId);
-          if (
-            section === 'courses' &&
-            part.term?.id !== latest.current.term.id &&
-            !pending.includes('calendar')
-          ) {
-            pending.push('calendar');
-            total++;
-          }
-          const next = mergePart(latest.current, part);
-          latest.current = next;
-          setData(next);
-          const w =
-            section === 'courses'
-              ? withSnapshot(current.current, next)
-              : { ...current.current, snapshot: cleanSnapshot(next) };
+      const result = await runSync({
+        api,
+        owner: current.current.owner,
+        authenticated: allowAuth,
+        signal: control.signal,
+        active: () => run === generation.current,
+        view: () => view.current,
+        read: () => ({ workspace: current.current, snapshot: latest.current }),
+        publish: (w, snapshot) => {
           current.current = w;
+          latest.current = snapshot;
           setWorkspace(w);
-          try {
-            await persist(w);
-          } catch {
-            errors.push('已取得資料，但無法保存於本機。請確認可用儲存空間後重試。');
-          }
-          complete++;
-          setProgress(Math.round((complete / total) * (allowAuth ? 60 : 100)));
-        } catch (e) {
-          if (run !== generation.current) return;
-          if (e instanceof ApiClientError && e.code === 'UNAUTHORIZED') {
-            setAuth(false);
-            expired = true;
-            stopped = true;
-            if (!recoverLogin) errors.push(e);
-            break;
-          }
-          errors.push(e);
-          // A shared limit/lock is not a section error: stop, never fan out or auto-retry.
-          if (e instanceof ApiClientError && (e.code === 'RATE_LIMITED' || e.status === 429)) {
-            stopped = true;
-            break;
-          }
-        }
-        const at = pending.indexOf(section);
-        if (at >= 0) pending.splice(at, 1);
-        setWaiting([...pending]);
-      }
-      // School queries mutate shared session view state: fetch semesters sequentially.
-      // The main sections are already usable; only the header remains busy now.
-      if (allowAuth && !stopped && run === generation.current) {
-        const terms = historicalTerms(
-          latest.current,
-          Object.keys(current.current.timetables || {}),
-        );
-        for (const [index, term] of terms.entries()) {
-          try {
-            const table = await api.getTimetable(term, control.signal);
-            if (run !== generation.current) return;
-            if (table.term.id !== term) throw Error('課表學期不符，未保存資料');
-            await persist({
-              ...current.current,
-              timetables: { ...current.current.timetables, [term]: table },
-            });
-          } catch (e) {
-            if (run !== generation.current) return;
-            if (e instanceof ApiClientError && e.code === 'UNAUTHORIZED') {
-              setAuth(false);
-              expired = true;
-              stopped = true;
-              if (!recoverLogin) errors.push(e);
-              break;
-            }
-            errors.push(e);
-            if (e instanceof ApiClientError && (e.code === 'RATE_LIMITED' || e.status === 429)) {
-              stopped = true;
-              break;
-            }
-          }
-          setProgress(60 + Math.round(((index + 1) / terms.length) * 40));
-        }
-        if (!stopped) setProgress(100);
-      }
+          setData(snapshot);
+        },
+        // Sync never changes the active account, including while a write is pending.
+        save: (w) => writeLocalEntries([['workspace:' + w.owner, w]]),
+        progress: (percent, pending) => {
+          setProgress(percent);
+          setWaiting(pending);
+        },
+      });
+      if (run !== generation.current) return;
+      if (result.expired || result.accountChanged) setAuth(false);
+      const errors = [
+        ...initialErrors,
+        ...result.errors.filter(
+          (e) => !(recoverLogin && e instanceof ApiClientError && e.code === 'UNAUTHORIZED'),
+        ),
+      ];
+      if (errors.length) report(errors);
+      // Release the operation before the single explicit recovery attempt.
+      running.current = false;
+      if (result.expired && recoverLogin) void requestLogin();
     } finally {
       if (run === generation.current) {
         running.current = false;
@@ -211,11 +155,8 @@ function WorkspaceApp() {
         setWaiting([]);
       }
     }
-    if (run === generation.current) {
-      if (errors.length) report(errors);
-      if (expired && recoverLogin) void requestLogin();
-    }
   }
+
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -242,8 +183,9 @@ function WorkspaceApp() {
       try {
         const session = await api.session();
         if (!active || discovery !== generation.current) return;
+        if (session.profileId && !(await adopt(session.profileId))) return;
+        if (!active || discovery !== generation.current) return;
         setAuth(session.authenticated);
-        if (session.profileId) await adopt(session.profileId);
         if (session.sessionExpiresAt) {
           latest.current = {
             ...latest.current,
@@ -383,7 +325,7 @@ function WorkspaceApp() {
     }
   }
   async function deleteLocal() {
-    if (running.current) throw Error('請等目前操作完成後再刪除本機資料。');
+    if (running.current || unlocking.current) throw Error('請等目前操作完成後再刪除本機資料。');
     deletingLocal.current = true;
     generation.current++;
     controller.current?.abort();
@@ -421,7 +363,7 @@ function WorkspaceApp() {
             snapshot={visibleSnapshot(workspace, data)}
             rawSnapshot={data}
             workspace={workspace}
-            onWorkspaceChange={persist}
+            onWorkspaceChange={changeWorkspace}
             onLogout={signOut}
             onDeleteLocal={deleteLocal}
             onRefresh={() => (auth.current ? void refresh(true, true) : requestLogin())}

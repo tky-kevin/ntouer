@@ -1,5 +1,5 @@
 // Isolated design-system checks; no school data.
-async (page) => {
+async function verify(page) {
   await page.route('**/api/v1/**', (r) =>
     r.fulfill({
       contentType: 'application/json',
@@ -67,4 +67,4 @@ async (page) => {
     actualMotionValues: true,
     mobileDesktop: true,
   };
-};
+}

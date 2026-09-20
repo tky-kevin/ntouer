@@ -1,5 +1,5 @@
 // Synthetic offline workspace; no academic calls.
-async (page) => {
+async function verify(page) {
   await page.route('**/api/v1/**', (r) =>
     r.fulfill({
       contentType: 'application/json',
@@ -75,4 +75,4 @@ async (page) => {
     reloadPersists: true,
     darkRestored: true,
   };
-};
+}

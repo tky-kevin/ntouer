@@ -21,7 +21,7 @@ flowchart LR
 | 位置 | 責任 | 禁止混入 |
 | --- | --- | --- |
 | `src/` | UI、呈現、使用者操作協調 | 直接 fetch 遠端資料、教務解析、原生 SDK |
-| `src/lib/` | 純模型與呈現邏輯；React 邏輯另置 TSX | 校方協定、部署平台相依 |
+| `src/lib/` | 純模型、呈現邏輯與可注入依賴的同步協調；React 邏輯另置 TSX | 校方協定、部署平台相依 |
 | `src/platform/` | IndexedDB、偏好、帳密保護、平台能力 | 教務解析；未實作能力偽裝成功 |
 | `packages/contracts/` | 純 TypeScript DTO、錯誤碼 | React、Workers、平台 SDK |
 | `packages/api-client/` | HTTP、API 錯誤與教務請求序列 | HTML、校方 Cookie、parser |
@@ -35,11 +35,12 @@ flowchart LR
 
 ## 同步與 session
 
-- `Bootstrap` 是 UI 教務同步的唯一協調入口；頁面切換、學期切換與重新整理只讀本機／探索登入狀態，不自行同步。使用者要求同步或完成登入後，先處理主要資料，再循序取得已知歷史學期。
+- `Bootstrap` 是 UI 教務同步的唯一操作入口，負責登入、畫面狀態與依賴接線；`sync-run.ts` 負責一次同步的順序、帳號核對、錯誤停止與保存，API／儲存可注入。頁面切換、學期切換與重新整理不自行同步。使用者要求同步或完成登入後，先處理主要資料，再循序取得已知歷史學期。
+- 一次同步固定工作區 owner；課程、成績與歷史課表回應必須具有相同 `profileId`，缺失或不符即停止，不自動採用另一帳號或重登。舊工作不得發布到新工作區；同步只寫該工作區，不修改 `active-owner`。同分頁同步／登入未結束前，保存自訂內容或匯入須等待；表單仍保留。
 - 切頁只調整未開始項目的順序。每學期成功即保存；失敗保留既有資料。401 停止受保護查詢，一次使用者操作至多用已保存帳密重登一次；429 停止剩餘項目，不放寬後端限流。錯誤集中呈現並保留各 requestId。
 - 同一 api-client 的教務請求共用序列。排隊工作可取消；已送出的請求須等底層回應完成才釋放序列，UI 可立即停止等待。前一筆失敗停止已排隊工作，後續明確操作可重新嘗試；公開校曆不占此序列。
 - Client 序列僅限同一實例，不能取代伺服器 session 原子鎖。跨分頁／裝置與重整仍可能碰到 `SYNC_ALREADY_RUNNING`；不能把鎖衝突當作登入限流，也不能以 requestId 推斷來源。
-- Session 30 分鐘硬到期，登出即撤銷；同帳號新登入通過校方驗證後才原子取代舊 session。過期／撤銷資料不能被更新復活，舊同步回傳前須再次核對有效性。安全與 runtime 語意見 [AGENTS.md](../AGENTS.md)、[RUNTIMES.md](RUNTIMES.md)。
+- Session 30 分鐘硬到期，登出即撤銷；同帳號新登入通過校方驗證後才原子取代舊 session。同步最後保存密文時原子核對期限、撤銷與鎖所有權，成功才授權回傳；不能以先讀後寫代替。舊工作不能更新或釋放新鎖；遲到的 GET／401 不清除瀏覽器 Cookie，以免覆蓋新登入。安全與 runtime 語意見 [AGENTS.md](../AGENTS.md)、[RUNTIMES.md](RUNTIMES.md)。
 - Session Cookie 使用 Secure、HttpOnly、SameSite=Lax 與 `__Host-` 前綴；CORS 使用精確 allowlist，不使用 `*`，也不能代替認證。原生 cookie jar／安全儲存接線與 Bearer 認證尚未實作，不宣稱已可使用。
 
 ## 本機資料與呈現

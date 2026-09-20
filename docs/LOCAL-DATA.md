@@ -1,6 +1,8 @@
 # 本機資料與備份
 
-首次加入 IndexedDB `ntouer-local`，資料庫與 Workspace schema 均為 1。`records` 中以快照的 `profileId` 隔離帳號；`workspace:<id>` 和 `active-owner` 在同一個 transaction 寫入。伺服器提供帳號的 SHA-256 識別，不回傳原始學號。此識別只作本機分組，不是授權或匿名化保證。
+首次加入 IndexedDB `ntouer-local`，資料庫與 Workspace schema 均為 1。`records` 以 `workspace:<profileId>` 隔離帳號；明確選擇帳號時保存 `active-owner`，同步只保存原帳號工作區，不切換帳號。自訂內容／匯入與 active-owner 在同一 transaction 保存。伺服器提供帳號的 SHA-256 識別，不回傳原始學號。此識別只作本機分組，不是授權或匿名化保證。
+
+新增的歷史課表 `profileId` 是可選保存欄位：舊 v1 備份／快取缺少它仍可讀取；存在時必須等於工作區 owner。新的遠端同步則要求明確身份，缺少或不符時拒絕保存。此變更不需清空或升級資料庫；API 必須先於 Web 更新。
 
 已發布的 localStorage 偏好 v1 保持原格式，既有 0→1 採納遷移不變、不清空。新 IndexedDB 升級只建立新的 store；未來變更要加版本遷移及舊版測試。JSON 備份另外標記 `format=ntouer-backup`、`version=1`；拒絕未知版本、超過 5 MB、錯誤日期、無效分數與危險連結。回退舊程式不刪除此資料庫。
 

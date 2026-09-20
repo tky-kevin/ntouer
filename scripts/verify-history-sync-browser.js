@@ -1,5 +1,5 @@
 // Run against a fresh preview session. All academic responses are synthetic.
-async (page) => {
+async function verify(page) {
   let calls = [],
     active = 0,
     maxActive = 0,
@@ -17,7 +17,7 @@ async (page) => {
     try {
       if (path.startsWith('sync?')) {
         const section = path.split('=')[1];
-        return await reply({ data: { ...snapshot, section } });
+        return await reply({ data: { ...snapshot, profileId: 'qa-batch', section } });
       }
       if (path.startsWith('calendar?'))
         return await reply({
@@ -38,7 +38,13 @@ async (page) => {
             },
             429,
           );
-        return await reply({ data: { ...history, term: { id: term, start: null, end: null } } });
+        return await reply({
+          data: {
+            ...history,
+            profileId: mode === 'account-change' ? 'another-account' : 'qa-batch',
+            term: { id: term, start: null, end: null },
+          },
+        });
       }
       throw Error('Unexpected ' + path);
     } finally {
@@ -146,13 +152,45 @@ async (page) => {
   await page.getByRole('button', { name: '知道了' }).click();
   await page.getByLabel('課表學期').selectOption('113-2');
   if ((await page.locator('.course-block').count()) !== 1) throw Error('Failure cleared cache');
+  mode = 'account-change';
+  calls = [];
+  await page.getByRole('button', { name: '更新資料', exact: true }).click();
+  await page.getByRole('dialog', { name: '無法完成操作' }).waitFor();
+  await page.getByText('登入帳號已變更或無法確認，已停止同步。請重新登入要使用的帳號。').waitFor();
+  if (calls.filter((p) => p.startsWith('timetable?')).length !== 1 || calls.includes('auth/login'))
+    throw Error('Account change continued sync or automatically logged in');
+  const owner = await page.evaluate(async () => {
+    const db = await new Promise((resolve) => {
+      const request = indexedDB.open('ntouer-local', 1);
+      request.onsuccess = () => resolve(request.result);
+    });
+    const result = await new Promise((resolve) => {
+      const request = db.transaction('records').objectStore('records').get('active-owner');
+      request.onsuccess = () => resolve(request.result);
+    });
+    db.close();
+    return result;
+  });
+  if (owner !== 'qa-batch') throw Error('Sync changed the active workspace');
+  await page.getByRole('button', { name: '知道了' }).click();
+  await page.locator('dialog').waitFor({ state: 'hidden' });
+  await page.context().setOffline(true);
+  try {
+    await page.getByLabel('課表學期').selectOption('113-2');
+    if ((await page.locator('.course-block').count()) !== 1)
+      throw Error('Offline cache unavailable');
+  } finally {
+    await page.context().setOffline(false);
+  }
   return {
     sequential: true,
     allTermsCached: true,
     noRefreshSync: true,
     backgroundNavigation: true,
     limitStops: true,
+    accountChangeStops: true,
+    offlineCachePreserved: true,
     semesterSwitchIsLocal: true,
     modalEnter: duration,
   };
-};
+}
