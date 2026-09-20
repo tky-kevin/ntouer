@@ -86,6 +86,7 @@ export type ProtocolCheck = {
 
 export type TimetableData = Pick<
   AcademicSnapshot,
+  | 'profileId'
   | 'term'
   | 'courses'
   | 'enrolledCourses'

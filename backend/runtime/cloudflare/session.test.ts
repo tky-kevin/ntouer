@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { d1Sessions } from './index.ts';
+import { verifySessionCommit } from '../session-contract.ts';
 
 test('D1 migration preserves legacy records but expires unindexed credentials; account replacement is atomic', async () => {
   const sql = new DatabaseSync(':memory:');
@@ -53,7 +54,8 @@ test('D1 migration preserves legacy records but expires unindexed credentials; a
   assert.equal(await store.get('old', 1), null);
   assert.ok(await store.get('other', 1));
   assert.ok(await store.get('new', 1));
-  await store.update('old', 'late write');
+  await store.update('old', 'late write', 1, 121);
   assert.equal(await store.get('old', 1), null);
+  await verifySessionCommit(store);
   sql.close();
 });

@@ -36,14 +36,19 @@ export function d1Sessions(db: D1Database): SessionStore {
         .bind(until, hash, now, now)
         .first());
     },
-    async update(hash, payload) {
-      await db
-        .prepare('UPDATE sessions SET payload = ? WHERE token_hash = ?')
-        .bind(payload, hash)
-        .run();
+    async update(hash, payload, now, until) {
+      return !!(await db
+        .prepare(
+          'UPDATE sessions SET payload = ? WHERE token_hash = ? AND expires_at > ? AND busy_until = ? AND busy_until > ? RETURNING token_hash',
+        )
+        .bind(payload, hash, now, until, now)
+        .first());
     },
-    async release(hash) {
-      await db.prepare('UPDATE sessions SET busy_until = 0 WHERE token_hash = ?').bind(hash).run();
+    async release(hash, until) {
+      await db
+        .prepare('UPDATE sessions SET busy_until = 0 WHERE token_hash = ? AND busy_until = ?')
+        .bind(hash, until)
+        .run();
     },
     async prune(now) {
       await db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now).run();

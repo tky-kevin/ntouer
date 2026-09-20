@@ -6,6 +6,11 @@ import { createNodeServer } from './server.ts';
 import { createSession, getSession, deleteSession, hash } from '../../auth/session.ts';
 import { CookieJar } from 'tough-cookie';
 import { runScheduled } from '../../scheduled.ts';
+import { verifySessionCommit } from '../session-contract.ts';
+
+test('memory sessions fence stale writes and lock releases', async () => {
+  await verifySessionCommit(memorySessions());
+});
 
 test('session port preserves encryption, revocation, expiry and atomic locking', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
@@ -24,11 +29,11 @@ test('session port preserves encryption, revocation, expiry and atomic locking',
     await Promise.all([store.acquire(id, now, now + 120), store.acquire(id, now, now + 120)]),
     [true, false],
   );
-  await store.release(id);
+  await store.release(id, now + 120);
   assert.equal(await store.acquire(id, now, now + 120), true);
   await deleteSession(store, session.token);
   assert.equal(await getSession(store, secret, session.token), null);
-  await store.update(id, 'late write');
+  await store.update(id, 'late write', now, now + 120);
   assert.equal(await store.get(id, now), null);
   await store.insert('expired', 'encrypted', now);
   assert.equal(await store.get('expired', now), null);
@@ -129,7 +134,7 @@ test('new same-account session atomically retires the old token without affectin
   assert.equal(await getSession(store, secret, old.token), null);
   assert.ok(await getSession(store, secret, replacement.token));
   assert.ok(await getSession(store, secret, other.token));
-  await store.update(await hash(old.token), 'late write');
+  await store.update(await hash(old.token), 'late write', 1, 121);
   assert.equal(await getSession(store, secret, old.token), null);
   const lastTwo = await Promise.all([
     createSession(store, secret, payload),

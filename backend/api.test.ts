@@ -1,5 +1,6 @@
 import { memorySessions } from './runtime/node/index.ts';
-import { createSession, getSession } from './auth/session.ts';
+import { createSession, getSession, hash } from './auth/session.ts';
+import { AisSession, ProtocolError } from './adapters/ntou/http.ts';
 import { CookieJar } from 'tough-cookie';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -17,6 +18,86 @@ const env = {
   NTOU_PASSWORD: '',
   MONITOR: { get: async () => null, put: async () => {} },
 };
+
+for (const revoke of [false, true]) {
+  test(`sync ${revoke ? 'rejects revocation at commit' : 'returns the authenticated identity'}`, async (t) => {
+    const sessions = memorySessions();
+    const secret = Buffer.alloc(32, 7).toString('base64');
+    const session = await createSession(sessions, secret, {
+      username: 'SYNTHETIC',
+      cookies: await new CookieJar().serialize(),
+    });
+    const pages = [
+      '<form></form><script>tree.lastIndex = 0</script><a title="教務系統" href="/grades.aspx">Grades</a>',
+      '<form></form>',
+      `<table id="DataGrid"><tr><td onclick="doEdit1_2(this, 'STNO|SYNTHETIC')"></td></tr></table><script>viewpage = '/detail.aspx'</script>`,
+      '<form><span id="M_STNO">SYNTHETIC</span><a id="ReQuery">Query</a></form>',
+      readFileSync('backend/fixtures/ntou-grades.html', 'utf8'),
+    ];
+    t.mock.method(AisSession.prototype, 'page', async () => {
+      const html = pages.shift();
+      assert.ok(html, 'unexpected upstream request');
+      return { html, url: 'https://ais.ntou.edu.tw/grades.aspx' };
+    });
+    const commit = sessions.update;
+    let commits = 0;
+    sessions.update = async (...args) => {
+      commits++;
+      // Revocation occurs after all reads/encryption, just before the atomic write.
+      if (revoke) await sessions.delete(args[0]);
+      return commit(...args);
+    };
+    const response = await handleRequest(
+      new Request('https://api.example/api/v1/sync?section=grades', {
+        headers: { Cookie: `__Host-ntouer-session=${session.token}` },
+      }),
+      { ...env, sessions, SESSION_ENCRYPTION_KEY: secret },
+    );
+    const result = (await response.json()) as {
+      data?: { profileId: string };
+      error?: { code: string };
+    };
+    assert.equal(pages.length, 0);
+    assert.equal(commits, 1);
+    assert.equal(response.status, revoke ? 401 : 200);
+    if (revoke) {
+      assert.equal(result.error?.code, 'UNAUTHORIZED');
+      assert.equal(result.data, undefined);
+      assert.equal(response.headers.get('Set-Cookie'), null);
+      assert.equal(await getSession(sessions, secret, session.token), null);
+    } else {
+      assert.equal(result.data?.profileId, await hash('SYNTHETIC'));
+      const now = Math.floor(Date.now() / 1000);
+      assert.equal(await sessions.acquire(await hash(session.token), now, now + 120), true);
+    }
+  });
+}
+
+test('a late upstream expiry cannot clear or revoke a replacement login', async (t) => {
+  const sessions = memorySessions();
+  const secret = Buffer.alloc(32, 7).toString('base64');
+  const payload = { username: 'SYNTHETIC', cookies: await new CookieJar().serialize() };
+  const old = await createSession(sessions, secret, payload);
+  let replacement: Awaited<ReturnType<typeof createSession>> | undefined;
+  t.mock.method(AisSession.prototype, 'page', async () => {
+    replacement = await createSession(sessions, secret, payload);
+    throw new ProtocolError('SESSION_EXPIRED');
+  });
+  const request = () =>
+    new Request('https://api.example/api/v1/sync?section=grades', {
+      headers: { Cookie: `__Host-ntouer-session=${old.token}` },
+    });
+  const runtime = { ...env, sessions, SESSION_ENCRYPTION_KEY: secret };
+  for (const response of [
+    await handleRequest(request(), runtime),
+    await handleRequest(request(), runtime),
+  ]) {
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get('Set-Cookie'), null);
+  }
+  assert.ok(replacement);
+  assert.ok(await getSession(sessions, secret, replacement.token));
+});
 test('API client consumes demo snapshot through HTTP contract', async () => {
   const client = createApiClient('https://api.example', async (input, init) =>
     handleRequest(new Request(input, init), env),

@@ -28,13 +28,15 @@ export function memorySessions(): SessionStore {
       row.busy = until;
       return true;
     },
-    async update(hash, payload) {
+    async update(hash, payload, now, until) {
       const row = rows.get(hash);
-      if (row) row.payload = payload;
+      if (!row || row.expires <= now || row.busy !== until || until <= now) return false;
+      row.payload = payload;
+      return true;
     },
-    async release(hash) {
+    async release(hash, until) {
       const row = rows.get(hash);
-      if (row) row.busy = 0;
+      if (row?.busy === until) row.busy = 0;
     },
     async prune(now) {
       for (const [hash, row] of rows) if (row.expires <= now) rows.delete(hash);

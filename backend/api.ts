@@ -212,12 +212,12 @@ export async function handleRequest(
           return error('UPSTREAM_NOT_CONFIGURED', '登入服務尚未設定', 503);
         const stored = await getSession(env.sessions, env.SESSION_ENCRYPTION_KEY, token);
         if (!stored) {
-          headers.set('Set-Cookie', expiredCookie);
           return error('UNAUTHORIZED', '登入已過期，請重新登入', 401);
         }
         const tokenHash = await hash(token),
           now = Math.floor(Date.now() / 1000);
-        const lock = await env.sessions.acquire(tokenHash, now, now + 120);
+        const lockUntil = now + 120;
+        const lock = await env.sessions.acquire(tokenHash, now, lockUntil);
         if (!lock) {
           headers.set('Retry-After', '5');
           return error(
@@ -227,13 +227,16 @@ export async function handleRequest(
             'SYNC_ALREADY_RUNNING',
           );
         }
-        const ais = new AisSession(fetch, stored.cookies);
         try {
+          // Re-read under the lease: another sync may have committed fresh cookies.
+          const active = await getSession(env.sessions, env.SESSION_ENCRYPTION_KEY, token);
+          if (!active) return error('UNAUTHORIZED', '登入已過期，請重新登入', 401);
+          const ais = new AisSession(fetch, active.cookies);
           const snapshot = url.pathname.endsWith('/sync')
             ? {
                 ...(await academicPart(
                   ais,
-                  stored.username,
+                  active.username,
                   section as 'courses' | 'grades',
                   requestId,
                 )),
@@ -241,34 +244,39 @@ export async function handleRequest(
               }
             : url.pathname.endsWith('/timetable')
               ? await academicTimetable(ais, term!, requestId)
-              : await academicSnapshot(ais, stored.username, requestId);
-          if (!(await env.sessions.get(tokenHash, Math.floor(Date.now() / 1000))))
-            return error('UNAUTHORIZED', '此帳號已在其他裝置登入，請重新登入', 401);
-          await env.sessions.update(
-            tokenHash,
-            await seal(
-              { username: stored.username, cookies: await ais.jar.serialize() },
-              env.SESSION_ENCRYPTION_KEY,
-            ),
+              : await academicSnapshot(ais, active.username, requestId);
+          const profileId = await hash(active.username.toUpperCase());
+          const payload = await seal(
+            { username: active.username, cookies: await ais.jar.serialize() },
+            env.SESSION_ENCRYPTION_KEY,
           );
-          return json(
-            url.pathname.endsWith('/timetable')
-              ? snapshot
-              : {
-                  ...snapshot,
-                  profileId: await hash(stored.username.toUpperCase()),
-                  sessionExpiresAt: new Date(stored.expiresAt * 1000).toISOString(),
-                },
-          );
+          // No separate read/check: revocation, hard expiry and lease ownership are
+          // checked by the storage write that authorizes this response.
+          if (
+            !(await env.sessions.update(
+              tokenHash,
+              payload,
+              Math.floor(Date.now() / 1000),
+              lockUntil,
+            ))
+          )
+            return error('UNAUTHORIZED', '登入或同步已過期，請重新確認登入狀態', 401);
+          return json({
+            ...snapshot,
+            profileId,
+            ...(url.pathname.endsWith('/timetable')
+              ? {}
+              : { sessionExpiresAt: new Date(active.expiresAt * 1000).toISOString() }),
+          });
         } catch (failure) {
           if (failure instanceof ProtocolError && failure.code === 'SESSION_EXPIRED') {
             await deleteSession(env.sessions, token);
-            headers.set('Set-Cookie', expiredCookie);
+            // A late GET must not clear a newer login cookie set by another tab.
             return error('UNAUTHORIZED', '教務登入已過期，請重新登入', 401);
           }
           throw failure;
         } finally {
-          await env.sessions.release(tokenHash);
+          await env.sessions.release(tokenHash, lockUntil);
         }
       }
       default:

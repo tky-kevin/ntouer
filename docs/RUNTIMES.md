@@ -8,7 +8,7 @@ Cloudflare 是目前正式部署實作；共用 API、教務協定、session 加
 - `backend/runtime/node/`：Node HTTP 入口、程序內 session／監測／限流 adapter。
 - `backend/scheduled.ts`：兩種 runtime 共用排程工作；session 清理在監測失敗時仍執行。
 
-SessionStore 接收 token hash 與密文；acquire 必須原子操作，過期／刪除資料不能被 update 復活。Cookie、30 分鐘期限及加密演算法不因 runtime 改變。Node 不信任 Host、CF-Connecting-IP 或 X-Forwarded-For，來源由 API_ORIGIN 決定，限流使用 socket 位址。
+SessionStore 接收 token hash 與密文；`acquire` 必須原子操作。`update(hash, payload, now, until)` 只有在 session 未撤銷、未到期且仍持有未過期的同一租約時才原子寫入並回傳 true；`release(hash, until)` 只能釋放該租約。兩種 adapter 共用競爭情境回歸，D1 SQL 另在 SQLite 執行。沿用既有 `busy_until`，不更改已發布 migration。Cookie、30 分鐘期限及加密演算法不因 runtime 改變。Node 不信任 Host、CF-Connecting-IP 或 X-Forwarded-For，來源由 API_ORIGIN 決定，限流使用 socket 位址。
 
 ## 現在能執行什麼
 
