@@ -31,11 +31,11 @@ localStorage 偏好由 `src/platform/storage.ts` 管理版本，第一次升級�
 
 - [QUALITY.md](QUALITY.md) 無未解 P0／P1；P2 已修復或依 [DEVELOPMENT.md](DEVELOPMENT.md) 列出明確接受的延期與期限。未知的重大風險先調查，不能列成「無問題」。
 - [PRODUCT.md](../PRODUCT.md) 驗收、相關桌面／手機／離線、舊資料遷移與回復證據均對應候選；容量與真實裝置尚未驗證的部分明列，不能拿 fake 測試代替。
-- 規範與實作無未解矛盾，發布紀錄列出精確 SHA、環境、執行時間、檢查結果、未完成項與接受者；歷史報告只作參考。已發現的發布工具時間驗證缺口 Q-001 須先修復。
+- 規範與實作無未解矛盾，發布紀錄列出精確 SHA、環境、執行時間、檢查結果、未完成項與接受者；歷史報告只作參考。
 
 1. npm run types、npm run check、npm run build:staging、npm run dry-run；核對 GitHub check。
 2. 測試版 Cron 新鮮且無演練故障。實際告警驗證見 MONITORING.md。
-3. 執行 node scripts/smoke-auth.mjs https://staging.ntouer.workers.dev --require-complete，保存去識別結果到 artifacts/smoke-auth.json；需同 SHA 且 24 小時內成功。已知不一致格子經明細核對後略過、timetable=partial 是明確允許的結果；成績／校曆仍須回傳，不能用入口健康取代完整 smoke。
+3. 執行 node scripts/smoke-auth.mjs https://staging.ntouer.workers.dev --require-complete，保存去識別結果到 artifacts/smoke-auth.json。報告須精確對應候選 SHA／staging Web 目標，passed 與 requireComplete 都為布林 true；checkedAt 沿用工具輸出的 UTC ISO 格式，須為有效日期且距現在 0–24 小時（含邊界）。缺失、無效、未來或過期報告均阻擋。已知不一致格子經明細核對後略過、timetable=partial 是明確允許的結果；成績／校曆仍須回傳，不能用入口健康取代完整 smoke。
 4. 列出 commit、secret／binding、SQL／瀏覽器版本影響與回復版本。正式 app/api 是新 Worker，尚需部署及配置兩個 API secrets，不能假設舊 Worker 的 secrets 會自動搬移。
 5. 核對當前 ntouer-api／ntouer-web 版本、vars、Cron，保留舊 Worker。SQL 變動才另外準備資料備份／修復方案；不得提交備份或 secrets。
 

@@ -1,6 +1,7 @@
 // Read-only release preparation. This command never deploys, tags, or migrates production.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { isValidSmokeReport } from './release-evidence.mjs';
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const sha = git('rev-parse', 'HEAD');
 const blockers = [];
@@ -30,13 +31,7 @@ if (
   blockers.push('Staging Cron is not fresh and healthy');
 try {
   const smoke = JSON.parse(readFileSync('artifacts/smoke-auth.json', 'utf8'));
-  if (
-    smoke.target !== origin ||
-    smoke.sha !== sha ||
-    !smoke.passed ||
-    !smoke.requireComplete ||
-    Date.now() - Date.parse(smoke.checkedAt) > 24 * 60 * 60 * 1000
-  )
+  if (!isValidSmokeReport(smoke, { target: origin, sha, now: Date.now() }))
     blockers.push('Complete authorized staging data smoke has not passed for candidate');
 } catch {
   blockers.push('Missing authorized staging data smoke report');
