@@ -111,7 +111,7 @@ async function verify(page) {
       new TextEncoder().encode(JSON.stringify({ username: 'synthetic', password: 'synthetic' })),
     );
     const db = await new Promise((resolve) => {
-      const r = indexedDB.open('ntouer-local', 1);
+      const r = indexedDB.open('ntouer-local');
       r.onsuccess = () => resolve(r.result);
     });
     await new Promise((resolve) => {

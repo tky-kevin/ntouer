@@ -2,6 +2,7 @@ import { ApiClientError, type createApiClient } from '../../packages/api-client/
 import type { AcademicSnapshot, SyncSection } from '../../packages/contracts/index.ts';
 import { cleanSnapshot, withSnapshot, type Workspace } from '../platform/workspace-model.ts';
 import { historicalTerms, mergePart, sectionForView } from './sync.ts';
+import { LocalDataConflictError } from '../platform/local-conflict.ts';
 
 type SyncPorts = {
   api: Pick<ReturnType<typeof createApiClient>, 'getCalendar' | 'getPart' | 'getTimetable'>;
@@ -39,6 +40,7 @@ export async function runSync(ports: SyncPorts) {
   }
   function failed(error: unknown) {
     errors.push(error);
+    if (error instanceof LocalDataConflictError) stopped = true;
     if (error instanceof ApiClientError) {
       expired ||= error.code === 'UNAUTHORIZED';
       accountChanged ||= error.code === 'ACCOUNT_CHANGED';
@@ -47,12 +49,13 @@ export async function runSync(ports: SyncPorts) {
     }
   }
   async function commit(workspace: Workspace, snapshot: AcademicSnapshot) {
-    ports.publish(workspace, snapshot);
     try {
       await ports.save(workspace);
-    } catch {
+    } catch (error) {
+      if (error instanceof LocalDataConflictError) throw error;
       errors.push('已取得資料，但無法保存於本機。請確認可用儲存空間後重試。');
     }
+    if (active()) ports.publish(workspace, snapshot);
   }
   ports.progress(0, [...pending]);
   while (pending.length && active() && !stopped) {

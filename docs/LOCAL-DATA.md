@@ -1,8 +1,14 @@
 # 本機資料與備份
 
-首次加入 IndexedDB `ntouer-local`，資料庫與 Workspace schema 均為 1。`records` 以 `workspace:<profileId>` 隔離帳號；明確選擇帳號時保存 `active-owner`，同步只保存原帳號工作區，不切換帳號。自訂內容／匯入與 active-owner 在同一 transaction 保存。伺服器提供帳號的 SHA-256 識別，不回傳原始學號。此識別只作本機分組，不是授權或匿名化保證。
+IndexedDB `ntouer-local` 現為 v2，Workspace／JSON 備份仍為 v1。`records` 以 `workspace:<profileId>` 隔離帳號；明確選擇帳號時保存 `active-owner`，一般編輯／同步只保存原工作區。匯入另一帳號時，其工作區與 active-owner 在同一 transaction 保存。伺服器提供帳號的 SHA-256 識別，不回傳原始學號。此識別只作本機分組，不是授權或匿名化保證。
 
-新增的歷史課表 `profileId` 是可選保存欄位：舊 v1 備份／快取缺少它仍可讀取；存在時必須等於工作區 owner。新的遠端同步則要求明確身份，缺少或不符時拒絕保存。此變更不需清空或升級資料庫；API 必須先於 Web 更新。
+v1→v2 只新增 `concurrency` store，保存資料世代與每筆紀錄的版本；既有 `records`、不可匯出的 CryptoKey 與密文原樣保留，舊紀錄以版本 0 採納。`local-store.ts` 在同一 readwrite transaction 核對世代／版本並保存；衝突整筆回滾，不自動合併、不悄悄採用新版本。同步遇到衝突即停止，編輯器保留未保存表單，提示先保留內容再重整；不同帳號紀錄仍可獨立保存。
+
+清空 records 時在同一 transaction 更換世代；刪除單筆帳密則保留版本墓碑。所有舊分頁的遲到保存均被拒絕，裝置解鎖完成後也須再核對紀錄才能交出帳密。重新載入的新分頁可在新世代保存。這是持久化保護，不宣稱能收回其他分頁已顯示或已送出的資料。版本資料僅含世代、紀錄 key 與版本，不含工作區內容或憑證，也不放入 JSON 備份。
+
+舊 v1 分頁仍開著連線時，升級明確提示先關閉其他分頁再重整；不強制清空資料。v2 分頁收到 versionchange 就關閉連線並拒絕後續寫入，依 [IndexedDB 版本變更機制](https://developer.mozilla.org/en-US/docs/Web/API/IDBDatabase/versionchange_event)。回退不可降級資料庫或部署只能開 v1 的儲存程式；回復版本必須保留 v2 adapter，舊 v1 程式會收到 VersionError，資料仍保留。
+
+歷史課表 `profileId` 是可選保存欄位：舊 v1 備份／快取缺少它仍可讀取；存在時必須等於工作區 owner。新的遠端同步則要求明確身份，缺少或不符時拒絕保存。此欄位本身不需格式遷移；API 必須先於 Web 更新。
 
 已發布的 localStorage 偏好 v1 保持原格式，既有 0→1 採納遷移不變、不清空。新 IndexedDB 升級只建立新的 store；未來變更要加版本遷移及舊版測試。JSON 備份另外標記 `format=ntouer-backup`、`version=1`；拒絕未知版本、超過 5 MB、錯誤日期、無效分數與危險連結。回退舊程式不刪除此資料庫。
 

@@ -1,5 +1,5 @@
 import { CourseColor } from './design-system/CourseColor';
-import { ErrorNotice } from './design-system/Errors';
+import { useErrorDialog } from './design-system/Errors';
 import { useState, type FormEvent } from 'react';
 import type { AcademicSnapshot } from '../packages/contracts';
 import { courseKey, type Workspace } from './platform/workspace-model';
@@ -15,8 +15,8 @@ export function CourseManager({
   onDone: () => void;
 }) {
   const [color, setColor] = useState('');
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const report = useErrorDialog();
   const all = [
     ...snapshot.courses,
     ...(snapshot.enrolledCourses || []),
@@ -25,12 +25,11 @@ export function CourseManager({
   const unique = [...new Map(all.map((c) => [courseKey(snapshot.term.id, c), c])).values()];
   async function save(w: Workspace) {
     setBusy(true);
-    setError('');
     try {
       await onChange(w);
       return true;
-    } catch {
-      setError('無法保存本機課表，請重試');
+    } catch (error) {
+      report(error);
     } finally {
       setBusy(false);
     }
@@ -42,11 +41,11 @@ export function CourseManager({
     const start = String(fields.get('start')),
       end = String(fields.get('end'));
     if (!String(fields.get('title')).trim()) {
-      setError('請填寫課程名稱');
+      report('請填寫課程名稱');
       return;
     }
     if (end <= start) {
-      setError('結束時間須晚於開始時間');
+      report('結束時間須晚於開始時間');
       return;
     }
     const id = `${snapshot.term.id}:${crypto.randomUUID()}`;
@@ -142,7 +141,6 @@ export function CourseManager({
         </button>
       </form>
       {busy && <progress aria-label="正在保存課表" />}
-      <ErrorNotice message={error} />
     </>
   );
 }

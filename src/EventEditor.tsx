@@ -60,8 +60,8 @@ export function EventEditor({
         eventCalendarIds: { ...workspace.eventCalendarIds, [id]: String(f.get('calendar')) },
       });
       onDone(date);
-    } catch {
-      report('無法保存活動，請確認本機儲存空間後重試。');
+    } catch (error) {
+      report(error);
     } finally {
       setBusy(false);
     }
@@ -78,8 +78,8 @@ export function EventEditor({
         eventCalendarIds: assignments,
       });
       onDone();
-    } catch {
-      report('無法刪除活動，請稍後重試。');
+    } catch (error) {
+      report(error);
     } finally {
       setBusy(false);
     }

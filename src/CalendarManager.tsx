@@ -38,8 +38,8 @@ export function CalendarManager({
             ),
           });
           onDone();
-        } catch {
-          report('無法保存日曆分類，請稍後重試。');
+        } catch (error) {
+          report(error);
         } finally {
           setBusy(false);
         }

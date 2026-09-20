@@ -5,6 +5,33 @@ import { runSync } from './sync-run.ts';
 import { emptyWorkspace, type Workspace } from '../platform/workspace-model.ts';
 import { ApiClientError } from '../../packages/api-client/index.ts';
 import type { AcademicSnapshot } from '../../packages/contracts/index.ts';
+import { LocalDataConflictError } from '../platform/local-conflict.ts';
+
+test('a storage conflict stops sync without publishing or fetching the next section', async () => {
+  const { ports, calls } = syncHarness();
+  const before = ports.read();
+  ports.save = async () => {
+    throw new LocalDataConflictError('changed');
+  };
+  const result = await runSync(ports);
+  assert.deepEqual(calls, ['courses']);
+  assert.equal(ports.read().workspace, before.workspace);
+  assert.equal(ports.read().snapshot, before.snapshot);
+  assert.equal(result.errors.length, 1);
+  assert.ok(result.errors[0] instanceof LocalDataConflictError);
+});
+
+test('a completed save cannot publish into a superseding UI operation', async () => {
+  const { ports, calls } = syncHarness();
+  const before = ports.read();
+  ports.save = async () => {
+    ports.active = () => false;
+  };
+  await runSync(ports);
+  assert.deepEqual(calls, ['courses']);
+  assert.equal(ports.read().workspace, before.workspace);
+  assert.equal(ports.read().snapshot, before.snapshot);
+});
 
 function syncHarness() {
   let snapshot: AcademicSnapshot = {

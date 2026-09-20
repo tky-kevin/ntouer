@@ -61,10 +61,9 @@ function WorkspaceApp() {
   const deletingLocal = useRef(false);
   async function persist(w: Workspace) {
     if (deletingLocal.current) throw Error('正在刪除本機資料，請稍候。');
-    await writeLocalEntries([
-      [`workspace:${w.owner}`, w],
-      ['active-owner', w.owner],
-    ]);
+    const entries: [string, unknown][] = [[`workspace:${w.owner}`, w]];
+    if (w.owner !== current.current.owner) entries.push(['active-owner', w.owner]);
+    await writeLocalEntries(entries);
     current.current = w;
     setWorkspace(w);
     const next = {
@@ -165,8 +164,10 @@ function WorkspaceApp() {
         if (!active) return;
         await adopt(owner, true);
         setSaved(await credentialMode());
-      } catch {
-        report('無法讀取本機資料。');
+      } catch (error) {
+        report(error);
+        setReady(true);
+        return;
       }
       if (!active) return;
       setReady(true);

@@ -61,7 +61,7 @@ async function verify(page) {
       timetables: { '114-1': { ...snapshot, term: { id: '114-1', start: null, end: null } } },
     };
     const db = await new Promise((resolve) => {
-      const r = indexedDB.open('ntouer-local', 1);
+      const r = indexedDB.open('ntouer-local');
       r.onsuccess = () => resolve(r.result);
     });
     await new Promise((resolve) => {

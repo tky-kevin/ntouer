@@ -1,4 +1,5 @@
 import { readLocal, writeLocal, removeLocal } from './local-db.ts';
+import { LocalDataConflictError } from './local-conflict.ts';
 
 type Saved = {
   mode: 'device' | 'local';
@@ -111,11 +112,24 @@ export function createCredentialVault(store: VaultStore, device: Device) {
       const record = await store.read();
       if (!record) return;
       const key = await keyFor(record);
-      return JSON.parse(
+      const credentials: Credentials = JSON.parse(
         new TextDecoder().decode(
           await crypto.subtle.decrypt({ name: 'AES-GCM', iv: record.iv }, key, record.encrypted),
         ),
       );
+      // A device prompt may outlive deletion in another page. Revalidate before
+      // exposing decrypted credentials to the caller that can initiate login.
+      const current = await store.read();
+      const previousCiphertext = new Uint8Array(record.encrypted);
+      if (
+        !current ||
+        current.iv.length !== record.iv.length ||
+        current.iv.some((byte, index) => byte !== record.iv[index]) ||
+        current.encrypted.byteLength !== record.encrypted.byteLength ||
+        new Uint8Array(current.encrypted).some((byte, index) => byte !== previousCiphertext[index])
+      )
+        throw new LocalDataConflictError('changed');
+      return credentials;
     },
     async save(username: string, password: string) {
       let record = await store.read(),

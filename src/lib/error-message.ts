@@ -1,4 +1,5 @@
 import { ApiClientError } from '../../packages/api-client/index.ts';
+import { LocalDataConflictError } from '../platform/local-conflict.ts';
 export type ErrorMessage = { message: string; code: string; requestId?: string; status?: number };
 const guidance: Record<string, string> = {
   LOGIN_IP_RATE_LIMIT: '登入次數較多，請等候一分鐘後再試。',
@@ -14,6 +15,13 @@ const guidance: Record<string, string> = {
   REQUEST_TIMEOUT: '等待回應逾時，請稍後重試；不需要刪除本機資料。',
 };
 export function errorMessage(error: unknown): ErrorMessage {
+  if (error instanceof LocalDataConflictError)
+    return { message: error.message, code: 'LOCAL_DATA_CONFLICT' };
+  if (error instanceof DOMException && error.name === 'QuotaExceededError')
+    return {
+      message: '本機儲存空間不足，資料未保存。請釋放空間後重試。',
+      code: 'LOCAL_STORAGE_FULL',
+    };
   if (error instanceof ApiClientError)
     return {
       message:

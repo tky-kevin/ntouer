@@ -50,7 +50,7 @@ async function verify(page) {
       timetables: { '114-1': table },
     };
     const db = await new Promise((resolve) => {
-      const r = indexedDB.open('ntouer-local', 1);
+      const r = indexedDB.open('ntouer-local');
       r.onsuccess = () => resolve(r.result);
     });
     await new Promise((resolve) => {

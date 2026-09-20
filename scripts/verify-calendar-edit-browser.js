@@ -47,7 +47,7 @@ async function verify(page) {
     };
     const w = { version: 1, owner: 'local', snapshot, edits: {}, courses: [], events: [] };
     const db = await new Promise((resolve) => {
-      const r = indexedDB.open('ntouer-local', 1);
+      const r = indexedDB.open('ntouer-local');
       r.onsuccess = () => resolve(r.result);
     });
     await new Promise((resolve) => {
@@ -207,7 +207,9 @@ async function verify(page) {
     };
   });
   await page.getByRole('button', { name: '加入行事曆', exact: true }).click();
-  await page.getByText('無法保存活動，請確認本機儲存空間後重試。', { exact: true }).waitFor();
+  await page
+    .getByText('本機儲存空間不足，資料未保存。請釋放空間後重試。', { exact: true })
+    .waitFor();
   await page.evaluate(() => {
     IDBObjectStore.prototype.put = globalThis.__qaPut;
     delete globalThis.__qaPut;

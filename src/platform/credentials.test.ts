@@ -72,3 +72,19 @@ test('tampered ciphertext fails closed', async () => {
   await store.write(record);
   await assert.rejects(vault.load());
 });
+
+for (const replace of [false, true]) {
+  test(`device unlock cannot return credentials ${replace ? 'replaced' : 'removed'} during its prompt`, async () => {
+    const { vault, store, device } = setup(true);
+    await vault.save('synthetic', 'old');
+    device.unlock = async () => {
+      if (replace) {
+        const changed = structuredClone(await store.read());
+        changed.iv[0] ^= 1;
+        await store.write(changed);
+      } else await store.remove();
+      return bytes;
+    };
+    await assert.rejects(vault.load(), /未覆寫資料/);
+  });
+}

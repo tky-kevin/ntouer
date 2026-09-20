@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { backupJSON, parseBackup, type Workspace } from './platform/workspace-model';
 import { platform } from './platform';
 import { forgetCredentials } from './platform/credentials';
+import { readLocal } from './platform/local-db';
 export function LocalDataTools({
   workspace,
   onChange,
@@ -57,7 +58,10 @@ export function LocalDataTools({
               setPending(undefined);
               try {
                 if (file.size > 5 * 1024 * 1024) throw Error('檔案超過 5 MB');
-                setPending(parseBackup(await file.text()));
+                const backup = parseBackup(await file.text());
+                // Bind confirmation to the target record as it existed at preview time.
+                await readLocal(`workspace:${backup.workspace.owner}`);
+                setPending(backup);
                 setMessage('請確認下方內容，再取代本機資料');
               } catch (e) {
                 report(e);
@@ -90,11 +94,11 @@ export function LocalDataTools({
                 platform.preferences.set('ntouer.preferences.v1', pending.preferences || '{}');
                 await onChange(pending.workspace);
                 window.location.reload();
-              } catch {
+              } catch (error) {
                 try {
                   platform.preferences.set('ntouer.preferences.v1', old || '{}');
                 } catch {}
-                report('匯入未完成，請確認儲存權限；課表未取代');
+                report(error);
                 setBusy(false);
               }
             }}
@@ -114,8 +118,8 @@ export function LocalDataTools({
           try {
             await forgetCredentials();
             setMessage('已移除本機保存的帳密');
-          } catch {
-            report('移除失敗，請重試');
+          } catch (error) {
+            report(error);
           } finally {
             setBusy(false);
           }
