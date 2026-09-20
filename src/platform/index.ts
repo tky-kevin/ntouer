@@ -9,7 +9,10 @@ export interface PlatformServices {
 }
 export const platform: PlatformServices = {
   kind: 'web',
-  preferences: { get: key => preferences(localStorage).get(key), set: (key, value) => preferences(localStorage).set(key, value) },
+  preferences: {
+    get: (key) => preferences(localStorage).get(key),
+    set: (key, value) => preferences(localStorage).set(key, value),
+  },
   // Push registration and native scheduling will be implemented with their own adapters.
   notifications: { requestPermission: async () => 'unsupported' },
   backgroundSync: { schedule: async () => 'unsupported' },

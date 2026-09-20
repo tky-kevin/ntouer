@@ -8,40 +8,101 @@ if (git('status', '--porcelain')) blockers.push('Working tree is not clean');
 if (git('branch', '--show-current') !== 'main') blockers.push('Candidate must be on main');
 git('fetch', 'origin', 'main');
 if (git('rev-parse', 'origin/main') !== sha) blockers.push('Candidate differs from origin/main');
-const origin = JSON.parse(readFileSync('wrangler.jsonc', 'utf8')).env.staging.vars.PUBLIC_WEB_ORIGIN;
-const health = await fetch(origin + '/api/v1/health').then(r => r.json());
-const status = await fetch(origin + '/api/v1/status').then(r => r.json());
+const origin = JSON.parse(readFileSync('wrangler.jsonc', 'utf8')).env.staging.vars
+  .PUBLIC_WEB_ORIGIN;
+const health = await fetch(origin + '/api/v1/health').then((r) => r.json());
+const status = await fetch(origin + '/api/v1/status').then((r) => r.json());
 let web;
-try { web = await fetch(origin + '/release.json?candidate=' + sha).then(r => r.json()); } catch { /* missing marker remains a blocker */ }
+try {
+  web = await fetch(origin + '/release.json?candidate=' + sha).then((r) => r.json());
+} catch {
+  /* missing marker remains a blocker */
+}
 if (health.data?.release !== sha) blockers.push('Staging does not run candidate SHA');
-if (web?.sha !== sha || web?.channel !== 'staging') blockers.push('Staging Web does not run candidate SHA');
-if (status.data?.stale || status.data?.protocol?.status !== 'healthy' || status.data?.incident || status.data?.lastRun?.trigger !== 'cloudflare-cron') blockers.push('Staging Cron is not fresh and healthy');
+if (web?.sha !== sha || web?.channel !== 'staging')
+  blockers.push('Staging Web does not run candidate SHA');
+if (
+  status.data?.stale ||
+  status.data?.protocol?.status !== 'healthy' ||
+  status.data?.incident ||
+  status.data?.lastRun?.trigger !== 'cloudflare-cron'
+)
+  blockers.push('Staging Cron is not fresh and healthy');
 try {
   const smoke = JSON.parse(readFileSync('artifacts/smoke-auth.json', 'utf8'));
-  if (smoke.target !== origin || smoke.sha !== sha || !smoke.passed || !smoke.requireComplete || Date.now() - Date.parse(smoke.checkedAt) > 24 * 60 * 60 * 1000) blockers.push('Complete authorized staging data smoke has not passed for candidate');
-} catch { blockers.push('Missing authorized staging data smoke report'); }
+  if (
+    smoke.target !== origin ||
+    smoke.sha !== sha ||
+    !smoke.passed ||
+    !smoke.requireComplete ||
+    Date.now() - Date.parse(smoke.checkedAt) > 24 * 60 * 60 * 1000
+  )
+    blockers.push('Complete authorized staging data smoke has not passed for candidate');
+} catch {
+  blockers.push('Missing authorized staging data smoke report');
+}
 try {
-  const checks = JSON.parse(execFileSync('gh', ['api', `repos/tky-kevin/ntouer/commits/${sha}/check-runs`], { encoding: 'utf8' }));
-  if (!checks.check_runs.some(check => check.name === 'check' && check.conclusion === 'success')) blockers.push('GitHub check has not passed for candidate');
-} catch { blockers.push('Could not verify GitHub check'); }
+  const checks = JSON.parse(
+    execFileSync('gh', ['api', `repos/tky-kevin/ntouer/commits/${sha}/check-runs`], {
+      encoding: 'utf8',
+    }),
+  );
+  if (!checks.check_runs.some((check) => check.name === 'check' && check.conclusion === 'success'))
+    blockers.push('GitHub check has not passed for candidate');
+} catch {
+  blockers.push('Could not verify GitHub check');
+}
 function previousDeployment(name) {
   try {
-    const deployments = JSON.parse(execFileSync(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'deployments', 'list', '--name', name, '--json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
-    const latest = deployments.sort((a, b) => Date.parse(a.created_on) - Date.parse(b.created_on)).at(-1);
+    const deployments = JSON.parse(
+      execFileSync(
+        process.execPath,
+        ['node_modules/wrangler/bin/wrangler.js', 'deployments', 'list', '--name', name, '--json'],
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+      ),
+    );
+    const latest = deployments
+      .sort((a, b) => Date.parse(a.created_on) - Date.parse(b.created_on))
+      .at(-1);
     if (!latest) throw new Error('No previous deployment');
     return { name, createdAt: latest.created_on, versions: latest.versions };
-  } catch { blockers.push(`Could not verify rollback Worker ${name}`); return { name }; }
+  } catch {
+    blockers.push(`Could not verify rollback Worker ${name}`);
+    return { name };
+  }
 }
-const legacyWeb = previousDeployment('ntouer-web'), legacyApi = previousDeployment('ntouer-api');
+const legacyWeb = previousDeployment('ntouer-web'),
+  legacyApi = previousDeployment('ntouer-api');
 const plan = {
-  state: 'awaiting-user-confirmation', sha, preparedAt: new Date().toISOString(),
-  production: 'https://app.ntouer.workers.dev', productionApi: 'https://api.ntouer.workers.dev', staging: origin, stagingApi: 'https://api-staging.ntouer.workers.dev', blockers,
-  requiredBeforeApproval: ['Green GitHub check for this SHA', 'Review migration impact and rollback in docs/RELEASES.md', 'Verify approved ntouer account subdomain and app/api workers.dev targets'],
+  state: 'awaiting-user-confirmation',
+  sha,
+  preparedAt: new Date().toISOString(),
+  production: 'https://app.ntouer.workers.dev',
+  productionApi: 'https://api.ntouer.workers.dev',
+  staging: origin,
+  stagingApi: 'https://api-staging.ntouer.workers.dev',
+  blockers,
+  requiredBeforeApproval: [
+    'Green GitHub check for this SHA',
+    'Review migration impact and rollback in docs/RELEASES.md',
+    'Verify approved ntouer account subdomain and app/api workers.dev targets',
+  ],
   changes: git('log', '-5', '--format=%h %s').split('\n'),
-  storage: 'Apply migrations/0002_session_accounts.sql: add account_hash and a unique index, and expire legacy sessions that cannot be safely backfilled. Users must sign in again; local courses, grades, events, notes and settings remain intact. Adopt published preferences v1 without transformation; domain changes do not transfer origin-scoped preferences.',
+  storage:
+    'Apply migrations/0002_session_accounts.sql: add account_hash and a unique index, and expire legacy sessions that cannot be safely backfilled. Users must sign in again; local courses, grades, events, notes and settings remain intact. Adopt published preferences v1 without transformation; domain changes do not transfer origin-scoped preferences.',
   releaseProcedure: 'Follow docs/RELEASES.md only after explicit user approval for this SHA.',
   secretsRequiredAfterApproval: ['api: DISCORD_WEBHOOK_URL', 'api: SESSION_ENCRYPTION_KEY'],
-  rollback: { legacyWeb, legacyApi, url: 'https://ntouer-web.ntouer.workers.dev', steps: ['Keep legacy Workers intact; app/api are first deployments with no previous version.', 'On rollback stop new api Cron and restore legacy ntouer-api Cron (*/15 * * * *).', 'Use legacy Web URL, or approved legacy assets with app service binding pointed to ntouer-api.', 'Do not revert account subdomain or drop client/server data.'] },
+  rollback: {
+    legacyWeb,
+    legacyApi,
+    url: 'https://ntouer-web.ntouer.workers.dev',
+    steps: [
+      'Keep legacy Workers intact; app/api are first deployments with no previous version.',
+      'On rollback stop new api Cron and restore legacy ntouer-api Cron (*/15 * * * *).',
+      'Use legacy Web URL, or approved legacy assets with app service binding pointed to ntouer-api.',
+      'Do not revert account subdomain or drop client/server data.',
+    ],
+  },
 };
 mkdirSync('artifacts', { recursive: true });
 writeFileSync('artifacts/release-plan.json', JSON.stringify(plan, null, 2) + '\n');

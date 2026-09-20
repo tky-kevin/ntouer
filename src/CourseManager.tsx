@@ -1,19 +1,20 @@
-import {CourseColor} from './design-system/CourseColor';
-import {ErrorNotice} from './design-system/Errors';
+import { CourseColor } from './design-system/CourseColor';
+import { ErrorNotice } from './design-system/Errors';
 import { useState, type FormEvent } from 'react';
 import type { AcademicSnapshot } from '../packages/contracts';
 import { courseKey, type Workspace } from './platform/workspace-model';
 export function CourseManager({
   snapshot,
   workspace,
-  onChange, onDone,
+  onChange,
+  onDone,
 }: {
   snapshot: AcademicSnapshot;
   workspace: Workspace;
   onChange: (w: Workspace) => Promise<void>;
-  onDone:()=>void;
+  onDone: () => void;
 }) {
-  const [color,setColor]=useState('');
+  const [color, setColor] = useState('');
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const all = [
@@ -21,9 +22,7 @@ export function CourseManager({
     ...(snapshot.enrolledCourses || []),
     ...workspace.courses.filter((c) => c.id.startsWith(`${snapshot.term.id}:`)),
   ];
-  const unique = [
-    ...new Map(all.map((c) => [courseKey(snapshot.term.id, c), c])).values(),
-  ];
+  const unique = [...new Map(all.map((c) => [courseKey(snapshot.term.id, c), c])).values()];
   async function save(w: Workspace) {
     setBusy(true);
     setError('');
@@ -38,11 +37,14 @@ export function CourseManager({
   }
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if(busy)return;
+    if (busy) return;
     const fields = new FormData(event.currentTarget);
     const start = String(fields.get('start')),
       end = String(fields.get('end'));
-    if(!String(fields.get('title')).trim()){setError('請填寫課程名稱');return;}
+    if (!String(fields.get('title')).trim()) {
+      setError('請填寫課程名稱');
+      return;
+    }
     if (end <= start) {
       setError('結束時間須晚於開始時間');
       return;
@@ -67,14 +69,39 @@ export function CourseManager({
         },
       ],
     });
-    if(saved)onDone();
+    if (saved) onDone();
   }
   return (
     <>
-      <p className="secondary">
-        修改只影響本機課表，不會更改教務選課。刪除的校方課程可還原。
-      </p>
-      {unique.some(c=>workspace.edits[courseKey(snapshot.term.id,c)]?.hidden)&&<details><summary>還原已刪除的校方課程</summary>{unique.filter(c=>workspace.edits[courseKey(snapshot.term.id,c)]?.hidden).map(c=><button key={c.id} className="button full-width" disabled={busy} onClick={()=>void save({...workspace,edits:{...workspace.edits,[courseKey(snapshot.term.id,c)]:{...workspace.edits[courseKey(snapshot.term.id,c)],hidden:false}}})}>還原 {c.title}</button>)}</details>}
+      <p className="secondary">修改只影響本機課表，不會更改教務選課。刪除的校方課程可還原。</p>
+      {unique.some((c) => workspace.edits[courseKey(snapshot.term.id, c)]?.hidden) && (
+        <details>
+          <summary>還原已刪除的校方課程</summary>
+          {unique
+            .filter((c) => workspace.edits[courseKey(snapshot.term.id, c)]?.hidden)
+            .map((c) => (
+              <button
+                key={c.id}
+                className="button full-width"
+                disabled={busy}
+                onClick={() =>
+                  void save({
+                    ...workspace,
+                    edits: {
+                      ...workspace.edits,
+                      [courseKey(snapshot.term.id, c)]: {
+                        ...workspace.edits[courseKey(snapshot.term.id, c)],
+                        hidden: false,
+                      },
+                    },
+                  })
+                }
+              >
+                還原 {c.title}
+              </button>
+            ))}
+        </details>
+      )}
 
       <form className="event-form" onSubmit={add}>
         <label className="field">
@@ -109,13 +136,13 @@ export function CourseManager({
           備註
           <textarea name="note" maxLength={2000} />
         </label>
-        <CourseColor name="color" value={color} onChange={setColor}/>
+        <CourseColor name="color" value={color} onChange={setColor} />
         <button className="button button-primary" disabled={busy}>
           新增課程
         </button>
       </form>
       {busy && <progress aria-label="正在保存課表" />}
-      <ErrorNotice message={error}/>
+      <ErrorNotice message={error} />
     </>
   );
 }

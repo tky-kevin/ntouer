@@ -21,13 +21,9 @@ type VaultStore = {
   write(value: Saved): Promise<void>;
   remove(): Promise<void>;
 };
-const random = (length: number) =>
-  crypto.getRandomValues(new Uint8Array(length));
+const random = (length: number) => crypto.getRandomValues(new Uint8Array(length));
 const aes = (bytes: ArrayBuffer) =>
-  crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, [
-    'encrypt',
-    'decrypt',
-  ]);
+  crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
 const prfResult = (credential: PublicKeyCredential) =>
   (
     credential.getClientExtensionResults() as {
@@ -117,11 +113,7 @@ export function createCredentialVault(store: VaultStore, device: Device) {
       const key = await keyFor(record);
       return JSON.parse(
         new TextDecoder().decode(
-          await crypto.subtle.decrypt(
-            { name: 'AES-GCM', iv: record.iv },
-            key,
-            record.encrypted,
-          ),
+          await crypto.subtle.decrypt({ name: 'AES-GCM', iv: record.iv }, key, record.encrypted),
         ),
       );
     },
@@ -141,24 +133,18 @@ export function createCredentialVault(store: VaultStore, device: Device) {
             const created = await device.create(salt);
             if (created.bytes || created.enabled) {
               record = { ...record, mode: 'device', id: created.id, salt };
-              key = created.bytes
-                ? await aes(created.bytes)
-                : await keyFor(record);
+              key = created.bytes ? await aes(created.bytes) : await keyFor(record);
             }
           } catch (error) {
-            if (!(
-              error instanceof DOMException &&
-              error.name === 'NotSupportedError'
-            ))
+            if (!(error instanceof DOMException && error.name === 'NotSupportedError'))
               throw Error('裝置保護未完成；帳密未保存，仍可手動登入');
           }
         }
         if (record.mode === 'local') {
-          key = await crypto.subtle.generateKey(
-            { name: 'AES-GCM', length: 256 },
-            false,
-            ['encrypt', 'decrypt'],
-          );
+          key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, [
+            'encrypt',
+            'decrypt',
+          ]);
           record.key = key;
         }
       }

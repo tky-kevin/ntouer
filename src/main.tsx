@@ -10,4 +10,8 @@ import { trackInputMethod } from './design-system/interaction';
 import './design-system/motion.css';
 trackInputMethod();
 import { Bootstrap } from './Bootstrap';
-createRoot(document.getElementById('root')!).render(<React.StrictMode><Bootstrap /></React.StrictMode>);
+createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <Bootstrap />
+  </React.StrictMode>,
+);

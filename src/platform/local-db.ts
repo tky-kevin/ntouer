@@ -1,4 +1,4 @@
-import {clearViewState} from './view-state.ts';
+import { clearViewState } from './view-state.ts';
 let connection: Promise<IDBDatabase> | undefined;
 function database() {
   return (connection ??= new Promise<IDBDatabase>((resolve, reject) => {
@@ -32,8 +32,7 @@ export async function writeLocalEntries(entries: [string, unknown][]) {
   const db = await database();
   return new Promise<void>((resolve, reject) => {
     const tx = db.transaction('records', 'readwrite');
-    for (const [key, value] of entries)
-      tx.objectStore('records').put(value, key);
+    for (const [key, value] of entries) tx.objectStore('records').put(value, key);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);
@@ -49,17 +48,20 @@ export async function removeLocal(key: string) {
   });
 }
 
-const LOGOUT_PENDING='ntouer.logout-pending';
-export const pendingLocalLogout=()=>localStorage.getItem(LOGOUT_PENDING)==='1';
-export const completeLocalLogout=()=>localStorage.removeItem(LOGOUT_PENDING);
+const LOGOUT_PENDING = 'ntouer.logout-pending';
+export const pendingLocalLogout = () => localStorage.getItem(LOGOUT_PENDING) === '1';
+export const completeLocalLogout = () => localStorage.removeItem(LOGOUT_PENDING);
 export async function clearLocalData() {
-  localStorage.setItem(LOGOUT_PENDING,'1');
-  const db=await database();
-  await new Promise<void>((resolve,reject)=>{
-    const tx=db.transaction('records','readwrite');
+  localStorage.setItem(LOGOUT_PENDING, '1');
+  const db = await database();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction('records', 'readwrite');
     tx.objectStore('records').clear();
-    tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error); tx.onabort=()=>reject(tx.error);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
   });
   clearViewState();
-  for(const key of ['ntouer.preferences.v1','ntouer.storage.version']) localStorage.removeItem(key);
+  for (const key of ['ntouer.preferences.v1', 'ntouer.storage.version'])
+    localStorage.removeItem(key);
 }

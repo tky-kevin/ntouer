@@ -6,7 +6,7 @@ button {
   --control-pressed-bg: var(--accent);
   --control-pressed-text: var(--on-accent);
 }
-:is(.button-primary,.shortcut-primary,.calendar-day.selected) {
+:is(.button-primary, .shortcut-primary, .calendar-day.selected) {
   --control-hover-bg: var(--text);
   --control-hover-text: var(--canvas);
   --control-hover-edge: var(--text);
@@ -16,36 +16,88 @@ button {
 /* Hover is deliberately pointer-only to avoid a sticky hover after touch taps. */
 @media (hover: hover) and (pointer: fine) {
   button:enabled:hover:not(:disabled):not(.nav-tab) {
-    background: var(--control-hover-bg); color: var(--control-hover-text);
+    background: var(--control-hover-bg);
+    color: var(--control-hover-text);
     filter: none;
   }
-  button:enabled:hover:not(:disabled) :where(span,small,strong,svg,code) { color: inherit; }
-  :is(.button,.shortcut,.theme-option,.course-block):enabled:hover:not(:disabled) { border-color: var(--control-hover-edge); }
+  button:enabled:hover:not(:disabled) :where(span, small, strong, svg, code) {
+    color: inherit;
+  }
+  :is(.button, .shortcut, .theme-option, .course-block):enabled:hover:not(:disabled) {
+    border-color: var(--control-hover-edge);
+  }
 }
-button:enabled:is(:active,[data-demo-state='pressed']):not(:disabled):not(.nav-tab) {
-  background: var(--control-pressed-bg); color: var(--control-pressed-text);
-  transform: translateY(1px); filter: none;
+button:enabled:is(:active, [data-demo-state='pressed']):not(:disabled):not(.nav-tab) {
+  background: var(--control-pressed-bg);
+  color: var(--control-pressed-text);
+  transform: translateY(1px);
+  filter: none;
 }
-button:enabled:is(:active,[data-demo-state='pressed']):not(:disabled) :where(span,small,strong,svg,code) { color: inherit; }
-:is(.button,.shortcut,.theme-option,.course-block):enabled:is(:active,[data-demo-state='pressed']):not(:disabled) { border-color: var(--control-pressed-text); }
-button:focus-visible,button[data-demo-state='focus'] {
-  outline: 2px solid var(--accent); outline-offset: 3px;
+button:enabled:is(:active, [data-demo-state='pressed']):not(:disabled)
+  :where(span, small, strong, svg, code) {
+  color: inherit;
 }
-button:enabled:is([aria-pressed='true'],[aria-current='page'],.selected) { font-weight: 700; }
+:is(.button, .shortcut, .theme-option, .course-block):enabled:is(
+    :active,
+    [data-demo-state='pressed']
+  ):not(:disabled) {
+  border-color: var(--control-pressed-text);
+}
+button:focus-visible,
+button[data-demo-state='focus'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+button:enabled:is([aria-pressed='true'], [aria-current='page'], .selected) {
+  font-weight: 700;
+}
 /* Palette selection keeps its checkmark; tabs keep their solid icon, never a line marker. */
-.theme-option.selected { border-color: var(--accent); }
-.countdown-choice .text-button[aria-pressed='true'] { background: var(--surface); }
-button:disabled {
-  background: var(--surface); color: var(--muted); border-color: var(--line);
-  cursor: not-allowed; opacity: .45; transform: none; box-shadow: none; filter: none;
+.theme-option.selected {
+  border-color: var(--accent);
 }
-button:disabled :where(span,small,strong,svg,code) { color: inherit; }
+.countdown-choice .text-button[aria-pressed='true'] {
+  background: var(--surface);
+}
+button:disabled {
+  background: var(--surface);
+  color: var(--muted);
+  border-color: var(--line);
+  cursor: not-allowed;
+  opacity: 0.45;
+  transform: none;
+  box-shadow: none;
+  filter: none;
+}
+button:disabled :where(span, small, strong, svg, code) {
+  color: inherit;
+}
 button[data-demo-state='hover']:enabled {
-  background: var(--control-hover-bg); color: var(--control-hover-text);
+  background: var(--control-hover-bg);
+  color: var(--control-hover-text);
   border-color: var(--control-hover-edge);
 }
-.control-states { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 20px 12px; margin: 24px 0; }
-.control-state { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
-.control-state > span { color: var(--muted); font-size: 12px; }
-.control-state .button { width: 100%; padding-inline: 8px; }
-@media (max-width: 480px) { .control-states { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+.control-states {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px 12px;
+  margin: 24px 0;
+}
+.control-state {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+.control-state > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.control-state .button {
+  width: 100%;
+  padding-inline: 8px;
+}
+@media (max-width: 480px) {
+  .control-states {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

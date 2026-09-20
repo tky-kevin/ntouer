@@ -1,10 +1,6 @@
-import {useErrorDialog} from './design-system/Errors';
+import { useErrorDialog } from './design-system/Errors';
 import { useState } from 'react';
-import {
-  backupJSON,
-  parseBackup,
-  type Workspace,
-} from './platform/workspace-model';
+import { backupJSON, parseBackup, type Workspace } from './platform/workspace-model';
 import { platform } from './platform';
 import { forgetCredentials } from './platform/credentials';
 export function LocalDataTools({
@@ -14,15 +10,14 @@ export function LocalDataTools({
   workspace: Workspace;
   onChange: (w: Workspace) => Promise<void>;
 }) {
-  const report=useErrorDialog();
+  const report = useErrorDialog();
   const [pending, setPending] = useState<ReturnType<typeof parseBackup>>(),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState('');
   return (
     <>
       <p className="secondary">
-        課表、成績、活動、自訂備註與配色保存在這個瀏覽器。JSON
-        不含帳密或登入憑證。
+        課表、成績、活動、自訂備註與配色保存在這個瀏覽器。JSON 不含帳密或登入憑證。
       </p>
       <div className="local-actions">
         <button
@@ -31,12 +26,7 @@ export function LocalDataTools({
           onClick={() => {
             try {
               const blob = new Blob(
-                [
-                  backupJSON(
-                    workspace,
-                    platform.preferences.get('ntouer.preferences.v1'),
-                  ),
-                ],
+                [backupJSON(workspace, platform.preferences.get('ntouer.preferences.v1'))],
                 { type: 'application/json' },
               );
               const url = URL.createObjectURL(blob),
@@ -84,8 +74,8 @@ export function LocalDataTools({
           <p>
             {pending.workspace.snapshot?.term.id || '未同步學期'} ·{' '}
             {pending.workspace.snapshot?.courses.length || 0} 個教務時段 ·{' '}
-            {pending.workspace.courses.length} 個自訂時段 ·{' '}
-            {pending.workspace.events.length} 個個人活動
+            {pending.workspace.courses.length} 個自訂時段 · {pending.workspace.events.length}{' '}
+            個個人活動
           </p>
           <p className="secondary">
             取代備份所屬帳號的本機資料與目前設定；其他帳號的本機資料不變。可先匯出備份。
@@ -97,18 +87,12 @@ export function LocalDataTools({
               setBusy(true);
               const old = platform.preferences.get('ntouer.preferences.v1');
               try {
-                platform.preferences.set(
-                  'ntouer.preferences.v1',
-                  pending.preferences || '{}',
-                );
+                platform.preferences.set('ntouer.preferences.v1', pending.preferences || '{}');
                 await onChange(pending.workspace);
                 window.location.reload();
               } catch {
                 try {
-                  platform.preferences.set(
-                    'ntouer.preferences.v1',
-                    old || '{}',
-                  );
+                  platform.preferences.set('ntouer.preferences.v1', old || '{}');
                 } catch {}
                 report('匯入未完成，請確認儲存權限；課表未取代');
                 setBusy(false);
@@ -117,11 +101,7 @@ export function LocalDataTools({
           >
             確認取代並重新載入
           </button>
-          <button
-            className="text-button"
-            disabled={busy}
-            onClick={() => setPending(undefined)}
-          >
+          <button className="text-button" disabled={busy} onClick={() => setPending(undefined)}>
             取消匯入
           </button>
         </section>

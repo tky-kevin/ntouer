@@ -1,113 +1,281 @@
-import {memorySessions} from './runtime/node/index.ts';
-import {createSession,getSession} from './auth/session.ts';
-import {CookieJar} from 'tough-cookie';
-import {readFileSync} from 'node:fs';
+import { memorySessions } from './runtime/node/index.ts';
+import { createSession, getSession } from './auth/session.ts';
+import { CookieJar } from 'tough-cookie';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handleRequest } from './api.ts';
 import { createApiClient } from '../packages/api-client/index.ts';
 
-const env = { DATA_SOURCE: 'demo', ALLOWED_ORIGINS: 'capacitor://localhost', NTOU_ENTRY_URL: '', NTOU_EXPECTED_MARKERS: '[]', DISCORD_WEBHOOK_URL: '', NTOU_USERNAME: '', NTOU_PASSWORD: '', MONITOR: { get: async () => null, put: async () => {} } };
+const env = {
+  DATA_SOURCE: 'demo',
+  ALLOWED_ORIGINS: 'capacitor://localhost',
+  NTOU_ENTRY_URL: '',
+  NTOU_EXPECTED_MARKERS: '[]',
+  DISCORD_WEBHOOK_URL: '',
+  NTOU_USERNAME: '',
+  NTOU_PASSWORD: '',
+  MONITOR: { get: async () => null, put: async () => {} },
+};
 test('API client consumes demo snapshot through HTTP contract', async () => {
-  const client = createApiClient('https://api.example', async (input, init) => handleRequest(new Request(input, init), env));
+  const client = createApiClient('https://api.example', async (input, init) =>
+    handleRequest(new Request(input, init), env),
+  );
   const snapshot = await client.getSnapshot();
   assert.equal(snapshot.source, 'demo');
   assert.equal(snapshot.courses.length, 7);
 });
 test('unknown route and invalid method return JSON and never cache; CORS is exact', async () => {
-  const missing = await handleRequest(new Request('https://api.example/api/v9/missing', { headers: { Origin: 'https://evil.example' } }), env);
+  const missing = await handleRequest(
+    new Request('https://api.example/api/v9/missing', {
+      headers: { Origin: 'https://evil.example' },
+    }),
+    env,
+  );
   assert.equal(missing.status, 404);
   assert.equal(missing.headers.get('Cache-Control'), 'no-store');
   assert.equal(missing.headers.get('Access-Control-Allow-Origin'), null);
-  const denied = await handleRequest(new Request('https://api.example/api/v1/snapshot', { method: 'POST' }), env);
+  const denied = await handleRequest(
+    new Request('https://api.example/api/v1/snapshot', { method: 'POST' }),
+    env,
+  );
   assert.equal(denied.status, 405);
-  const preflight = await handleRequest(new Request('https://api.example/api/v1/snapshot', { method: 'OPTIONS', headers: { Origin: 'capacitor://localhost' } }), env);
+  const preflight = await handleRequest(
+    new Request('https://api.example/api/v1/snapshot', {
+      method: 'OPTIONS',
+      headers: { Origin: 'capacitor://localhost' },
+    }),
+    env,
+  );
   assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), 'capacitor://localhost');
 });
 test('real mode cannot fall back to demo; monitor starts unconfigured', async () => {
-  const real = await handleRequest(new Request('https://api.example/api/v1/snapshot'), { ...env, DATA_SOURCE: 'ntou' });
+  const real = await handleRequest(new Request('https://api.example/api/v1/snapshot'), {
+    ...env,
+    DATA_SOURCE: 'ntou',
+  });
   assert.equal(real.status, 401);
   const response = await handleRequest(new Request('https://api.example/api/v1/status'), env);
-  const result = await response.json() as { data: { stale: boolean; protocol: { status: string } } };
+  const result = (await response.json()) as {
+    data: { stale: boolean; protocol: { status: string } };
+  };
   assert.equal(result.data.stale, true);
   assert.equal(result.data.protocol.status, 'not_configured');
 });
 test('monitor storage failure is explicit and not reported as healthy', async () => {
   const response = await handleRequest(new Request('https://api.example/api/v1/status'), {
     ...env,
-    MONITOR: { get: async () => { throw new Error('KV unavailable'); }, put: async () => {} },
+    MONITOR: {
+      get: async () => {
+        throw new Error('KV unavailable');
+      },
+      put: async () => {},
+    },
   });
   assert.equal(response.status, 503);
-  const result = await response.json() as { error: { code: string }; requestId: string };
+  const result = (await response.json()) as { error: { code: string }; requestId: string };
   assert.equal(result.error.code, 'UPSTREAM_UNAVAILABLE');
   assert.match(result.requestId, /^[0-9a-f-]{36}$/);
 });
 test('browser cross-origin and non-JSON login/logout are rejected before touching credentials', async () => {
   for (const path of ['login', 'logout']) {
-    const response = await handleRequest(new Request(`https://api.example/api/v1/auth/${path}`, { method: 'POST', headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' }, body: '{}' }), env);
+    const response = await handleRequest(
+      new Request(`https://api.example/api/v1/auth/${path}`, {
+        method: 'POST',
+        headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' },
+        body: '{}',
+      }),
+      env,
+    );
     assert.equal(response.status, 403);
-    const form = await handleRequest(new Request(`https://api.example/api/v1/auth/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'username=x' }), env);
+    const form = await handleRequest(
+      new Request(`https://api.example/api/v1/auth/${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'username=x',
+      }),
+      env,
+    );
     assert.equal(form.status, 403);
   }
 });
 
 test('API client preserves error request ID for support without exposing response internals', async () => {
-  const client = createApiClient('', async () => Response.json({ error: { code: 'UPSTREAM_UNAVAILABLE', message: '暫時無法回應' }, requestId: 'synthetic-request' }, { status: 503 }));
+  const client = createApiClient('', async () =>
+    Response.json(
+      {
+        error: { code: 'UPSTREAM_UNAVAILABLE', message: '暫時無法回應' },
+        requestId: 'synthetic-request',
+      },
+      { status: 503 },
+    ),
+  );
   await assert.rejects(client.login('synthetic', 'synthetic'), (error: unknown) => {
     assert.equal((error as { requestId: string }).requestId, 'synthetic-request');
     return true;
   });
 });
 
-test('timetable API rejects invalid semester before transport and requires an authenticated session',async()=>{
- const invalid=await handleRequest(new Request('https://api.example/api/v1/timetable?term=114-5'),{...env,DATA_SOURCE:'ntou'});assert.equal(invalid.status,400);
- const denied=await handleRequest(new Request('https://api.example/api/v1/timetable?term=114-1'),{...env,DATA_SOURCE:'ntou'});assert.equal(denied.status,401);
+test('timetable API rejects invalid semester before transport and requires an authenticated session', async () => {
+  const invalid = await handleRequest(
+    new Request('https://api.example/api/v1/timetable?term=114-5'),
+    { ...env, DATA_SOURCE: 'ntou' },
+  );
+  assert.equal(invalid.status, 400);
+  const denied = await handleRequest(
+    new Request('https://api.example/api/v1/timetable?term=114-1'),
+    { ...env, DATA_SOURCE: 'ntou' },
+  );
+  assert.equal(denied.status, 401);
 });
 
-test('anonymous session discovery is public while school sections require login',async()=>{
- const real={...env,DATA_SOURCE:'ntou'};
- const r=await handleRequest(new Request('https://api.example/api/v1/auth/session'),real);
- assert.equal(r.status,200);assert.equal((await r.json() as {data:{authenticated:boolean}}).data.authenticated,false);
- for(const section of ['courses','grades'])assert.equal((await handleRequest(new Request('https://api.example/api/v1/sync?section='+section),real)).status,401);
- assert.equal((await handleRequest(new Request('https://api.example/api/v1/calendar?term=invalid'),real)).status,400);
+test('anonymous session discovery is public while school sections require login', async () => {
+  const real = { ...env, DATA_SOURCE: 'ntou' };
+  const r = await handleRequest(new Request('https://api.example/api/v1/auth/session'), real);
+  assert.equal(r.status, 200);
+  assert.equal(
+    ((await r.json()) as { data: { authenticated: boolean } }).data.authenticated,
+    false,
+  );
+  for (const section of ['courses', 'grades'])
+    assert.equal(
+      (await handleRequest(new Request('https://api.example/api/v1/sync?section=' + section), real))
+        .status,
+      401,
+    );
+  assert.equal(
+    (await handleRequest(new Request('https://api.example/api/v1/calendar?term=invalid'), real))
+      .status,
+    400,
+  );
 });
 
-test('invalid login cannot revoke an existing account session',async(t)=>{
- const sessions=memorySessions(),secret=Buffer.alloc(32,7).toString('base64');
- const previous=await createSession(sessions,secret,{username:'SYNTHETIC',cookies:await new CookieJar().serialize()});
- const fixture=readFileSync('backend/fixtures/ntou-login.html','utf8');
- t.mock.method(globalThis,'fetch',async(input:RequestInfo|URL,init?:RequestInit)=>{
-  const path=new URL(String(input)).pathname;
-  if(path==='/DefaultQ.aspx')return new Response("location.href='Default.aspx';",{headers:{'Content-Type':'text/html'}});
-  if(path.includes('Captcha'))return new Response('synthetic-image',{headers:{'Content-Type':'image/png'}});
-  return new Response(init?.method==='POST'?'<script>alert("Invalid login");</script>':fixture,{headers:{'Content-Type':'text/html'}});
- });
- const response=await handleRequest(new Request('https://api.example/api/v1/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'synthetic',password:'wrong'})}),{...env,DATA_SOURCE:'ntou',sessions,SESSION_ENCRYPTION_KEY:secret,solveCaptcha:async()=> 'AB12',LOGIN_LIMITER:{limit:async()=>({success:true})}});
- assert.equal(response.status,401);assert.ok(await getSession(sessions,secret,previous.token));
+test('invalid login cannot revoke an existing account session', async (t) => {
+  const sessions = memorySessions(),
+    secret = Buffer.alloc(32, 7).toString('base64');
+  const previous = await createSession(sessions, secret, {
+    username: 'SYNTHETIC',
+    cookies: await new CookieJar().serialize(),
+  });
+  const fixture = readFileSync('backend/fixtures/ntou-login.html', 'utf8');
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname;
+    if (path === '/DefaultQ.aspx')
+      return new Response("location.href='Default.aspx';", {
+        headers: { 'Content-Type': 'text/html' },
+      });
+    if (path.includes('Captcha'))
+      return new Response('synthetic-image', { headers: { 'Content-Type': 'image/png' } });
+    return new Response(
+      init?.method === 'POST' ? '<script>alert("Invalid login");</script>' : fixture,
+      { headers: { 'Content-Type': 'text/html' } },
+    );
+  });
+  const response = await handleRequest(
+    new Request('https://api.example/api/v1/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'synthetic', password: 'wrong' }),
+    }),
+    {
+      ...env,
+      DATA_SOURCE: 'ntou',
+      sessions,
+      SESSION_ENCRYPTION_KEY: secret,
+      solveCaptcha: async () => 'AB12',
+      LOGIN_LIMITER: { limit: async () => ({ success: true }) },
+    },
+  );
+  assert.equal(response.status, 401);
+  assert.ok(await getSession(sessions, secret, previous.token));
 });
 
-test('school transport failure exposes a fixed diagnostic code without response internals',async(t)=>{
- t.mock.method(globalThis,'fetch',async()=>{throw Error('sensitive upstream internals');});
- const response=await handleRequest(new Request('https://api.example/api/v1/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'synthetic',password:'synthetic'})}),{...env,DATA_SOURCE:'ntou',sessions:memorySessions(),SESSION_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),solveCaptcha:async()=> 'AB12',LOGIN_LIMITER:{limit:async()=>({success:true})}});
- const result=await response.json() as {error:{code:string;diagnosticCode:string};requestId:string};
- assert.equal(response.status,503);assert.equal(result.error.code,'UPSTREAM_UNAVAILABLE');assert.equal(result.error.diagnosticCode,'UPSTREAM_NETWORK_ERROR');assert.ok(result.requestId);assert.equal(JSON.stringify(result).includes('sensitive'),false);
+test('school transport failure exposes a fixed diagnostic code without response internals', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => {
+    throw Error('sensitive upstream internals');
+  });
+  const response = await handleRequest(
+    new Request('https://api.example/api/v1/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'synthetic', password: 'synthetic' }),
+    }),
+    {
+      ...env,
+      DATA_SOURCE: 'ntou',
+      sessions: memorySessions(),
+      SESSION_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+      solveCaptcha: async () => 'AB12',
+      LOGIN_LIMITER: { limit: async () => ({ success: true }) },
+    },
+  );
+  const result = (await response.json()) as {
+    error: { code: string; diagnosticCode: string };
+    requestId: string;
+  };
+  assert.equal(response.status, 503);
+  assert.equal(result.error.code, 'UPSTREAM_UNAVAILABLE');
+  assert.equal(result.error.diagnosticCode, 'UPSTREAM_NETWORK_ERROR');
+  assert.ok(result.requestId);
+  assert.equal(JSON.stringify(result).includes('sensitive'), false);
 });
 
-test('IP and account login limits stop before school traffic with distinct safe diagnostics',async(t)=>{
- t.mock.method(globalThis,'fetch',async()=>{assert.fail('limited login must not reach school');});
- for(const scope of ['ip','account']){
-  const calls:string[]=[];
-  const response=await handleRequest(new Request('https://api.example/api/v1/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'synthetic',password:'synthetic'})}),{...env,DATA_SOURCE:'ntou',sessions:memorySessions(),SESSION_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),solveCaptcha:async()=> 'AB12',LOGIN_LIMITER:{limit:async({key})=>{calls.push(key);return {success:!key.startsWith(scope+':')};}}});
-  assert.equal(response.status,429);assert.equal(response.headers.get('Retry-After'),'60');
-  const result=await response.json() as {error:{diagnosticCode:string}};
-  assert.equal(result.error.diagnosticCode,scope==='ip'?'LOGIN_IP_RATE_LIMIT':'LOGIN_ACCOUNT_RATE_LIMIT');
-  assert.equal(calls.length,scope==='ip'?1:2);
- }
+test('IP and account login limits stop before school traffic with distinct safe diagnostics', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => {
+    assert.fail('limited login must not reach school');
+  });
+  for (const scope of ['ip', 'account']) {
+    const calls: string[] = [];
+    const response = await handleRequest(
+      new Request('https://api.example/api/v1/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'synthetic', password: 'synthetic' }),
+      }),
+      {
+        ...env,
+        DATA_SOURCE: 'ntou',
+        sessions: memorySessions(),
+        SESSION_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+        solveCaptcha: async () => 'AB12',
+        LOGIN_LIMITER: {
+          limit: async ({ key }) => {
+            calls.push(key);
+            return { success: !key.startsWith(scope + ':') };
+          },
+        },
+      },
+    );
+    assert.equal(response.status, 429);
+    assert.equal(response.headers.get('Retry-After'), '60');
+    const result = (await response.json()) as { error: { diagnosticCode: string } };
+    assert.equal(
+      result.error.diagnosticCode,
+      scope === 'ip' ? 'LOGIN_IP_RATE_LIMIT' : 'LOGIN_ACCOUNT_RATE_LIMIT',
+    );
+    assert.equal(calls.length, scope === 'ip' ? 1 : 2);
+  }
 });
-test('sync lock collision is distinguished from login throttling',async()=>{
- const sessions=memorySessions(),secret=Buffer.alloc(32,7).toString('base64');
- const previous=await createSession(sessions,secret,{username:'SYNTHETIC',cookies:await new CookieJar().serialize()});
- const response=await handleRequest(new Request('https://api.example/api/v1/sync?section=courses',{headers:{Cookie:previous.cookie.split(';')[0]}}),{...env,DATA_SOURCE:'ntou',sessions:{...sessions,acquire:async()=>false},SESSION_ENCRYPTION_KEY:secret});
- assert.equal(response.status,429);assert.equal(response.headers.get('Retry-After'),'5');
- const result=await response.json() as {error:{diagnosticCode:string}};assert.equal(result.error.diagnosticCode,'SYNC_ALREADY_RUNNING');
+test('sync lock collision is distinguished from login throttling', async () => {
+  const sessions = memorySessions(),
+    secret = Buffer.alloc(32, 7).toString('base64');
+  const previous = await createSession(sessions, secret, {
+    username: 'SYNTHETIC',
+    cookies: await new CookieJar().serialize(),
+  });
+  const response = await handleRequest(
+    new Request('https://api.example/api/v1/sync?section=courses', {
+      headers: { Cookie: previous.cookie.split(';')[0] },
+    }),
+    {
+      ...env,
+      DATA_SOURCE: 'ntou',
+      sessions: { ...sessions, acquire: async () => false },
+      SESSION_ENCRYPTION_KEY: secret,
+    },
+  );
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get('Retry-After'), '5');
+  const result = (await response.json()) as { error: { diagnosticCode: string } };
+  assert.equal(result.error.diagnosticCode, 'SYNC_ALREADY_RUNNING');
 });

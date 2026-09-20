@@ -1,5 +1,5 @@
-import type {CSSProperties} from 'react';
-import {useElementScroll} from './lib/page-state';
+import type { CSSProperties } from 'react';
+import { useElementScroll } from './lib/page-state';
 import type { AgendaItem } from './lib/model';
 import { durationLabel, timedDay, weekSegments } from './lib/calendar';
 export function WeekTimeline({
@@ -13,7 +13,7 @@ export function WeekTimeline({
   today: string;
   onSelect: (item: AgendaItem) => void;
 }) {
-  const scroll=useElementScroll("calendar.timeline");
+  const scroll = useElementScroll('calendar.timeline');
   const allDay = weekSegments(
     items.filter((item) => !item.start),
     days[0],
@@ -42,11 +42,13 @@ export function WeekTimeline({
             key={s.item.id}
             className="calendar-bar"
             data-kind={s.item.kind}
-            style={{
-              '--calendar-color':s.item.color,
-              gridColumn: `${s.start + 2}/${s.finish + 3}`,
-              gridRow: s.lane + 1,
-            } as CSSProperties}
+            style={
+              {
+                '--calendar-color': s.item.color,
+                gridColumn: `${s.start + 2}/${s.finish + 3}`,
+                gridRow: s.lane + 1,
+              } as CSSProperties
+            }
             onClick={() => onSelect(s.item)}
             title={`${s.item.title} · ${durationLabel(s.item)}`}
           >
@@ -65,29 +67,29 @@ export function WeekTimeline({
           </div>
           {days.map((day) => (
             <div className="week-day-hours" key={day}>
-              {timedDay(items, day).map(
-                ({ item, start, end, lane, columns, unknownEnd }) => (
-                  <button
-                    key={item.id}
-                    className="timed-event"
-                    data-kind={item.kind}
-                    style={{
-                      '--calendar-color':item.color,
+              {timedDay(items, day).map(({ item, start, end, lane, columns, unknownEnd }) => (
+                <button
+                  key={item.id}
+                  className="timed-event"
+                  data-kind={item.kind}
+                  style={
+                    {
+                      '--calendar-color': item.color,
                       top: start,
                       height: Math.max(18, end - start),
                       left: `${(100 * lane) / columns}%`,
                       width: `${100 / columns}%`,
-                    } as CSSProperties}
-                    aria-label={`${item.title} ${day} ${durationLabel(item)}`}
-                    onClick={() => onSelect(item)}
-                  >
-                    <strong>{item.title}</strong>
-                    <small>
-                      {item.start}–{unknownEnd ? '未提供' : item.end}
-                    </small>
-                  </button>
-                ),
-              )}
+                    } as CSSProperties
+                  }
+                  aria-label={`${item.title} ${day} ${durationLabel(item)}`}
+                  onClick={() => onSelect(item)}
+                >
+                  <strong>{item.title}</strong>
+                  <small>
+                    {item.start}–{unknownEnd ? '未提供' : item.end}
+                  </small>
+                </button>
+              ))}
             </div>
           ))}
         </div>

@@ -1,0 +1,14 @@
+# Generated Workers types: regenerate with npm run types.
+backend/worker-configuration.d.ts
+edge/worker-configuration.d.ts
+
+# Preserve upstream fixtures and recorded evidence verbatim.
+backend/fixtures/
+artifacts/
+output/
+coverage/
+dist/
+dist-staging/
+.wrangler/
+.playwright-cli/
+node_modules/

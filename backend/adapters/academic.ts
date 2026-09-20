@@ -6,7 +6,14 @@ export interface AcademicAdapter {
 }
 export const demoAdapter: AcademicAdapter = {
   async snapshot() {
-    return { source: 'demo', referenceDate: DEMO_TODAY, term: { id: '115-1', start: TERM_START, end: TERM_END }, courses, calendarEvents, gradeTerms };
+    return {
+      source: 'demo',
+      referenceDate: DEMO_TODAY,
+      term: { id: '115-1', start: TERM_START, end: TERM_END },
+      courses,
+      calendarEvents,
+      gradeTerms,
+    };
   },
 };
 // The real adapter must be implemented from observed, authorized protocol traces.

@@ -26,16 +26,10 @@ function setup(available = false) {
 }
 test('local fallback survives structured storage; ciphertext contains no plaintext and key is not exportable', async () => {
   const { vault, store } = setup();
-  assert.equal(
-    await vault.save('synthetic-user', 'synthetic-password'),
-    'local',
-  );
+  assert.equal(await vault.save('synthetic-user', 'synthetic-password'), 'local');
   const saved = await store.read();
   assert.equal(saved.key.extractable, false);
-  assert.equal(
-    new TextDecoder().decode(saved.encrypted).includes('synthetic'),
-    false,
-  );
+  assert.equal(new TextDecoder().decode(saved.encrypted).includes('synthetic'), false);
   assert.deepEqual(await vault.load(), {
     username: 'synthetic-user',
     password: 'synthetic-password',
