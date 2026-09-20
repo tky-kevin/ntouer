@@ -31,3 +31,5 @@ npm run types、npm run check，再執行兩個 Worker deploy --dry-run。npm ru
 校曆備援：backend/adapters/calendar-copy.ts 是 2026-09-08 核對的公開校曆副本。更新時從 CALENDAR_URL 下載公開表格、核對公告修訂、以 parseCalendar 產生各學期內容，更新 checkedAt 並經 PR／測試部署；不要在未重新核對時只改日期。來源可達時優先 live；失敗時顯示副本來源與日期，不宣稱即時。新學年須更新 URL、fixture 與副本，禁止將舊事件平移年份。
 
 環境網址、正式發布核准與資料遷移規則見 [RELEASES.md](RELEASES.md)；真實 Cron／Discord 驗證見 [MONITORING.md](MONITORING.md)。
+
+追查使用者提供的 requestId：在 api-staging 的 Observability 搜尋完整編號，確認 api_error 的 code／route；再依該筆 $workers.traceId 搜尋同次 upstream_http_failed，核對 method／path／status。CLI OAuth 若回覆 403，可用已登入管理介面查詢，勿因另一次 smoke 成功便判定原錯誤已消失。2026-09-15 的登入 404 已確認發生於驗證碼圖片 GET，而非帳密提交；缺圖恢復測試見 protocol.test.ts。

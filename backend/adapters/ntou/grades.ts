@@ -23,7 +23,15 @@ export function parseGrades(html: string, username: string): { terms: Record<str
     const credits=Number(creditText), score=/^\d+(\.\d+)?$/.test(value)?Number(value):null;
     if(credits>30 || score!==null && score>100)throw new ProtocolError('GRADES_CHANGED');
     const id=`${term.slice(0,3)}-${term.slice(3)}`;
-    (grouped[id] ||= []).push({code:code || `conduct-${term}`,title,credits,score,...(score===null?{scoreLabel:value==='+'?'未公布（+）':value||'未公布'}:{}),type:conduct?'操行（不計學分）':get('選別')});
+    const onclick = $(row).find('a[onclick]').attr('onclick') || '';
+    const detail = /^doOpenOtherMark\('([^']*)'\);?$/.exec(onclick);
+    const params = detail ? new URLSearchParams(detail[1].replace(/\+/g, '%2B')) : null;
+    // Read the observed detail payload; never execute upstream JavaScript or send its URL.
+    const sameRow = params?.get('STNO')?.toUpperCase() === username.toUpperCase() && params?.get('AYEARSMS') === term && params?.get('COSID') === code;
+    const temporary = sameRow ? params?.get('TEMP_SMS_FMARK_DESC')?.trim() : undefined;
+    const temporaryScore = temporary && /^\d+(\.\d+)?$/.test(temporary) ? Number(temporary) : null;
+    if (temporary && (temporary.length > 40 || temporaryScore !== null && temporaryScore > 100)) throw new ProtocolError('GRADES_CHANGED');
+    (grouped[id] ||= []).push({code:code || `conduct-${term}`,title,credits,score,...(score===null?{scoreLabel:value==='+'?'未公布':value||'未公布'}:{}),...(temporary ? { temporaryScore, ...(temporaryScore === null ? { temporaryScoreLabel: temporary === '+' ? '未公布' : temporary } : {}) } : {}),type:conduct?'操行（不計學分）':get('選別')});
   }
   const terms=Object.fromEntries(Object.entries(grouped).sort(([a],[b])=>b.localeCompare(a)));
   return {terms,status:Object.keys(terms).length?'available':'no_records_returned'};

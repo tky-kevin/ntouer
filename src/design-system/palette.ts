@@ -3,6 +3,9 @@ export const themes = [
   { id: 'coral', name: '炭黑朱紅', color: '#ff6257', canvas: '#151515' },
   { id: 'amber', name: '墨黑琥珀', color: '#f5ba58', canvas: '#171614' },
   { id: 'violet', name: '午夜紫', color: '#baa4ff', canvas: '#17151e' },
+  { id: 'daylight', name: '日光奶黃', color: '#e5c52a', canvas: '#fffdf5' },
+  { id: 'seafoam', name: '晴海青綠', color: '#23877e', canvas: '#f3faf8' },
+  { id: 'paper', name: '白紙靛藍', color: '#4867bb', canvas: '#f8f9fc' },
 ] as const;
 export type Theme = typeof themes[number]['id'] | 'custom';
 export type CustomPalette = { canvas: string; accent: string };
@@ -29,8 +32,10 @@ export function customTokens(input: CustomPalette) {
   // Move the secondary surface away from foreground, keeping text legible even on mid-tone backgrounds.
   const surface=mix(canvas,text==='#ffffff'?'#000000':'#ffffff',.12);
   const backgrounds=[canvas,surface];
-  const accent=readable(requested,backgrounds,text);
+  const accent=requested;
+  const accentText=backgrounds.every(bg=>contrast(requested,bg)>=4.5)?requested:text;
   return {canvas,surface,text,muted:readable(mix(text,canvas,.28),backgrounds,text),accent,
+    'accent-text':accentText,
     'on-accent':contrast('#ffffff',accent)>contrast('#000000',accent)?'#ffffff':'#000000',
     line:mix(canvas,text,.23),danger:readable(text==='#ffffff'?'#ff9187':'#a71919',backgrounds,text),
     'color-scheme':text==='#ffffff'?'dark':'light'};

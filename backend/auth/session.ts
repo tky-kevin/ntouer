@@ -25,7 +25,7 @@ export function readToken(request: Request): string | null {
 export async function createSession(db: SessionStore, secret: string, payload: SessionPayload) {
   const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2, '0')).join('');
   const expires = Math.floor(Date.now() / 1000) + TTL;
-  await db.insert(await hash(token), await seal(payload, secret), expires);
+  await db.replaceAccount(await hash(`${secret}:${payload.username.toUpperCase()}`), await hash(token), await seal(payload, secret), expires);
   return { token, cookie: `${SESSION_COOKIE}=${token}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${TTL}` };
 }
 export async function getSession(db: SessionStore, secret: string, token: string): Promise<(SessionPayload & { expiresAt: number }) | null> {

@@ -35,3 +35,29 @@ Snapshot 新增 syncedAt、sessionExpiresAt、calendar 狀態／來源／exclude
 Cloudflare 對公開校曆來源曾發生連線失敗；live fetch 失敗時僅允許使用該學期已核對官方副本，delivery=verified-copy，checkedAt 保持實際核對日期，UI 顯示副本及日期。未知學年期仍為 unavailable。
 
 課表對應：選課清單是修課依據，課表只提供時段。對不上時以原 session GET 固定 TKE2240_03.aspx?PKNO 明細，依 M_PKNO、M_COSID、M_GRADE 對回選課清單。年級班別正規化（例如 2年A班 → 2A）；開課序號不能誤用清單的行號「序號」。同一明細每次同步僅查一次，最多八筆、總預算十二秒、單筆四秒；超限、未知、格式變更或歧義只略過該格子並寫結構化原因，登入過期仍中止。enrolledCourses 保留全部已選課，courses 只含可確認的時段，timetable 標示部分結果。不記錄原始頁面或課碼／課名。
+
+
+## 2026-09-15：選課分頁與暫存成績
+
+先前將四個格子記為不在選課清單的判斷已修正：該帳號的清單共 12 筆，預設每頁 10 筆；漏掉的是第二頁兩筆。1151 的清單與課表在完整讀取後一致，不能把當時的 partial 結果視為校方資料錯誤。歷史驗證報告保留原始事實，本段記錄後續找到的原因。
+
+選課讀取依 PC_TotalPage／PC_TotalRow，保持同 session 與每頁新 ViewState，以 PC$PageNo、ActivePageControl=PC、__EVENTTARGET=ReQuery 唯讀翻頁；禁止只改頁碼卻不做 ReQuery。最多 10 頁／100 筆，檢查每頁編號、總數、重複識別與最終筆數。不完整清單拒絕成功，避免再把漏頁誤認為未選課。完整清單仍無法對應的格子才走既有明細核對。
+
+暫存成績取自同一列 doOpenOtherMark 的 TEMP_SMS_FMARK_DESC；只解析資料參數，不執行 JavaScript 或呼叫任意網址，核對 STNO／AYEARSMS／COSID 後輸出乾淨的 temporaryScore／temporaryScoreLabel。+ 正規化為未公布，0 保留為零；未提供暫存欄位回 undefined，介面顯示 —。暫存不當成正式總成績，不參與平均。新增欄位相容，無持久化格式或 migration 變更。
+登入或同步若收到校方 HTTP 錯誤，記錄 upstream_http_failed 的狀態码與不含 query 的路徑，不記錄 body／Cookie。只有原始 GET 遇 500／502／503／504 才在同一 timeout 預算內重試一次；POST（包含登入帳密及 WebForms 查詢）、403／429 均不自動重試。每個 GET 最多多一次上游請求，不消耗額外 OCR，避免無限重試或重送密碼。持續失敗仍回明確 503，不以示範資料取代。
+
+驗證碼圖片暫時不存在（GET 圖片回傳 404）時，尚未送出帳密，允許重新讀取登入頁及新 hidden fields／圖片，與 OCR 共用最多三輪的上限。不要全域重試 404，也不要重送失敗的登入 POST。連續缺圖回傳 CAPTCHA_IMAGE_UNAVAILABLE 對應的明確 503 訊息。診斷只留圖片路徑類別，遮蔽臨時檔名。
+
+### 圖片持續 404 的復原邊界（2026-09-16）
+
+查詢編號 `0c0de8ef-9f58-43fc-8569-91f2b44b96f6` 對應 02:28:51（台北）登入失敗；同 invocation 三次 `/Temp/Captcha/[redacted]` GET 404，尚未送出帳密。當時 Node 直接握手／取圖三次成功；旧日誌沒有 cache status，不能據此斷言 Cloudflare 快取或校方特定節點是根因。
+
+AIS session 的所有 fetch（含 redirect、圖片和 POST）明確使用標準 `cache: 'no-store'`，避免會話綁定資料進共用快取；Node 與 Cloudflare 共用，不引入 runtime 專屬型別。Cloudflare 行為依據 [Fetch 文件](https://developers.cloudflare.com/workers/runtime-apis/fetch/)。HTTP 失敗只增加 allowlist 中的 cache status，不記錄原始 headers、Cookie 或圖片檔名。
+
+取得圖片 404 時仍共用原有三輪上限；未提交任何帳密的情況下，最多清除一次此次未登入的 Cookie，重新走 DefaultQ → Default → 圖片的正常握手。已提交過帳密則不重建 session，未知 POST 失敗也不重試。fake transport 驗證持續失敗上限、舊 affinity 清除、重建後恢復、cache 邊界與 POST 不重送。這是補強復原路徑，不能承諾校方圖片持續故障時一定登入成功。
+
+學期課表：`GET /api/v1/timetable?term=114-1` 沿用已登入 session、同步鎖與撤銷語意。後端驗證教務選單 Q_AYEAR／Q_SMS 支援值並核對 POST 後回填學期，才解析清單與時段；學期碼接受 1–4，不猜測 3／4 名稱。歷史課表不重新查所有成績，無可驗證歷史校曆時回 unavailable；UI 只呈現固定每週時段，不配上當前日期。fixture 覆蓋學期選取與未知值拒絕；114-1 真實唯讀驗證取得 11 門修課、28 個時段。
+
+2026-09-16 手機／電腦不同結果調查：對校方 MenuTree.aspx 的無登入唯讀探測，實際得到 HTTP 200、script-only「使用時間逾時／自動登出」並跳轉 /logout.aspx。舊 requireAuthenticated 僅認登入表單或 Default URL，會漏判並在 formFields 報 FORM_CHANGED。新增去識別 fixture 及精確的逾時訊息＋logout 跳轉辨識，接回既有 SESSION_EXPIRED → 撤銷本機 session／401 流程。一般登出連結和頁面說明文字不可觸發。使用者回報的 requestId 6c13dad7-2914-43af-aeb9-7d4b2ccd86ef 尚未取得對應歷史日誌，不能宣稱已證實该筆根因；也未證實另一裝置登入會使舊 session 失效。
+
+單帳號登入策略：校方驗證帳密成功後、回傳新 token 前，以 account_hash 原子撤銷該帳號舊的 NTOUer session，再建立新 session。不是未驗證學號就可踢出其他使用者；錯誤帳密不撤銷既有登入。這是 NTOUer 伺服器憑證撤銷，不宣稱能控制校方其他網站的 session。舊同步在回傳前重新核對 session 仍存在，防止被取代後繼續送出資料。

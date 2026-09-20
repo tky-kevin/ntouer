@@ -2,6 +2,12 @@ import type { SessionStore, Runtime } from '../ports.ts';
 import { cloudflareOcr } from './ocr.ts';
 export function d1Sessions(db: D1Database): SessionStore {
   return {
+    async replaceAccount(account,hash,payload,expires) {
+      await db.batch([
+        db.prepare('DELETE FROM sessions WHERE account_hash = ?').bind(account),
+        db.prepare('INSERT INTO sessions (token_hash,payload,expires_at,account_hash) VALUES (?,?,?,?)').bind(hash,payload,expires,account),
+      ]);
+    },
     async insert(hash, payload, expires) { await db.prepare('INSERT INTO sessions (token_hash, payload, expires_at) VALUES (?, ?, ?)').bind(hash, payload, expires).run(); },
     get: (hash, now) => db.prepare('SELECT payload, expires_at AS expiresAt FROM sessions WHERE token_hash = ? AND expires_at > ?').bind(hash, now).first<{ payload: string; expiresAt: number }>(),
     async delete(hash) { await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(hash).run(); },

@@ -33,7 +33,7 @@ npm run release:prepare 只讀取檢查結果並產生 artifacts/release-plan.js
 4. 列出 commit、secret／binding、SQL／瀏覽器版本影響與回復版本。正式 app/api 是新 Worker，尚需部署及配置兩個 API secrets，不能假設舊 Worker 的 secrets 會自動搬移。
 5. 核對當前 ntouer-api／ntouer-web 版本、vars、Cron，保留舊 Worker。SQL 變動才另外準備資料備份／修復方案；不得提交備份或 secrets。
 
-本次沒有新 SQL；前端只採納既有偏好 v1。新增 enrolledCourses 與 timetable 狀態是相容的 DTO 欄位，不改 API 版本、不改持久化格式。更換 origin 需重新登入／設定，舊 origin 的 localStorage 不會自動搬移，也不刪除。
+本次沒有新 SQL；前端保留既有偏好 v1，另增 IndexedDB 本機資料庫 v1，備份／遷移邊界見 LOCAL-DATA.md。新增 enrolledCourses 與 timetable 狀態是相容的 DTO 欄位，不改 API 版本；另加 profileId 供本機資料分組。更換 origin 需重新登入／設定，舊 origin 的 localStorage 不會自動搬移，也不刪除。
 
 ## 使用者確認精確候選後才執行
 
@@ -54,3 +54,5 @@ app 與 api 只使用 workers.dev，不需要 custom domain 綁定。驗證 Web 
 首次 app/api 都是新 Worker，不能對它們假設已有上一版 rollback。保留舊入口 https://ntouer-web.ntouer.workers.dev 與舊 API ntouer-api 作回復；有問題時停止新 api Cron、恢復舊 ntouer-api 的十五分鐘 Cron，將使用者導回舊入口。若需在 app 入口保持服務，可用已核准舊前端 assets，讓 app 的 API service binding 指回 ntouer-api；驗證 same-origin 登入與登出。
 
 之後同名 Worker 發布才以記錄的 version rollback。Worker rollback 不還原 DB、secrets、帳號子網域；不可為回復本專案而再次改整個帳號子網域。資料格式採向後相容；不刪除 D1/KV/localStorage。未來若需資料回復，必須防止重建已撤銷的 session。
+
+本次 session_accounts 遷移新增伺服器 account_hash 與唯一索引。舊 session 只有加密帳號、無法在 SQL 安全回填，因此只使既有暫時登入凭證到期，使用者需重新登入；不删除或重建本機課表／成績／備註。回退舊 Worker 可保留新增欄位，但必須重新登入，且不再保證單帳號 session；升正式版仍須核准候選 commit。SQLite 回歸驗證保留資料列、到期行為、D1 SQL 交易 rollback 與新 session 取代。

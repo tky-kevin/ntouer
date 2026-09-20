@@ -1,7 +1,31 @@
 import { load } from 'cheerio';
 import type { AcademicSnapshot, Course, EnrolledCourse } from '../../../packages/contracts/index.ts';
-import { AisSession, ProtocolError } from './http.ts';
-import { requireAuthenticated } from './forms.ts';
+import { AisSession, ProtocolError, type AisPage } from './http.ts';
+import { formFields, requireAuthenticated } from './forms.ts';
+
+export async function loadCourseList(session: AisSession, first: AisPage) {
+  const $ = load(first.html);
+  const totalText = $('#PC_TotalRow').text().trim(), pagesText = $('#PC_TotalPage').text().trim();
+  const list = parseCourseList(first.html);
+  if (!totalText && !pagesText) return { list, page: first };
+  const total = Number(totalText), pages = Number(pagesText);
+  if (!/^\d+$/.test(totalText) || !/^\d+$/.test(pagesText) || total > 100 || pages < 1 || pages > 10) throw new ProtocolError('COURSE_LIST_PAGING_CHANGED');
+  let page = first;
+  for (let number = 2; number <= pages; number++) {
+    const fields = formFields(page.html);
+    fields.set('__EVENTTARGET', 'ReQuery'); fields.set('__EVENTARGUMENT', '');
+    fields.set('PC$PageNo', String(number)); fields.set('ActivePageControl', 'PC');
+    page = await session.page(page.url, fields); requireAuthenticated(page);
+    const next = load(page.html);
+    if (String(next('#PC_PageNo').val()) !== String(number) || next('#PC_TotalRow').text().trim() !== totalText || next('#PC_TotalPage').text().trim() !== pagesText) throw new ProtocolError('COURSE_LIST_PAGING_CHANGED');
+    for (const [key, course] of parseCourseList(page.html)) {
+      if (list.has(key)) throw new ProtocolError('COURSE_LIST_PAGING_CHANGED');
+      list.set(key, course);
+    }
+  }
+  if (list.size !== total) throw new ProtocolError('COURSE_LIST_INCOMPLETE');
+  return { list, page };
+}
 
 const section = (value: string) => value.replace(/[\s年班]/g, '').toUpperCase();
 const classOnly = (value: string) => section(value).replace(/^[0-9一二三四五六七八九十]+/, '');

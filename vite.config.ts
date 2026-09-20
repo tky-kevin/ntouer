@@ -4,7 +4,9 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig(({ mode }) => ({
   server: { proxy: { '/api': 'http://127.0.0.1:8787' } },
   plugins: [VitePWA({
-    registerType: 'prompt',
+    // Activate downloaded updates silently; the next navigation uses the new shell.
+    // No virtual register import: do not force-reload a page during login or editing.
+    registerType: 'autoUpdate',
     includeAssets: ['icons/*.png'],
     manifest: {
       id: '/', name: mode === 'staging' ? '海大人 NTOUer 測試版' : '海大人 NTOUer', short_name: mode === 'staging' ? '海大人測試' : '海大人', lang: 'zh-TW',
