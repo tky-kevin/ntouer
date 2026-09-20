@@ -33,7 +33,7 @@ npm run release:prepare 只讀取檢查結果並產生 artifacts/release-plan.js
 4. 列出 commit、secret／binding、SQL／瀏覽器版本影響與回復版本。正式 app/api 是新 Worker，尚需部署及配置兩個 API secrets，不能假設舊 Worker 的 secrets 會自動搬移。
 5. 核對當前 ntouer-api／ntouer-web 版本、vars、Cron，保留舊 Worker。SQL 變動才另外準備資料備份／修復方案；不得提交備份或 secrets。
 
-本次沒有新 SQL；前端保留既有偏好 v1，另增 IndexedDB 本機資料庫 v1，備份／遷移邊界見 LOCAL-DATA.md。新增 enrolledCourses 與 timetable 狀態是相容的 DTO 欄位，不改 API 版本；另加 profileId 供本機資料分組。更換 origin 需重新登入／設定，舊 origin 的 localStorage 不會自動搬移，也不刪除。
+本次新增 `migrations/0002_session_accounts.sql`：為 session 增加 `account_hash` 與唯一索引，以支援同帳號只保留一個 session。既有加密 session 無法安全回填 hash，因此遷移只讓舊的暫時登入憑證到期；使用者需重新登入，但不刪除或重建本機課表、成績、活動、備註與設定。前端保留既有偏好 v1，另增 IndexedDB 本機資料庫 v1，備份／遷移邊界見 LOCAL-DATA.md。新增 enrolledCourses 與 timetable 狀態是相容的 DTO 欄位，不改 API 版本；另加 profileId 供本機資料分組。更換 origin 需重新登入／設定，舊 origin 的 localStorage 不會自動搬移，也不刪除。
 
 ## 使用者確認精確候選後才執行
 

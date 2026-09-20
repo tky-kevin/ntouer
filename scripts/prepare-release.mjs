@@ -38,7 +38,7 @@ const plan = {
   production: 'https://app.ntouer.workers.dev', productionApi: 'https://api.ntouer.workers.dev', staging: origin, stagingApi: 'https://api-staging.ntouer.workers.dev', blockers,
   requiredBeforeApproval: ['Green GitHub check for this SHA', 'Review migration impact and rollback in docs/RELEASES.md', 'Verify approved ntouer account subdomain and app/api workers.dev targets'],
   changes: git('log', '-5', '--format=%h %s').split('\n'),
-  storage: 'Adopt published preferences v1 without transformation; no new server migration. Domain change does not transfer local preferences.',
+  storage: 'Apply migrations/0002_session_accounts.sql: add account_hash and a unique index, and expire legacy sessions that cannot be safely backfilled. Users must sign in again; local courses, grades, events, notes and settings remain intact. Adopt published preferences v1 without transformation; domain changes do not transfer origin-scoped preferences.',
   releaseProcedure: 'Follow docs/RELEASES.md only after explicit user approval for this SHA.',
   secretsRequiredAfterApproval: ['api: DISCORD_WEBHOOK_URL', 'api: SESSION_ENCRYPTION_KEY'],
   rollback: { legacyWeb, legacyApi, url: 'https://ntouer-web.ntouer.workers.dev', steps: ['Keep legacy Workers intact; app/api are first deployments with no previous version.', 'On rollback stop new api Cron and restore legacy ntouer-api Cron (*/15 * * * *).', 'Use legacy Web URL, or approved legacy assets with app service binding pointed to ntouer-api.', 'Do not revert account subdomain or drop client/server data.'] },
