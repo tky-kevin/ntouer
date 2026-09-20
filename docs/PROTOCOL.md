@@ -19,6 +19,10 @@
 | GET `/api/v1/status` | 公開入口監測、資料時效與通知設定 |
 | POST `/api/v1/auth/login` | JSON username/password，建立 30 分鐘 HttpOnly session |
 | POST `/api/v1/auth/logout` | 撤銷 session 並清除 Cookie |
+| GET `/api/v1/auth/session` | 探索 NTOUer 登入狀態，不抓校方資料 |
+| GET `/api/v1/sync?section=courses\|grades` | 取得指定段落；須登入並沿用 session 鎖 |
+| GET `/api/v1/calendar?term=115-1` | 公開校曆，不要求教務登入 |
+| GET `/api/v1/timetable?term=114-1` | 指定學期的修課與已知時段；須登入 |
 | GET `/api/v1/snapshot` | 登入者的真實資料；未登入為 401 |
 | GET `/api/v1/demo` | 明確標示的獨立示範資料 |
 
@@ -26,11 +30,11 @@
 
 D1 僅存 token 雜湊及 AES-GCM 加密的上游 session；不存密碼。過期資料由排程清除，登出立即撤銷。UI 不直接接觸教務 HTML、Cookie 或驗證碼。
 
-每十五分鐘檢查公開登入頁的六個結構標記；連續失敗及恢復依監測狀態通知 Discord。登入後協定目前隨使用者同步驗證，未配置會踢掉使用者 session 的定時帳密登入。公開入口正常不代表登入、課表、成績全部正常。
+公開入口排程、結構檢查及通知依 [MONITORING.md](MONITORING.md)。登入後協定隨使用者同步驗證，不配置會干擾使用者 session 的定時帳密登入；公開入口正常不代表登入、課表、成績全部正常。
 
 開發 trace 只放 ignored artifacts，測試 fixture 必須合成或去識別。禁止提交帳密、學號、Cookie、原始頁面；成績 fixture 使用實測版型與合成內容，校曆 fixture 僅含公開資料。
 
-Snapshot 新增 syncedAt、sessionExpiresAt、calendar 狀態／來源／excludedDates；CampusEvent 支援 endDate 與 sourceUrl。前端手動同步失敗保留上次資料並顯示錯誤，401 或硬到期清除私人畫面。成績／校曆失敗可各自回報 unavailable，不能冒充空資料成功。
+Snapshot 包含 syncedAt、sessionExpiresAt、calendar 狀態／來源／excludedDates；CampusEvent 支援 endDate 與 sourceUrl。同步失敗、401 或硬到期保留本機資料；401／到期停止受保護查詢，重新登入才可遠端更新。本機資料規則見 [LOCAL-DATA.md](LOCAL-DATA.md)。成績／校曆失敗可各自回報 unavailable，不能冒充空資料成功。
 
 Cloudflare 對公開校曆來源曾發生連線失敗；live fetch 失敗時僅允許使用該學期已核對官方副本，delivery=verified-copy，checkedAt 保持實際核對日期，UI 顯示副本及日期。未知學年期仍為 unavailable。
 

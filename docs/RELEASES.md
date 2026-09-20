@@ -21,11 +21,17 @@ npm run release:prepare 只讀取檢查結果並產生 artifacts/release-plan.js
 
 已公開格式為 ntouer.preferences.v1 與 migrations/0001_sessions.sql。releases/storage-baseline.json 記錄基線，CI 防止改寫舊 SQL。正式格式變更必須附升級程式與舊資料回歸測試，不能要求清空資料。
 
-瀏覽器由 src/platform/storage.ts 管理版本，第一次升級只補標記並保留原文；未來先轉換成功才更新版本。比程式新的版本停止寫入，避免回退破壞資料。未來 IndexedDB／原生 SQLite 同樣適用。課表、成績、session 不持久化到瀏覽器。
+localStorage 偏好由 `src/platform/storage.ts` 管理版本，第一次升級只補標記並保留原文；未來先轉換成功才更新版本，拒絕覆寫較新版本。候選的課表、成績與自訂內容保存於 IndexedDB；教務 Cookie／API token 不進 JS 儲存，快照不保存 session 到期資訊。格式、帳密 vault 與備份邊界以 [LOCAL-DATA.md](LOCAL-DATA.md) 為準。
 
 測試版未發布格式可以重建，不必保留每次實驗 migration；但升正式版前仍須補齊上一正式版 → 新版的升級路徑。已套用正式版 SQL 不可刪改；優先向後相容的新增欄位／表。不能為通過 CI 重算已發布 migration hash。
 
 ## 核准前準備
+
+第一版乾淨基準必須同時符合以下條件；`release:prepare` 尚未自動檢查全部人工門檻，執行成功不能代替審查：
+
+- [QUALITY.md](QUALITY.md) 無未解 P0／P1；P2 已修復或依 [DEVELOPMENT.md](DEVELOPMENT.md) 列出明確接受的延期與期限。未知的重大風險先調查，不能列成「無問題」。
+- [PRODUCT.md](../PRODUCT.md) 驗收、相關桌面／手機／離線、舊資料遷移與回復證據均對應候選；容量與真實裝置尚未驗證的部分明列，不能拿 fake 測試代替。
+- 規範與實作無未解矛盾，發布紀錄列出精確 SHA、環境、執行時間、檢查結果、未完成項與接受者；歷史報告只作參考。已發現的發布工具時間驗證缺口 Q-001 須先修復。
 
 1. npm run types、npm run check、npm run build:staging、npm run dry-run；核對 GitHub check。
 2. 測試版 Cron 新鮮且無演練故障。實際告警驗證見 MONITORING.md。
@@ -55,4 +61,4 @@ app 與 api 只使用 workers.dev，不需要 custom domain 綁定。驗證 Web 
 
 之後同名 Worker 發布才以記錄的 version rollback。Worker rollback 不還原 DB、secrets、帳號子網域；不可為回復本專案而再次改整個帳號子網域。資料格式採向後相容；不刪除 D1/KV/localStorage。未來若需資料回復，必須防止重建已撤銷的 session。
 
-本次 session_accounts 遷移新增伺服器 account_hash 與唯一索引。舊 session 只有加密帳號、無法在 SQL 安全回填，因此只使既有暫時登入凭證到期，使用者需重新登入；不删除或重建本機課表／成績／備註。回退舊 Worker 可保留新增欄位，但必須重新登入，且不再保證單帳號 session；升正式版仍須核准候選 commit。SQLite 回歸驗證保留資料列、到期行為、D1 SQL 交易 rollback 與新 session 取代。
+回退舊 Worker 可保留 session_accounts 新增欄位，但必須重新登入，且不再保證單帳號 session。候選須附 SQLite／D1 回歸證據，覆蓋資料列保留、舊 session 到期、交易 rollback 與新 session 取代。

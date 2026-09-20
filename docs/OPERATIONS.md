@@ -1,35 +1,34 @@
 # 部署與維運
 
-Node.js 24，首次 npm ci，複製 .dev.vars.example 為 .dev.vars（不要覆蓋已有值）。本機帳密僅供授權 smoke test，不上傳 production。SESSION_ENCRYPTION_KEY 必須是隨機 32 bytes 的 base64。
+環境、正式核准與回復以 [RELEASES.md](RELEASES.md) 為準；下列指令是操作程序，不表示目前線上已配置或已驗證。部署前核對目標環境、binding 與精確 SHA。
 
-本機兩個終端執行 npm run dev:api、npm run dev。Vite 透過 proxy 連 API，本機 .dev.vars 的 PUBLIC_WEB_ORIGIN 設為 http://127.0.0.1:5173。Workers AI 為遠端 binding，開發辨識亦使用 Cloudflare 額度。npm run dev:full 用正式 assets 與 service binding。
+## 本機與設定
+
+- Node.js 24，`npm ci`；首次複製 `.dev.vars.example` 為 `.dev.vars`，不覆蓋已有值。授權 smoke 帳密只留本機，不上傳 production。
+- 分別執行 `npm run dev:api`、`npm run dev`；Vite proxy 連本機 API，`PUBLIC_WEB_ORIGIN=http://127.0.0.1:5173`。Workers AI 是遠端 binding，辨識會使用額度。
+- `npm run dev:full` 使用已建置 assets 及 service binding。Node 本機替代方案見 [RUNTIMES.md](RUNTIMES.md)。
 
 ## Cloudflare
 
-wrangler.jsonc 管理 API、MONITOR KV、sessions D1、AI、登入限流與十五分鐘 Cron。edge/wrangler.jsonc 管理 Web assets 及 API binding。
+API 設定為 `wrangler.jsonc`（D1、KV、AI、限流、Cron）；Web 為 `edge/wrangler.jsonc`（assets、API binding）。遠端操作明確指定 `--env staging` 或已核准的 `--env production`，不依根層開發設定猜測環境。
 
-Production secrets：DISCORD_WEBHOOK_URL、SESSION_ENCRYPTION_KEY，使用 wrangler secret put --env production 互動輸入（測試版用 --env staging）。密碼不作 production secret。輪替加密 key 會使既有登入失效。MONITOR 不存學籍資料；D1 僅保留加密 session。
+API secrets 為 `DISCORD_WEBHOOK_URL`、`SESSION_ENCRYPTION_KEY`，經 `wrangler secret put --env <environment>` 互動輸入；密碼不是伺服器 secret。AES key 必須是隨機 32 bytes 的 base64，輪替會讓現有 session 失效。新 Worker 必須重新核對 secrets，不假設自動搬移。
 
-首次建立 D1 後執行 npx wrangler d1 migrations apply DB --env production --remote（須先獲正式發布核准）；本機改用 --local。本 repo 的 KV／D1 id 綁定現有 Cloudflare 帳號，移轉時須建立自己的資源並修改設定。
+D1 migration 依 RELEASES 在核准後執行 `npx wrangler d1 migrations apply DB --env production --remote`；本機使用 `--local`。轉移 Cloudflare 帳號時須建立相應資源與 binding，不能沿用本帳號 ID。
 
-npm run types、npm run check，再執行兩個 Worker deploy --dry-run。npm run deploy 只部署測試版 API → Web；正式版依 docs/RELEASES.md 準備並等待核准。CI 只驗證，不持有 Cloudflare token。
+變更驗證依 [DEVELOPMENT.md](DEVELOPMENT.md)；`npm run deploy:staging` 部署測試 API → Web。部署後核對 HTTPS、manifest／SW、gateway、Web／API SHA、health 與 status；200 不代表完整健康。CI 只驗證，不部署、不持有 Cloudflare token。
 
-驗證 Web、manifest、SW、/api/v1/health、/api/v1/status。node scripts/smoke-auth.mjs https://ntouer-web.ntouer.workers.dev 使用本機授權帳密，僅輸出狀態與筆數，驗證登入、同步、登出及撤銷。避免頻繁執行造成學校帳號限流。
+## 真實驗證與副作用
 
-公開入口 URL 與六個標記已設定，Discord secret 已配置並實際送測成功。正式 Cron 每 15 分鐘、staging Cron 每 5 分鐘；排程結果尚未到達或過期時 stale=true；authenticatedProtocol 為 on_demand，不代表排程登入監測。
+- 完整資料 smoke：`node scripts/smoke-auth.mjs https://staging.ntouer.workers.dev --require-complete`。僅使用已授權且確有成績的帳號，檢查課表、成績、校曆、到期與登出撤銷；避免重複登入造成限流。正式驗證另依核准的目標執行。
+- 真實 Cron／Discord 演練見 [MONITORING.md](MONITORING.md)，會送出訊息，不能當成一般 CI。`scripts/configure-discord.mjs` 也會送測試通知及上傳 secret，須有該操作授權。
+- 本機 `/__scheduled` 若配置真 webhook 也會發通知。自動核心測試使用 fake transport，不聯絡校方或 Discord。
+- 上線容量與帳號共用額度按 [CAPACITY.md](CAPACITY.md) 量測；估算與本機速度不能替代線上 CPU／OCR 證據。
 
-本機排程可透過 dev:api 的 /__scheduled 測試；若填真 webhook，故障與恢復會實際送訊息。單元測試不發送外部請求。scripts/configure-discord.mjs 會送出測試通知並上傳 secret，不要當成一般檢查重跑。
+## 維護與追查
 
-回復需指定環境及已記錄版本，首次改名與網域切換詳見 docs/RELEASES.md；不要刪除資料庫或 KV。PWA 舊視窗關閉後下次開啟取得更新。
+校曆備援 `backend/adapters/calendar-copy.ts` 是已核對的公開副本。更新時下載固定 `CALENDAR_URL`、核對公告修訂、以 `parseCalendar` 產生各學期內容，更新實際 `checkedAt` 並經 PR／測試部署。新學年同步更新 URL、fixture、副本；禁止只改日期或平移舊事件。live 失敗時標示副本來源與日期，不宣稱即時。
 
-## GitHub
+追查 requestId：在對應 API 環境的 Observability 查 `api_error` code／route，再以同筆 `$workers.traceId` 查 `upstream_http_failed` method／path／status。不記錄 body、Cookie 或個資；無權限時記錄未取得證據，不能用另一次成功否定原錯誤。
 
-私人 repo tky-kevin/ntouer，main 已啟用分支保護：PR、必要 check、嚴格更新、禁止 force push／刪除、包含管理員。核准數為零。CI 檢查架構邊界、測試、TypeScript、PWA build、API／Web dry-run。規則另見 AGENTS.md、CODEOWNERS 與 PR template。
-
-真實資料閉環 smoke：node scripts/smoke-auth.mjs https://ntouer-web.ntouer.workers.dev --require-complete，確認課表、非空成績、校曆、登入期限與登出撤銷。僅用已授權且確有成績的測試帳號執行。
-
-校曆備援：backend/adapters/calendar-copy.ts 是 2026-09-08 核對的公開校曆副本。更新時從 CALENDAR_URL 下載公開表格、核對公告修訂、以 parseCalendar 產生各學期內容，更新 checkedAt 並經 PR／測試部署；不要在未重新核對時只改日期。來源可達時優先 live；失敗時顯示副本來源與日期，不宣稱即時。新學年須更新 URL、fixture 與副本，禁止將舊事件平移年份。
-
-環境網址、正式發布核准與資料遷移規則見 [RELEASES.md](RELEASES.md)；真實 Cron／Discord 驗證見 [MONITORING.md](MONITORING.md)。
-
-追查使用者提供的 requestId：在 api-staging 的 Observability 搜尋完整編號，確認 api_error 的 code／route；再依該筆 $workers.traceId 搜尋同次 upstream_http_failed，核對 method／path／status。CLI OAuth 若回覆 403，可用已登入管理介面查詢，勿因另一次 smoke 成功便判定原錯誤已消失。2026-09-15 的登入 404 已確認發生於驗證碼圖片 GET，而非帳密提交；缺圖恢復測試見 protocol.test.ts。
+GitHub 保護要求以 RELEASES 為準，實際設定於候選前核對；PR 使用 repository template。日期命名的報告保留當時版本與結果，現行阻擋項統一放 [QUALITY.md](QUALITY.md)。
