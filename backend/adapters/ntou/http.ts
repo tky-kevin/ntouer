@@ -1,3 +1,7 @@
+import {
+  readLimited as readResponseLimited,
+  ResponseTooLargeError,
+} from '../../http/read-limited.ts';
 import { CookieJar, type SerializedCookieJar } from 'tough-cookie';
 
 export const AIS_ORIGIN = 'https://ais.ntou.edu.tw';
@@ -18,31 +22,13 @@ export async function readLimited(
   response: Response,
   limit = 2 * 1024 * 1024,
 ): Promise<Uint8Array> {
-  const reader = response.body?.getReader();
-  if (!reader) return new Uint8Array();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
   try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > limit) {
-        await reader.cancel();
-        throw new ProtocolError('RESPONSE_TOO_LARGE');
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
+    return await readResponseLimited(response, limit);
+  } catch (error) {
+    // Keep the school adapter's existing error contract for all callers.
+    if (error instanceof ResponseTooLargeError) throw new ProtocolError('RESPONSE_TOO_LARGE');
+    throw error;
   }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return bytes;
 }
 export type AisPage = { url: string; html: string };
 export class AisSession {

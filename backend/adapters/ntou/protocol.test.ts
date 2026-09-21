@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
-import { AisSession, aisUrl, readLimited } from './http.ts';
+import { AisSession, aisUrl, readLimited, ProtocolError } from './http.ts';
 import { login } from './login.ts';
 import { formFields, loginForm, requireAuthenticated } from './forms.ts';
 import { parseCourseList, parseGrades, parseSchedule } from './academic.ts';
@@ -105,7 +105,10 @@ test('queue, foreign redirects and oversized bodies stop safely', async () => {
     ).page('/DefaultQ.aspx'),
     /UPSTREAM_URL_REJECTED/,
   );
-  await assert.rejects(readLimited(new Response('12345'), 4), /RESPONSE_TOO_LARGE/);
+  await assert.rejects(
+    readLimited(new Response('12345'), 4),
+    (error: unknown) => error instanceof ProtocolError && error.code === 'RESPONSE_TOO_LARGE',
+  );
 });
 test('observed timetable layout yields exact times, rooms and Sunday, never demo times', () => {
   const page = readFileSync(new URL('../../fixtures/ntou-timetable.html', import.meta.url), 'utf8');

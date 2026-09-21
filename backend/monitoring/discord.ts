@@ -1,4 +1,4 @@
-import { readLimited } from '../adapters/ntou/http.ts';
+import { readLimited } from '../http/read-limited.ts';
 // Only this module knows Discord's transport; messages must contain no student data.
 export async function sendDiscord(
   webhook: string,
