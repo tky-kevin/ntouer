@@ -6,9 +6,9 @@ Cloudflare Cron → scheduled entry → 共用 monitor → 固定 allowlist 的�
 
 首次失敗只寫狀態；第二次連續失敗通知異常；持續失敗六小時內抑制重複，之後提醒；恢復通知一次。通知失敗保留 pending 並於下次重試。
 
-新鮮度依 `check.checkedAt` 判斷：必須是 producer `toISOString()` 產生的有效 UTC ISO 時間，距 API 現在時間 0–45 分鐘（含邊界）。狀態／時間缺失、格式錯誤、日期溢位、未來或超過期限一律 `stale: true`；此旗標不改寫原本的健康／incident 結果。外部監測程式已準備，尚未啟用；現況與關閉證據追蹤於 [Q-004](QUALITY.md)。
+新鮮度依 `check.checkedAt` 判斷：必須是 producer `toISOString()` 產生的有效 UTC ISO 時間，距 API 現在時間 0–45 分鐘（含邊界）。狀態／時間缺失、格式錯誤、日期溢位、未來或超過期限一律 `stale: true`；此旗標不改寫原本的健康／incident 結果。外部監測已啟用，真實投遞見[啟用紀錄](EXTERNAL-MONITORING-ACTIVATION-2026-09-22.md)；驗收狀態追蹤於 [Q-004](QUALITY.md)。
 
-## 外部監測（待啟用）
+## 外部監測
 
 [GitHub Actions 工作流程](../.github/workflows/external-monitor.yml) 在 Cloudflare 之外，每小時 UTC 第 7／37 分鐘檢查已部署的 staging Web／API 與舊正式 ntouer-web／ntouer-api。目標 allowlist 位於 [external.ts](../backend/monitoring/external.ts)；新 app／api 尚未發布，正式切換時必須以 PR 更新目標、重跑唯讀檢查，舊入口退役時移除。流程只在 main 執行，不部署、不持有 Cloudflare token、不登入教務。
 
