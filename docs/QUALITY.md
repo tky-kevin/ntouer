@@ -6,12 +6,18 @@
 
 | ID／等級 | 證據與影響 | 負責角色／期限 | 關閉條件 |
 | --- | --- | --- | --- |
-| Q-002／P2／待修 | [App.tsx](../src/App.tsx) 混合偏好解析／保存、主題 DOM 效果、頁面與多種對話框；修改一項責任需跨讀其他狀態，增加誤改風險 | 前端維護者／第一版候選前，新增相關功能前先處理 | 偏好解析與副作用、獨立對話框有明確邊界；v1 偏好回歸及桌面／手機、載入／失敗／離線操作通過；App 保留組合與導覽 |
 | Q-004／P2／待確認 | [MONITORING.md](MONITORING.md) 明載無外部監視器；Cron／Worker 停擺時現有監測不能自行告警 | 維運維護者／第一版候選前 | 核對部署現況並配置外部 stale／不可達監測、驗證故障與恢復；或依分級規則明列緩解、期限及接受延期，不冒稱已涵蓋 |
+| Q-011／P2／待修 | [LocalDataTools.tsx](../src/LocalDataTools.tsx) 匯入確認先設 busy，再於 try 外讀偏好；若儲存讀取失敗，無法顯示錯誤或解除 busy，須關閉重開對話框。靜態檢視發現，尚未執行專項回歸 | 前端維護者／下一輪、第一版候選前 | 將讀取／寫入／失敗復原納入同一匯入邊界；儲存拒絕、workspace 寫入失敗及成功有回歸，失敗保留預覽並可重試；避免未來匯入操作增加散落的錯誤處理 |
 
 上述沒有已接受的延期。承接問題的 PR 必須指明實作者、ID、測試與關閉證據；未承接仍由列出的維護角色負責候選檢視。
 
 ## 已修復
+
+**Q-002／P2（2026-09-22）**：`App` 保留頁面組合與導覽，首頁／成績／設計系統各自管理呈現；[preferences.ts](../src/lib/preferences.ts) 定義純解析、選擇規則及可注入儲存，[use-preferences.tsx](../src/lib/use-preferences.tsx) 管理已套用偏好與保存結果，[use-theme.tsx](../src/design-system/use-theme.tsx) 管理 DOM。常用功能／倒數編輯器擁有草稿，只在儲存時交回結果；設定、刪除確認與詳情各自封裝操作，沒有把整包 App state 搬進萬用 hook。v1 格式與既有視覺保留。
+
+一併修正已選空倒數在重載後被預設值覆蓋，以及校曆延遲載入時蓋掉已存選擇。[偏好回歸](../src/lib/preferences.test.ts) 新增 15 項，涵蓋 v1 遷移往返、無效輸入、延遲活動、空選擇、主要倒數及儲存失敗。[偏好瀏覽器回歸](../scripts/verify-preferences-browser.js) 先在舊版重現空選擇缺陷，修正後通過 1366×900／399×799 的草稿取消、排序、保存／刪除失敗、重載與離線；[載入回歸](../scripts/verify-app-loading-browser.js) 驗證等待、503、空成績及重複更新防護。
+
+本輪 `npm run check` 通過 175 項測試、四組型別、格式／相依／migration 及 PWA 建置；七份瀏覽器腳本通過（偏好、載入、頁面狀態、淺色主題、本機編輯、雙分頁／刪除、登入恢復），並檢視桌面／手機截圖。全部使用 synthetic 本機資料／transport，未推送、部署或登入校方。新發現的匯入錯誤邊界列 Q-011，未混同本次已修證據。
 
 **Q-010／P2（2026-09-22）**：工具鏈維護修補 [GHSA-rgj7-g3m4-5g8c](https://github.com/advisories/GHSA-rgj7-g3m4-5g8c)。上游列為高嚴重度，涉及 sharp 處理不可信 HEIF／AVIF，在特定 glibc Linux 環境可能執行任意程式。專案靜態核對未發現 Images binding 或 `cf.image` 轉換呼叫；圖示腳本只讀 repository PNG 且原已使用 sharp 0.35.4，教務驗證碼不經 sharp。因此依目前可達性列專案 P2，仍於候選前修補，不以 devDependency 豁免。
 

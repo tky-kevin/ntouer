@@ -45,6 +45,7 @@ flowchart LR
 
 ## 本機資料與呈現
 
+- `App` 組合頁面、對話框與導覽；各 View 負責其呈現與頁面狀態。`preferences.ts` 定義 v1 偏好解析、倒數選擇與可注入的儲存操作，`use-preferences.tsx` 擁有已套用的偏好及保存結果，`use-theme.tsx` 單獨管理主題 DOM 效果。編輯器擁有未儲存草稿，取消不改偏好；設定／刪除對話框擁有確認與進度，不操作儲存實作。
 - `workspace-model.ts` 管理純模型與備份驗證，`local-store.ts` 管理 IndexedDB transaction、版本衝突及世代，`local-db.ts` 組合頁面實例與清除偏好／登出待辦。教務快照與使用者覆寫分開。更新、登出或到期不刪除本機內容，遠端更新仍要求登入。
 - 跨分頁寫入須原子核對讀取版本，清空後舊世代不能保存；衝突停止同步且不發布衝突結果，保留編輯表單。單純容量不足仍允許呈現已取得的遠端資料並告知未保存。v1→v2 升級與回復限制見 [LOCAL-DATA.md](LOCAL-DATA.md)。
 - 帳密 vault 注入儲存與裝置能力；WebAuthn／IndexedDB 留在平台邊界。裝置驗證取消不降級保存，備份不含憑證；細節與版本相容性見 [LOCAL-DATA.md](LOCAL-DATA.md)。
