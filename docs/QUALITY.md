@@ -6,7 +6,7 @@
 
 | ID／等級 | 證據與影響 | 負責角色／期限 | 關閉條件 |
 | --- | --- | --- | --- |
-| Q-004／P2／待啟用 | 外部 probe／告警核心與 GitHub Actions 已準備；四個已部署入口唯讀檢查通過，但 GitHub 尚無工作流程與告警 secret，Cron／Worker 停擺仍缺外部通知。[本輪證據](EXTERNAL-MONITORING-2026-09-22.md) | 維運維護者／第一版候選前 | 依 [MONITORING](MONITORING.md) 合併、授權配置 secret／啟用，取得 GitHub 故障／恢復投遞演練及兩次真實 schedule／cache 證據；或明列接受延期，不能以本機測試宣稱已涵蓋 |
+| Q-004／P2／待排程驗收 | 外部監測已合併至 main、GitHub secret／排程已啟用，四個入口正常，兩則真實 Discord 演練已投遞並讀回驗證。[啟用證據](EXTERNAL-MONITORING-ACTIVATION-2026-09-22.md) | 維運維護者／第一版候選前 | 取得兩次 `event=schedule` 成功執行及 cache 保存／還原證據；不能用手動 workflow_dispatch 冒充自然排程 |
 
 上述沒有已接受的延期。承接問題的 PR 必須指明實作者、ID、測試與關閉證據；未承接仍由列出的維護角色負責候選檢視。
 
