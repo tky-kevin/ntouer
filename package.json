@@ -7,7 +7,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --experimental-strip-types --test src/lib/model.test.ts src/design-system/palette.test.ts backend/monitoring/health.test.ts backend/api.test.ts backend/adapters/ntou/protocol.test.ts backend/runtime/node/runtime.test.ts backend/adapters/ntou/real-data.test.ts src/platform/storage.test.ts backend/runtime/cloudflare/monitoring.test.ts backend/runtime/cloudflare/session.test.ts backend/adapters/ntou/timetable.test.ts scripts/verify-monitoring.test.mjs src/platform/workspace-model.test.ts src/platform/credentials.test.ts src/lib/grades.test.ts src/lib/sync.test.ts src/design-system/scroll-lock.test.ts src/design-system/motion-time.test.ts packages/api-client/errors.test.ts src/lib/timetable-holiday.test.ts src/platform/view-state.test.ts scripts/release-evidence.test.mjs scripts/prepare-release.test.mjs src/platform/local-store.test.ts src/lib/preferences.test.ts src/lib/import-backup.test.ts backend/monitoring/external.test.ts scripts/external-monitor.test.mjs src/lib/guest-workspace.test.ts src/lib/login-run.test.ts",
+    "test": "node --experimental-strip-types --test src/lib/model.test.ts src/design-system/palette.test.ts backend/monitoring/health.test.ts backend/api.test.ts backend/adapters/ntou/protocol.test.ts backend/runtime/node/runtime.test.ts backend/adapters/ntou/real-data.test.ts src/platform/storage.test.ts backend/runtime/cloudflare/monitoring.test.ts backend/runtime/cloudflare/session.test.ts backend/adapters/ntou/timetable.test.ts scripts/verify-monitoring.test.mjs src/platform/workspace-model.test.ts src/platform/credentials.test.ts src/lib/grades.test.ts src/lib/sync.test.ts src/design-system/scroll-lock.test.ts src/design-system/motion-time.test.ts packages/api-client/errors.test.ts src/lib/timetable-holiday.test.ts src/platform/view-state.test.ts scripts/release-evidence.test.mjs scripts/prepare-release.test.mjs src/platform/local-store.test.ts src/lib/preferences.test.ts src/lib/import-backup.test.ts backend/monitoring/external.test.ts scripts/external-monitor.test.mjs src/lib/guest-workspace.test.ts src/lib/login-run.test.ts src/lib/lifecycle.test.ts scripts/check-boundaries.test.mjs",
     "dev:api": "wrangler dev --port 8787 --test-scheduled",
     "dev:full": "wrangler dev -c edge/wrangler.jsonc -c wrangler.jsonc",
     "icons": "node scripts/icons.mjs",
@@ -24,7 +24,8 @@
     "dry-run": "wrangler deploy --env production --dry-run && wrangler deploy -c edge/wrangler.jsonc --env production --dry-run && wrangler deploy --env staging --dry-run && wrangler deploy -c edge/wrangler.jsonc --env staging --dry-run",
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,cjs,css}\" package.json .prettierrc.json",
     "check:format": "prettier --check \"**/*.{ts,tsx,js,mjs,cjs,css}\" package.json .prettierrc.json",
-    "monitor:external": "node scripts/external-monitor.mjs"
+    "monitor:external": "node scripts/external-monitor.mjs",
+    "test:browser": "npm run build && node scripts/test-browser.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",
@@ -36,11 +37,13 @@
     "tough-cookie": "^6.0.2"
   },
   "devDependencies": {
+    "@babel/parser": "7.29.9",
     "@cloudflare/workers-types": "^5.20260907.1",
     "@types/node": "^26.4.1",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "fake-indexeddb": "6.2.5",
+    "playwright": "1.63.0",
     "prettier": "3.9.8",
     "sharp": "^0.35.4",
     "typescript": "^7.0.2",

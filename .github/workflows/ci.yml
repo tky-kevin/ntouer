@@ -18,5 +18,12 @@ jobs:
       - run: cp .dev.vars.example .dev.vars
       - run: npm run types
       - run: npm run check
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-failure-evidence
+          path: output/
       - run: npm run build:staging
       - run: npm run dry-run

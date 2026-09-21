@@ -25,7 +25,12 @@ async function verify(page) {
     else if (path.startsWith('sync?section=courses'))
       data = { section: 'courses', profileId: 'qa-login', term, courses: [], enrolledCourses: [] };
     else if (path.startsWith('sync?section=grades'))
-      data = { section: 'grades', profileId: 'qa-login', gradeTerms: {} };
+      data = {
+        section: 'grades',
+        profileId: 'qa-login',
+        gradeTerms: {},
+        gradesStatus: 'available',
+      };
     else data = { section: 'calendar', term, calendarEvents: [] };
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data }) });
   });
