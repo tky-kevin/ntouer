@@ -23,6 +23,7 @@ import {
 } from './platform/credentials';
 import { localSnapshot } from './lib/sync';
 import { runSync } from './lib/sync-run';
+import { runLogin } from './lib/login-run';
 const api = createApiClient(import.meta.env.VITE_API_BASE_URL || '');
 export function Bootstrap() {
   return (
@@ -215,69 +216,50 @@ function WorkspaceApp() {
   }, [authenticated, data.sessionExpiresAt]);
   async function signIn(username: string, password: string, fromSaved = false) {
     if (running.current || (unlocking.current && !fromSaved)) return;
-    generation.current++;
+    const run = ++generation.current;
     running.current = true;
     setBusy(true);
     setOperation('login');
-    const issues: unknown[] = [];
     try {
-      await api.login(username, password);
-      completeLocalLogout();
-      const session = await api.session();
-      if (!session.authenticated || !session.profileId) throw Error('登入狀態無法確認，請重試');
-      const guest = current.current.owner === 'local' ? current.current : undefined;
-      writeView(VIEW_PREFIX + session.profileId + ':view', view.current);
-      await adopt(session.profileId);
-      if (guest) {
-        const w = current.current;
-        await persist({
-          ...w,
-          events: [
-            ...w.events,
-            ...guest.events.filter((e) => !w.events.some((x) => x.id === e.id)),
-          ],
-          courses: [
-            ...w.courses,
-            ...guest.courses.filter((c) => !w.courses.some((x) => x.id === c.id)),
-          ],
-          edits: { ...guest.edits, ...w.edits },
-          calendarCategories: [
-            ...new Map(
-              [...(guest.calendarCategories || []), ...(w.calendarCategories || [])].map((c) => [
-                c.id,
-                c,
-              ]),
-            ).values(),
-          ],
-          eventCalendarIds: { ...guest.eventCalendarIds, ...w.eventCalendarIds },
-        });
-      }
-      setAuth(true);
-      latest.current = {
-        ...latest.current,
-        sessionExpiresAt: session.sessionExpiresAt,
-      };
-      setData(latest.current);
-      if (!fromSaved) {
-        try {
-          if (remember) setSaved(await saveCredentials(username, password));
-          else {
-            await forgetCredentials();
-            setSaved(undefined);
-          }
-        } catch (e) {
-          issues.push(e);
-        }
-      }
-      setLogin(false);
-      running.current = false;
-      setBusy(false);
-      await refresh(true, false, issues);
-    } catch (e) {
-      report([...issues, e]);
+      await runLogin(
+        { username, password, remember, fromSaved },
+        {
+          api,
+          current: current.current,
+          active: () => run === generation.current && !deletingLocal.current,
+          loadWorkspace: (owner) => readLocal<Workspace>(`workspace:${owner}`),
+          activateWorkspace: (workspace) =>
+            writeLocalEntries([
+              [`workspace:${workspace.owner}`, workspace],
+              ['active-owner', workspace.owner],
+            ]),
+          clearPendingLogout: completeLocalLogout,
+          credentials: { save: saveCredentials, forget: forgetCredentials },
+          publish: ({ workspace, sessionExpiresAt, credentialsChanged, saved }) => {
+            writeView(VIEW_PREFIX + workspace.owner + ':view', view.current);
+            current.current = workspace;
+            setWorkspace(workspace);
+            latest.current = { ...(workspace.snapshot || localSnapshot()), sessionExpiresAt };
+            setData(latest.current);
+            setAuth(true);
+            if (credentialsChanged) setSaved(saved);
+            setLogin(false);
+          },
+          synchronize: async (issues) => {
+            // Transfer operation ownership to refresh; this login never requests another login.
+            running.current = false;
+            setBusy(false);
+            await refresh(true, false, issues);
+          },
+        },
+      );
+    } catch (error) {
+      report(error);
     } finally {
-      running.current = false;
-      setBusy(false);
+      if (run === generation.current) {
+        running.current = false;
+        setBusy(false);
+      }
     }
   }
   async function submit(event: FormEvent<HTMLFormElement>) {

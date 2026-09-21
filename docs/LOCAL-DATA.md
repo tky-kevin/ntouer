@@ -28,6 +28,8 @@ WebAuthn 的 `userVerification: required` 由 OS 選擇生物辨識或既有裝�
 
 免登入 workspace 可保存 source=local 的空教務快照與公開校曆，沒有虛構成績／課程。首次登入會將訪客自訂活動與課程合併入該帳號（以 ID 去重），其餘帳號仍隔離。此來源值是 staging 的 v1 格式擴充，舊 v1 備份仍可讀，新增 local 往返測試。sessionExpiresAt 仍只留記憶體，不放備份／本機快照。
 
+訪客合併只採納自訂活動、課程、覆寫、分類與活動分類指派；同 ID／key 衝突以目標帳號既有值為準，不搬入訪客的教務快照／歷史課表，也不混入另一個已登入帳號的內容。登入接管將目標 workspace 與 active-owner 放在同一版本核對交易；保存失敗保留原畫面及作用中帳號，允許重試，不先啟動同步。沿用 IndexedDB v2／Workspace v1，沒有新增儲存格式。
+
 ### 日曆分類相容擴充
 
 Workspace v1 新增可選 calendarCategories（分類 id／名稱／顏色）與 eventCalendarIds（活動 id 對分類 id）。舊工作區缺少欄位時直接使用內建分類；舊 JSON 備份匯入會補空集合，不清空任何課程、活動或備註。新備份會保存分類與指派，匯入驗證數量、唯一 id、非空名稱及 hex 色碼。分類僅是本機呈現偏好，不改校方事件的 category 或 excludedDates。訪客登入轉移時一併合併分類；刪除自訂分類會將指派改為 personal，刪除活動同時清理其指派。
