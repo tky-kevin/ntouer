@@ -54,7 +54,7 @@
 | Workers 設定 | `npm run types`、`npm run check`、`npm run build:staging`、`npm run dry-run`（API／Web，production／staging） |
 | 新 runtime | 純 Node 型別與 HTTP contract；相同鎖定、到期及撤銷行為 |
 
-`npm run check` 包含格式、相依邊界、migration 基線、自動測試與建置；瀏覽器、真實裝置及線上驗證須另執行。純排版可用 formatter 語法等價檢查與既有回歸，不必為行數寫測試；新增測試須能在目標行為壞掉時失敗。
+`npm run check` 包含格式、相依邊界、migration 基線、自動測試與建置；瀏覽器合成回歸另以 `npm run test:browser` 執行並納入 CI，使用方式見 README；真實裝置及線上驗證仍須另執行。純排版可用 formatter 語法等價檢查與既有回歸，不必為行數寫測試；新增測試須能在目標行為壞掉時失敗。
 
 交付必須說明改變的行為、已執行證據及未驗證範圍，更新所屬文件與問題狀態。合併需必要 CI 通過；「第一版乾淨基準」另要求 P0／P1 清零、P2 已修復或明確接受延期、產品驗收與遷移／回復證據可追到精確候選 SHA。文件整理完成不等於產品已可發布；完整門檻見 [RELEASES.md](RELEASES.md)。
 

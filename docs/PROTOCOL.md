@@ -28,6 +28,10 @@
 
 成功 `{data, requestId}`；失敗 `{error: {code, message}, requestId}`。API 全部 no-store。瀏覽器使用 credentials include。登入有來源、JSON、大小與 IP／帳號限流檢查。
 
+HTTP client 在回應交給同步協調前驗證 DTO：courses 必須有 term／courses、grades 必須有 gradeTerms、calendar 必須有 term／calendarEvents，指定學期需吻合請求；存在的可選欄位也必須符合巢狀格式。舊回應省略可選 metadata 可讀，錯誤回應以 API_RESPONSE_INVALID 與原 requestId 拒絕，不保存或發布。同步採用各 section 的欄位白名單，成績回應不能覆寫課表或參考日期。
+
+成績 no_records_returned／unavailable（以及未提供狀態的空集合）不證明歷史資料應刪除：保留最後已知 gradeTerms，保存本次未取得狀態並提示。首次無資料則保持空白狀態；正常 available 回應完整取代集合，可反映校方更正，不以舊資料聯集掩蓋修正。
+
 D1 僅存 token 雜湊及 AES-GCM 加密的上游 session；不存密碼。過期資料由排程清除，登出立即撤銷。UI 不直接接觸教務 HTML、Cookie 或驗證碼。
 
 公開入口排程、結構檢查及通知依 [MONITORING.md](MONITORING.md)。登入後協定隨使用者同步驗證，不配置會干擾使用者 session 的定時帳密登入；公開入口正常不代表登入、課表、成績全部正常。

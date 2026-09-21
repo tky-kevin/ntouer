@@ -22,6 +22,16 @@ npm run build        # 型別檢查與正式模式資產建置，不部署
 npm run dev:full     # 使用已建置 assets 啟動兩個 Workers
 ```
 
+瀏覽器回歸只用合成教務回應與隔離的本機資料，不需帳密或啟動 API：
+
+```sh
+npx playwright install chromium  # 首次安裝；Linux CI 加 --with-deps
+npm run test:browser             # 建置、啟停 preview、逐份執行全部情境
+npm run test:browser -- date-term # 只執行名稱符合的情境
+```
+
+執行前釋放 4173 port。runner 使用 lockfile 固定的 Playwright、每份情境建立新 context，結束關閉瀏覽器及 preview；任一失敗回傳非零並保存 `output/playwright/results.json` 與截圖。離線重載情境啟用實際 PWA service worker，其餘封鎖 service worker；外部請求與未提供合成回應的 API 不會送到校方。若無法下載 Chromium，可指定已安裝的瀏覽器，例如 PowerShell `$env:PLAYWRIGHT_CHANNEL='msedge'`，驗證紀錄須註明此差異。CI 執行同一命令，失敗上傳 `output/`。
+
 ## 資料與發布
 
 教務登入與查詢由後端執行，示範資料使用獨立 API。教務快照、自訂課程與活動保存於 IndexedDB，登出／到期後仍可查看本機內容；遠端更新須登入。JSON 備份不含帳密、Cookie 或 token，完整契約見 [LOCAL-DATA.md](docs/LOCAL-DATA.md)。

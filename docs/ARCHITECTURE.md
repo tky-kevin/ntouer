@@ -21,9 +21,9 @@ flowchart LR
 | 位置 | 責任 | 禁止混入 |
 | --- | --- | --- |
 | `src/` | UI、呈現、使用者操作協調 | 直接 fetch 遠端資料、教務解析、原生 SDK |
-| `src/lib/` | 純模型、呈現邏輯與可注入依賴的同步協調；React 邏輯另置 TSX | 校方協定、部署平台相依 |
+| `src/lib/` | 純模型、呈現邏輯與可注入依賴的同步協調；React 邏輯另置 hook 或 TSX | 校方協定、部署平台相依 |
 | `src/platform/` | IndexedDB、偏好、帳密保護、平台能力 | 教務解析；未實作能力偽裝成功 |
-| `packages/contracts/` | 純 TypeScript DTO、錯誤碼 | React、Workers、平台 SDK |
+| `packages/contracts/` | 純 TypeScript DTO、錯誤碼與執行期欄位驗證 | React、Workers、平台 SDK |
 | `packages/api-client/` | HTTP、API 錯誤與教務請求序列 | HTML、校方 Cookie、parser |
 | `backend/api.ts` | HTTP 驗證、授權、錯誤映射與流程接線 | UI、平台實作細節 |
 | `backend/adapters/` | 登入／session 協定、解析、正規化 | UI、D1、Workers AI、Node 專屬 API |
@@ -44,6 +44,8 @@ flowchart LR
 - Session 30 分鐘硬到期，登出即撤銷；同帳號新登入通過校方驗證後才原子取代舊 session。同步最後保存密文時原子核對期限、撤銷與鎖所有權，成功才授權回傳；不能以先讀後寫代替。舊工作不能更新或釋放新鎖；遲到的 GET／401 不清除瀏覽器 Cookie，以免覆蓋新登入。安全與 runtime 語意見 [AGENTS.md](../AGENTS.md)、[RUNTIMES.md](RUNTIMES.md)。
 - Session Cookie 使用 Secure、HttpOnly、SameSite=Lax 與 `__Host-` 前綴；CORS 使用精確 allowlist，不使用 `*`，也不能代替認證。原生 cookie jar／安全儲存接線與 Bearer 認證尚未實作，不宣稱已可使用。
 
+- `contracts/validation.ts` 是教務 DTO 的純驗證邊界；API client 在發布回應前依請求 section 驗證必需欄位與巢狀值，錯誤保留 requestId。分段同步只採用該 section 擁有的欄位。成績 `no_records_returned`／`unavailable` 保留最後已知成績並保存本次未取得狀態，正常完整回應才取代成績集合。
+
 ## 本機資料與呈現
 
 - `App` 組合頁面、對話框與導覽；各 View 負責其呈現與頁面狀態。`preferences.ts` 定義 v1 偏好解析、倒數選擇與可注入的儲存操作，`use-preferences.tsx` 擁有已套用的偏好及保存結果，`use-theme.tsx` 單獨管理主題 DOM 效果。編輯器擁有未儲存草稿，取消不改偏好；設定／刪除對話框擁有確認與進度，不操作儲存實作。
@@ -54,6 +56,10 @@ flowchart LR
 - `page-state.tsx` 與 `view-state.ts` 分開 React／儲存；資料讀完才建立工作區狀態。sessionStorage 僅保存按工作區隔離的 UI 偏好，不保存登入、彈窗或未完成表單。
 - 本機刪除操作由儲存邊界處理；離線登出待辦不含憑證，啟動先處理撤銷再探索 session。API 錯誤由 `error-message.ts` 翻譯，不回顯原始回應。
 - 校方活動分類只影響呈現，不改公告內容或停課判斷；教務課程覆寫不更改校方選課。UI 元件依編輯責任劃分，不依 JSX 行數拆分。
+
+- 真實今日由 `current-date.ts` 的台北時鐘及 `use-current-date.ts` 的午夜／前景生命週期接線提供，不從教務 referenceDate 或 home.date 推導。瀏覽日期／週保留固定選擇，回到本月／本週後追隨真實時鐘；demo 日期獨立。時鐘不觸發遠端同步。
+- `semesters.ts` 統一課表可選學期及本機解析，來源為目前快照、成績鍵、歷史快取和自訂課程 ID；只含自訂內容的學期明示未取得教務課表。無效選擇以目前學期回復，有效歷史選擇保留。
+- 本機快照讀取也通過備份／DTO 驗證；不合法紀錄停止接管並進入恢復入口，保留原紀錄供匯出／匯入，禁止用空工作區覆蓋異常資料。
 
 ## 部署與平台能力
 
