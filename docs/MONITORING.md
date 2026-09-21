@@ -23,7 +23,7 @@ Cloudflare Cron → scheduled entry → 共用 monitor → 固定 allowlist 的�
 
 1. `npm run monitor:external -- check` 唯讀驗證；沒有 webhook 也可執行，報告為 `artifacts/external-monitor-report.json`。將已通過 CI 的工作流程經 PR 合併至 main；合併不會啟用通知或部署。
 2. 取得上傳告警 secret 與發送演練訊息的授權後，配置 GitHub repository secret `EXTERNAL_MONITOR_WEBHOOK_URL`，並設 repository variable `EXTERNAL_MONITOR_ENABLED=true`。Webhook 僅供受信任的 main 工作流程使用，不寫入指令、cache、artifact 或日誌。
-3. 手動執行 `External monitor` 的 `check`，再執行 `drill`；後者以 synthetic 故障／恢復各發一則標有「演練」的真實 Discord 訊息，不更動服務、Cron 或正式通知狀態。需保存執行 URL／SHA、兩筆有效回執的去識別結果及頻道目視確認；這僅驗證投遞，不冒充真實停機。
+3. 手動執行 `External monitor` 的 `check`，再執行 `drill`；後者以 synthetic 故障／恢復各發一則標有「演練」的真實 Discord 訊息，不更動服務、Cron 或正式通知狀態。需保存執行 URL／SHA、兩筆有效回執及 Discord API 讀回原訊息的去識別驗證結果；這僅驗證投遞，不冒充真實停機。
 4. 確認兩次實際 `schedule` 執行成功、通知狀態 cache 成功保存／還原，連同核心故障／恢復回歸證據才關閉 Q-004。停用時設 `EXTERNAL_MONITOR_ENABLED=false`，唯讀 `check` 仍可手動執行。
 
 本機 `node scripts/external-monitor.mjs monitor`／`drill` 會送訊息，須提供上述環境變數及操作授權，不能當一般測試。自動測試見 [external.test.ts](../backend/monitoring/external.test.ts)，不發真通知。

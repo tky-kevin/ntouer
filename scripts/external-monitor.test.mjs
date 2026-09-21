@@ -18,9 +18,12 @@ registerHooks({ resolve(specifier, context, nextResolve) {
   }
   return nextResolve(specifier, context);
 } });
+let lastMessage;
 globalThis.fetch = async (input, init) => {
   const url = new URL(String(input));
   if (url.hostname === 'discord.com') {
+    if (init.method !== 'POST') return Response.json({ id: '123456789', content: lastMessage, mention_everyone: false, mentions: [] });
+    lastMessage = JSON.parse(init.body).content;
     appendFileSync('deliveries.jsonl', JSON.stringify(JSON.parse(init.body).content) + '\\n');
     if (process.env.TEST_DELIVERY_FAILURE === 'true') throw new Error(process.env.EXTERNAL_MONITOR_WEBHOOK_URL);
     return Response.json({ id: '123456789' });

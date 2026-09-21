@@ -5,7 +5,7 @@ import {
   parseAlertState,
   probeExternal,
 } from '../backend/monitoring/external.ts';
-import { sendDiscord } from '../backend/monitoring/discord.ts';
+import { sendDiscord, verifyDiscordReceipt } from '../backend/monitoring/discord.ts';
 
 const directory = 'artifacts';
 const statePath = `${directory}/external-monitor-state.json`;
@@ -36,7 +36,17 @@ async function main() {
         checkedAt: new Date().toISOString(),
         results: externalTargets.map(({ id }) => ({ target: id, code })),
       };
-      const result = await notifyExternal(report, state, notify, true);
+      const result = await notifyExternal(
+        report,
+        state,
+        async (message) => {
+          const id = await notify(message);
+          if (!(await verifyDiscordReceipt(webhook, id, message)))
+            throw new Error('DRILL_RECEIPT_FAILED');
+          return id;
+        },
+        true,
+      );
       if (result.delivery !== 'sent') throw new Error('DRILL_DELIVERY_FAILED');
       state = result.state;
       console.log(
@@ -44,6 +54,7 @@ async function main() {
           event: 'external_monitor_drill',
           kind: state.lastNotification.kind,
           delivery: 'sent',
+          receiptVerified: true,
         }),
       );
     }

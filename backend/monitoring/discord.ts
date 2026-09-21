@@ -1,10 +1,5 @@
 import { readLimited } from '../http/read-limited.ts';
-// Only this module knows Discord's transport; messages must contain no student data.
-export async function sendDiscord(
-  webhook: string,
-  content: string,
-  transport: typeof fetch = fetch,
-): Promise<string> {
+function webhookUrl(webhook: string): URL {
   let url: URL;
   try {
     url = new URL(webhook);
@@ -20,6 +15,16 @@ export async function sendDiscord(
     !/^\/api\/webhooks\/\d+\/[\w-]+$/.test(url.pathname)
   )
     throw new Error('INVALID_WEBHOOK');
+  return url;
+}
+
+// Only this module knows Discord's transport; messages must contain no student data.
+export async function sendDiscord(
+  webhook: string,
+  content: string,
+  transport: typeof fetch = fetch,
+): Promise<string> {
+  const url = webhookUrl(webhook);
   url.search = '?wait=true';
   let response: Response;
   try {
@@ -50,4 +55,37 @@ export async function sendDiscord(
   if (!receipt || typeof receipt.id !== 'string' || !/^\d+$/.test(receipt.id))
     throw new Error('WEBHOOK_RECEIPT_INVALID');
   return receipt.id;
+}
+
+// Authorized drills read back their own message; never return channel/user metadata.
+export async function verifyDiscordReceipt(
+  webhook: string,
+  id: string,
+  expectedContent: string,
+  transport: typeof fetch = fetch,
+): Promise<boolean> {
+  try {
+    if (!/^\d+$/.test(id)) return false;
+    const url = webhookUrl(webhook);
+    url.pathname += `/messages/${id}`;
+    url.search = '';
+    const response = await transport(url, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      return false;
+    }
+    const message = JSON.parse(new TextDecoder().decode(await readLimited(response, 32768)));
+    return (
+      message?.id === id &&
+      message.content === expectedContent &&
+      message.mention_everyone === false &&
+      Array.isArray(message.mentions) &&
+      message.mentions.length === 0
+    );
+  } catch {
+    return false;
+  }
 }

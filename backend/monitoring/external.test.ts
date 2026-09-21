@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { handleRequest } from '../api.ts';
 import { nodeRuntime } from '../runtime/node/index.ts';
+import { verifyDiscordReceipt } from './discord.ts';
 import {
   externalTargets,
   notifyExternal,
@@ -12,6 +13,50 @@ import {
 } from './external.ts';
 
 const time = Date.parse('2026-09-22T00:00:00.000Z');
+
+test('drill readback validates exact message, disables redirects and sanitizes failed reads', async () => {
+  const webhook = 'https://discord.com/api/webhooks/123/synthetic';
+  const expected = { id: '456', content: 'synthetic drill', mention_everyone: false, mentions: [] };
+  const transport: typeof fetch = async (input, init) => {
+    assert.equal(String(input), `${webhook}/messages/456`);
+    assert.equal(init?.redirect, 'manual');
+    assert.ok(init?.signal instanceof AbortSignal);
+    return Response.json(expected);
+  };
+  assert.equal(await verifyDiscordReceipt(webhook, '456', expected.content, transport), true);
+  for (const body of [
+    { ...expected, id: '789' },
+    { ...expected, content: 'other' },
+    { ...expected, mention_everyone: true },
+    { ...expected, mentions: [{}] },
+  ]) {
+    assert.equal(
+      await verifyDiscordReceipt(webhook, '456', expected.content, async () => Response.json(body)),
+      false,
+    );
+  }
+  assert.equal(
+    await verifyDiscordReceipt(webhook, '456', expected.content, async () => {
+      throw new Error('private webhook');
+    }),
+    false,
+  );
+  assert.equal(
+    await verifyDiscordReceipt(webhook, '../secret', expected.content, async () => {
+      assert.fail('invalid ID must never fetch');
+    }),
+    false,
+  );
+  assert.equal(
+    await verifyDiscordReceipt(
+      webhook,
+      '456',
+      expected.content,
+      async () => new Response('', { status: 302 }),
+    ),
+    false,
+  );
+});
 const iso = (offset = 0) => new Date(time + offset).toISOString();
 const empty: AlertState = { version: 1, lastNotification: null };
 const status = () => ({
