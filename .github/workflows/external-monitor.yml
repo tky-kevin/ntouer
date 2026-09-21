@@ -1,0 +1,47 @@
+name: External monitor
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'check is read-only; monitor sends alerts; drill sends two synthetic Discord messages'
+        type: choice
+        options: [check, monitor, drill]
+        default: check
+
+permissions:
+  contents: read
+
+concurrency:
+  group: external-monitor
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/main' && (inputs.mode == 'check' || vars.EXTERNAL_MONITOR_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/cache/restore@v4
+        if: inputs.mode != 'check' && inputs.mode != 'drill'
+        with:
+          path: artifacts/external-monitor-state.json
+          key: external-monitor-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: external-monitor-v1-
+      - id: monitor
+        run: node scripts/external-monitor.mjs "$MONITOR_MODE"
+        env:
+          MONITOR_MODE: ${{ inputs.mode || 'monitor' }}
+          EXTERNAL_MONITOR_WEBHOOK_URL: ${{ inputs.mode != 'check' && secrets.EXTERNAL_MONITOR_WEBHOOK_URL || '' }}
+      - uses: actions/cache/save@v4
+        if: always() && steps.monitor.outcome != 'skipped' && inputs.mode != 'check' && inputs.mode != 'drill' && hashFiles('artifacts/external-monitor-state.json') != ''
+        with:
+          path: artifacts/external-monitor-state.json
+          key: external-monitor-v1-${{ github.run_id }}-${{ github.run_attempt }}

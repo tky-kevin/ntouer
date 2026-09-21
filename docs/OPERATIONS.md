@@ -22,6 +22,7 @@ D1 migration 依 RELEASES 在核准後執行 `npx wrangler d1 migrations apply D
 
 - 完整資料 smoke：`node scripts/smoke-auth.mjs https://staging.ntouer.workers.dev --require-complete`。僅使用已授權且確有成績的帳號，檢查課表、成績、校曆、到期與登出撤銷；避免重複登入造成限流。正式驗證另依核准的目標執行。
 - 真實 Cron／Discord 演練見 [MONITORING.md](MONITORING.md)，會送出訊息，不能當成一般 CI。`scripts/configure-discord.mjs` 也會送測試通知及上傳 secret，須有該操作授權。
+- 外部監測的 GitHub secret、啟停與驗收依 [MONITORING.md](MONITORING.md)；`check` 唯讀，`monitor`／`drill` 會發送 Discord 訊息，需操作授權。外部工作流程不需要 Cloudflare 部署憑證。
 - 本機 `/__scheduled` 若配置真 webhook 也會發通知。自動核心測試使用 fake transport，不聯絡校方或 Discord。
 - 上線容量與帳號共用額度按 [CAPACITY.md](CAPACITY.md) 量測；估算與本機速度不能替代線上 CPU／OCR 證據。
 
