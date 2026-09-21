@@ -21,6 +21,7 @@ export type Preferences = {
   countdowns: string[];
   primary: string;
   shortcuts: Shortcut[];
+  countdownsInitialized?: boolean;
 };
 export type PreferencePort = {
   get(key: string): string | null;
@@ -35,6 +36,7 @@ export function defaultPreferences(): Preferences {
     countdowns: ['midterm', 'add-drop'],
     primary: 'midterm',
     shortcuts: ['grades', 'timetable', 'calendar'],
+    countdownsInitialized: false,
   };
 }
 
@@ -57,6 +59,10 @@ export function parsePreferences(raw: string | null): Preferences {
             ),
           ]
         : defaults.countdowns,
+      countdownsInitialized:
+        typeof s.countdownsInitialized === 'boolean'
+          ? s.countdownsInitialized
+          : Array.isArray(s.countdowns),
       primary: typeof s.primary === 'string' ? s.primary : defaults.primary,
       shortcuts: Array.isArray(s.shortcuts)
         ? [
@@ -93,19 +99,18 @@ export function initializeCountdowns(
   events: CampusEvent[],
   today: string,
 ): Preferences {
-  // Empty is an explicit choice. An unloaded calendar must not erase saved event IDs.
-  if (
-    !events.length ||
-    !value.countdowns.length ||
-    value.countdowns.some((id) => events.some((e) => e.id === id))
-  )
-    return value;
+  // v1 saved selections, including absent event IDs and empty lists, belong to the user.
+  if (value.countdownsInitialized || !events.length) return value;
+  if (!value.countdowns.length || value.countdowns.some((id) => events.some((e) => e.id === id)))
+    return { ...value, countdownsInitialized: true };
   return {
     ...value,
     countdowns: events
       .filter((e) => e.date >= today)
       .slice(0, 2)
       .map((e) => e.id),
+    primary: events.filter((e) => e.date >= today)[0]?.id || '',
+    countdownsInitialized: true,
   };
 }
 

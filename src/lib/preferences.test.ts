@@ -42,10 +42,10 @@ test('published v1 preferences survive platform migration and a save/reload roun
     },
   });
   const loaded = readPreferences(port);
-  assert.deepEqual(loaded, legacy);
+  assert.deepEqual(loaded, { ...legacy, countdownsInitialized: true });
   assert.equal(records.get('ntouer.storage.version'), '1');
   assert.equal(savePreferences(port, loaded), true);
-  assert.deepEqual(readPreferences(port), legacy);
+  assert.deepEqual(readPreferences(port), { ...legacy, countdownsInitialized: true });
 });
 
 for (const raw of [null, '', '{', 'null', '[]', '42', '"harbor"']) {
@@ -73,6 +73,7 @@ test('invalid fields are sanitized independently without discarding valid v1 sel
     {
       ...defaultPreferences(),
       countdowns: ['first', 'second'],
+      countdownsInitialized: true,
       shortcuts: ['settings', 'grades', 'calendar', 'system'],
     },
   );
@@ -124,7 +125,7 @@ test('storage failure is reported without changing the in-memory preference or p
     },
   };
   assert.equal(savePreferences(port, value), false);
-  assert.deepEqual(value, legacy);
+  assert.deepEqual(value, { ...legacy, countdownsInitialized: true });
   assert.deepEqual(readPreferences(port), defaultPreferences());
   blocked = false;
   assert.equal(savePreferences(port, value), true);

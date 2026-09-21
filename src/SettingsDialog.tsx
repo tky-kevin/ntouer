@@ -81,18 +81,22 @@ function SettingsPanel({
       </button>
       <h3 className="modal-subheading">調色盤</h3>
       <PalettePicker theme={theme} custom={custom} onSelect={onTheme} onSave={onCustom} />
-      <h3 className="modal-subheading">{demo ? '示範日期' : '行程日期'}</h3>
-      <label className="field">
-        切換日期探索行程
-        <input
-          type="date"
-          aria-label="示範日期"
-          value={today}
-          min="2026-01-01"
-          max="2027-12-31"
-          onChange={(e) => onDate(e.target.value)}
-        />
-      </label>
+      {demo && (
+        <>
+          <h3 className="modal-subheading">示範日期</h3>
+          <label className="field">
+            切換日期探索行程
+            <input
+              type="date"
+              aria-label="示範日期"
+              value={today}
+              min="2026-01-01"
+              max="2027-12-31"
+              onChange={(e) => onDate(e.target.value)}
+            />
+          </label>
+        </>
+      )}
       <p className="secondary">
         {demo
           ? '目前為模擬模式，未連接教務系統。'
