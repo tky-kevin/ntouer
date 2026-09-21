@@ -33,6 +33,9 @@ const events: CampusEvent[] = ['past', 'first', 'second', 'third'].map((id, inde
 test('published v1 preferences survive platform migration and a save/reload round trip', () => {
   const records = new Map([[PREFERENCES_KEY, JSON.stringify(legacy)]]);
   const port = platformPreferences({
+    removeItem: (key) => {
+      records.delete(key);
+    },
     getItem: (key) => records.get(key) ?? null,
     setItem: (key, value) => {
       records.set(key, value);

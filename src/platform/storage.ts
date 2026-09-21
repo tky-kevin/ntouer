@@ -14,7 +14,7 @@ export function migratePreferences(storage: PreferenceStorage): void {
   // Future changes: transform old data first, then advance the marker after success.
 }
 
-export function preferences(storage: PreferenceStorage) {
+export function preferences(storage: PreferenceStorage & Pick<Storage, 'removeItem'>) {
   return {
     get(key: string) {
       migratePreferences(storage);
@@ -23,6 +23,10 @@ export function preferences(storage: PreferenceStorage) {
     set(key: string, value: string) {
       migratePreferences(storage);
       storage.setItem(key, value);
+    },
+    remove(key: string) {
+      migratePreferences(storage);
+      storage.removeItem(key);
     },
   };
 }

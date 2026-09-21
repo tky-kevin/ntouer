@@ -59,6 +59,7 @@ export function App({
   rawSnapshot,
   workspace,
   onWorkspaceChange,
+  onImportWorkspace,
 }: {
   onDeleteLocal: () => Promise<void>;
   onLogin: () => void;
@@ -69,6 +70,7 @@ export function App({
   rawSnapshot: AcademicSnapshot;
   workspace: Workspace;
   onWorkspaceChange: (workspace: Workspace) => Promise<void>;
+  onImportWorkspace: (workspace: Workspace) => Promise<void>;
   snapshot: AcademicSnapshot;
   onLogout: () => Promise<void>;
   onRefresh: () => void;
@@ -392,7 +394,7 @@ export function App({
       <ModalPresence>
         {dialog === 'local-data' && (
           <Modal title="本機資料" onClose={() => setDialog(null)}>
-            <LocalDataTools workspace={workspace} onChange={onWorkspaceChange} />
+            <LocalDataTools workspace={workspace} onImport={onImportWorkspace} />
           </Modal>
         )}
       </ModalPresence>

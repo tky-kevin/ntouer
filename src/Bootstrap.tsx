@@ -59,11 +59,14 @@ function WorkspaceApp() {
     setAuthenticated(value);
   };
   const deletingLocal = useRef(false);
-  async function persist(w: Workspace) {
+  async function persist(w: Workspace, publish = true) {
     if (deletingLocal.current) throw Error('正在刪除本機資料，請稍候。');
     const entries: [string, unknown][] = [[`workspace:${w.owner}`, w]];
     if (w.owner !== current.current.owner) entries.push(['active-owner', w.owner]);
     await writeLocalEntries(entries);
+    // Imports reload after commit; publishing here can run old preference effects
+    // against the imported workspace before the new document takes ownership.
+    if (!publish) return;
     current.current = w;
     setWorkspace(w);
     const next = {
@@ -73,13 +76,13 @@ function WorkspaceApp() {
     latest.current = next;
     setData(next);
   }
-  async function changeWorkspace(w: Workspace) {
+  async function changeWorkspace(w: Workspace, publish = true) {
     if (running.current || unlocking.current) throw Error('請等目前操作完成後再保存本機資料。');
     running.current = true;
     generation.current++;
     try {
-      if (w.owner !== current.current.owner) setAuth(false);
-      await persist(w);
+      if (publish && w.owner !== current.current.owner) setAuth(false);
+      await persist(w, publish);
     } finally {
       running.current = false;
     }
@@ -365,6 +368,7 @@ function WorkspaceApp() {
             rawSnapshot={data}
             workspace={workspace}
             onWorkspaceChange={changeWorkspace}
+            onImportWorkspace={(workspace) => changeWorkspace(workspace, false)}
             onLogout={signOut}
             onDeleteLocal={deleteLocal}
             onRefresh={() => (auth.current ? void refresh(true, true) : requestLogin())}

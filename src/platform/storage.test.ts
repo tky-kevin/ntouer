@@ -7,6 +7,9 @@ function memory(initial: Record<string, string> = {}) {
   return {
     values,
     getItem: (key: string) => values.get(key) ?? null,
+    removeItem: (key: string) => {
+      values.delete(key);
+    },
     setItem: (key: string, value: string) => {
       values.set(key, value);
     },
@@ -42,4 +45,15 @@ test('failed migration stops preference writes and can be retried', () => {
   storage.setItem = original;
   preferences(storage).set('ntouer.preferences.v1', 'new');
   assert.equal(storage.getItem(STORAGE_VERSION_KEY), '1');
+});
+
+test('preference removal preserves other keys and rejects future storage versions', () => {
+  const storage = memory({ 'ntouer.preferences.v1': 'old', unrelated: 'keep' });
+  preferences(storage).remove('ntouer.preferences.v1');
+  assert.equal(storage.getItem('ntouer.preferences.v1'), null);
+  assert.equal(storage.getItem('unrelated'), 'keep');
+  storage.setItem(STORAGE_VERSION_KEY, '2');
+  storage.setItem('ntouer.preferences.v1', 'future');
+  assert.throws(() => preferences(storage).remove('ntouer.preferences.v1'), /UNSUPPORTED/);
+  assert.equal(storage.getItem('ntouer.preferences.v1'), 'future');
 });

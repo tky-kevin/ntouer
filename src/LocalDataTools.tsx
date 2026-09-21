@@ -1,17 +1,20 @@
 import { useErrorDialog } from './design-system/Errors';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { backupJSON, parseBackup, type Workspace } from './platform/workspace-model';
 import { platform } from './platform';
 import { forgetCredentials } from './platform/credentials';
 import { readLocal } from './platform/local-db';
+import { importBackup } from './lib/import-backup';
+import { PREFERENCES_KEY } from './lib/preferences';
 export function LocalDataTools({
   workspace,
-  onChange,
+  onImport,
 }: {
   workspace: Workspace;
-  onChange: (w: Workspace) => Promise<void>;
+  onImport: (w: Workspace) => Promise<void>;
 }) {
   const report = useErrorDialog();
+  const importing = useRef(false);
   const [pending, setPending] = useState<ReturnType<typeof parseBackup>>(),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState('');
@@ -27,7 +30,7 @@ export function LocalDataTools({
           onClick={() => {
             try {
               const blob = new Blob(
-                [backupJSON(workspace, platform.preferences.get('ntouer.preferences.v1'))],
+                [backupJSON(workspace, platform.preferences.get(PREFERENCES_KEY))],
                 { type: 'application/json' },
               );
               const url = URL.createObjectURL(blob),
@@ -88,17 +91,19 @@ export function LocalDataTools({
             className="button button-primary"
             disabled={busy}
             onClick={async () => {
+              if (importing.current) return;
+              importing.current = true;
               setBusy(true);
-              const old = platform.preferences.get('ntouer.preferences.v1');
               try {
-                platform.preferences.set('ntouer.preferences.v1', pending.preferences || '{}');
-                await onChange(pending.workspace);
+                await importBackup(pending, {
+                  preferences: platform.preferences,
+                  saveWorkspace: onImport,
+                });
                 window.location.reload();
               } catch (error) {
-                try {
-                  platform.preferences.set('ntouer.preferences.v1', old || '{}');
-                } catch {}
                 report(error);
+              } finally {
+                importing.current = false;
                 setBusy(false);
               }
             }}

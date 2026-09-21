@@ -47,6 +47,7 @@ flowchart LR
 
 - `App` 組合頁面、對話框與導覽；各 View 負責其呈現與頁面狀態。`preferences.ts` 定義 v1 偏好解析、倒數選擇與可注入的儲存操作，`use-preferences.tsx` 擁有已套用的偏好及保存結果，`use-theme.tsx` 單獨管理主題 DOM 效果。編輯器擁有未儲存草稿，取消不改偏好；設定／刪除對話框擁有確認與進度，不操作儲存實作。
 - `workspace-model.ts` 管理純模型與備份驗證，`local-store.ts` 管理 IndexedDB transaction、版本衝突及世代，`local-db.ts` 組合頁面實例與清除偏好／登出待辦。教務快照與使用者覆寫分開。更新、登出或到期不刪除本機內容，遠端更新仍要求登入。
+- `import-backup.ts` 協調匯入設定、工作區提交及失敗復原；UI 保留預覽並管理忙碌狀態。匯入的工作區提交沿用同步互斥與版本核對，成功後重新載入，由新文件接手畫面與偏好，避免舊畫面的副作用覆蓋匯入值；一般編輯仍立即發布至畫面。
 - 跨分頁寫入須原子核對讀取版本，清空後舊世代不能保存；衝突停止同步且不發布衝突結果，保留編輯表單。單純容量不足仍允許呈現已取得的遠端資料並告知未保存。v1→v2 升級與回復限制見 [LOCAL-DATA.md](LOCAL-DATA.md)。
 - 帳密 vault 注入儲存與裝置能力；WebAuthn／IndexedDB 留在平台邊界。裝置驗證取消不降級保存，備份不含憑證；細節與版本相容性見 [LOCAL-DATA.md](LOCAL-DATA.md)。
 - `page-state.tsx` 與 `view-state.ts` 分開 React／儲存；資料讀完才建立工作區狀態。sessionStorage 僅保存按工作區隔離的 UI 偏好，不保存登入、彈窗或未完成表單。

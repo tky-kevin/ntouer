@@ -1,5 +1,6 @@
 import { ApiClientError } from '../../packages/api-client/index.ts';
 import { LocalDataConflictError } from '../platform/local-conflict.ts';
+import { BackupImportRecoveryError } from './import-backup.ts';
 export type ErrorMessage = { message: string; code: string; requestId?: string; status?: number };
 const guidance: Record<string, string> = {
   LOGIN_IP_RATE_LIMIT: '登入次數較多，請等候一分鐘後再試。',
@@ -15,6 +16,8 @@ const guidance: Record<string, string> = {
   REQUEST_TIMEOUT: '等待回應逾時，請稍後重試；不需要刪除本機資料。',
 };
 export function errorMessage(error: unknown): ErrorMessage {
+  if (error instanceof BackupImportRecoveryError)
+    return { message: error.message, code: 'BACKUP_IMPORT_RECOVERY_FAILED' };
   if (error instanceof LocalDataConflictError)
     return { message: error.message, code: 'LOCAL_DATA_CONFLICT' };
   if (error instanceof DOMException && error.name === 'QuotaExceededError')
