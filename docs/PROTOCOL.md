@@ -19,6 +19,10 @@
 | GET `/api/v1/status` | 公開入口監測、資料時效與通知設定 |
 | POST `/api/v1/auth/login` | JSON username/password，建立 30 分鐘 HttpOnly session |
 | POST `/api/v1/auth/logout` | 撤銷 session 並清除 Cookie |
+| GET `/api/v1/auth/session` | 探索 NTOUer 登入狀態，不抓校方資料 |
+| GET `/api/v1/sync?section=courses\|grades` | 取得指定段落；須登入並沿用 session 鎖 |
+| GET `/api/v1/calendar?term=115-1` | 公開校曆，不要求教務登入 |
+| GET `/api/v1/timetable?term=114-1` | 指定學期的修課與已知時段；須登入 |
 | GET `/api/v1/snapshot` | 登入者的真實資料；未登入為 401 |
 | GET `/api/v1/demo` | 明確標示的獨立示範資料 |
 
@@ -26,11 +30,11 @@
 
 D1 僅存 token 雜湊及 AES-GCM 加密的上游 session；不存密碼。過期資料由排程清除，登出立即撤銷。UI 不直接接觸教務 HTML、Cookie 或驗證碼。
 
-每十五分鐘檢查公開登入頁的六個結構標記；連續失敗及恢復依監測狀態通知 Discord。登入後協定目前隨使用者同步驗證，未配置會踢掉使用者 session 的定時帳密登入。公開入口正常不代表登入、課表、成績全部正常。
+公開入口排程、結構檢查及通知依 [MONITORING.md](MONITORING.md)。登入後協定隨使用者同步驗證，不配置會干擾使用者 session 的定時帳密登入；公開入口正常不代表登入、課表、成績全部正常。
 
 開發 trace 只放 ignored artifacts，測試 fixture 必須合成或去識別。禁止提交帳密、學號、Cookie、原始頁面；成績 fixture 使用實測版型與合成內容，校曆 fixture 僅含公開資料。
 
-Snapshot 新增 syncedAt、sessionExpiresAt、calendar 狀態／來源／excludedDates；CampusEvent 支援 endDate 與 sourceUrl。前端手動同步失敗保留上次資料並顯示錯誤，401 或硬到期清除私人畫面。成績／校曆失敗可各自回報 unavailable，不能冒充空資料成功。
+Snapshot 包含 syncedAt、sessionExpiresAt、calendar 狀態／來源／excludedDates；CampusEvent 支援 endDate 與 sourceUrl。同步失敗、401 或硬到期保留本機資料；401／到期停止受保護查詢，重新登入才可遠端更新。本機資料規則見 [LOCAL-DATA.md](LOCAL-DATA.md)。成績／校曆失敗可各自回報 unavailable，不能冒充空資料成功。
 
 Cloudflare 對公開校曆來源曾發生連線失敗；live fetch 失敗時僅允許使用該學期已核對官方副本，delivery=verified-copy，checkedAt 保持實際核對日期，UI 顯示副本及日期。未知學年期仍為 unavailable。
 
@@ -60,4 +64,4 @@ AIS session 的所有 fetch（含 redirect、圖片和 POST）明確使用標準
 
 2026-09-16 手機／電腦不同結果調查：對校方 MenuTree.aspx 的無登入唯讀探測，實際得到 HTTP 200、script-only「使用時間逾時／自動登出」並跳轉 /logout.aspx。舊 requireAuthenticated 僅認登入表單或 Default URL，會漏判並在 formFields 報 FORM_CHANGED。新增去識別 fixture 及精確的逾時訊息＋logout 跳轉辨識，接回既有 SESSION_EXPIRED → 撤銷本機 session／401 流程。一般登出連結和頁面說明文字不可觸發。使用者回報的 requestId 6c13dad7-2914-43af-aeb9-7d4b2ccd86ef 尚未取得對應歷史日誌，不能宣稱已證實该筆根因；也未證實另一裝置登入會使舊 session 失效。
 
-單帳號登入策略：校方驗證帳密成功後、回傳新 token 前，以 account_hash 原子撤銷該帳號舊的 NTOUer session，再建立新 session。不是未驗證學號就可踢出其他使用者；錯誤帳密不撤銷既有登入。這是 NTOUer 伺服器憑證撤銷，不宣稱能控制校方其他網站的 session。舊同步在回傳前重新核對 session 仍存在，防止被取代後繼續送出資料。
+單帳號登入策略：校方驗證帳密成功後、回傳新 token 前，以 account_hash 原子撤銷該帳號舊的 NTOUer session，再建立新 session。不是未驗證學號就可踢出其他使用者；錯誤帳密不撤銷既有登入。這是 NTOUer 伺服器憑證撤銷，不宣稱能控制校方其他網站的 session。舊同步最後保存密文時，原子確認 session 未到期／未撤銷且仍持有原租約；失敗回傳 401，不附個人資料。解鎖也核對租約，遲到的 GET 不送出清除 Cookie，以免抹掉新登入。分段同步、snapshot 與歷史課表均帶 profileId；前端只保存與本次工作區相符的回應。

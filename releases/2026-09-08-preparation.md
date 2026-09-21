@@ -1,5 +1,7 @@
 # 2026-09-08 候選發布準備（尚未批准）
 
+> 歷史紀錄：以下是當時候選，不是目前第一版的發布清單。後續已有 IndexedDB 與 `0002_session_accounts.sql` 變更；舊「無 SQL／無成績持久化」敘述不適用。現行規則見 [RELEASES](../docs/RELEASES.md)，待辦見 [QUALITY](../docs/QUALITY.md)；課表分頁判斷的後續更正見 [PROTOCOL](../docs/PROTOCOL.md)。
+
 正式目標：app.ntouer.workers.dev / api.ntouer.workers.dev；測試版：staging.ntouer.workers.dev / api-staging.ntouer.workers.dev。使用者已核准且完成帳號子網域改名，正式程式仍不部署。stusite.me 方案取消。
 
 候選包含環境隔離、可驗證 Cron／Discord、正式 Git／部署／migration 規則，以及教務已知的選課清單／課表不一致處理。精確候選 SHA、CI 與測試版一致性由 npm run release:prepare 記錄。

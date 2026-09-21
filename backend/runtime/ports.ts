@@ -8,8 +8,9 @@ export interface SessionStore {
   get(hash: string, now: number): Promise<{ payload: string; expiresAt: number } | null>;
   delete(hash: string): Promise<void>;
   acquire(hash: string, now: number, until: number): Promise<boolean>;
-  update(hash: string, payload: string): Promise<void>;
-  release(hash: string): Promise<void>;
+  // Commit only while the session and this exact lease remain valid, atomically.
+  update(hash: string, payload: string, now: number, until: number): Promise<boolean>;
+  release(hash: string, until: number): Promise<void>;
   prune(now: number): Promise<void>;
 }
 export type Runtime = MonitorEnvironment & {

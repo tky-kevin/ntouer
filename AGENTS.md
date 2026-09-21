@@ -1,11 +1,13 @@
 # NTOUer 開發規則
 
+開發流程、文件分工、問題分級與完成條件以 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) 為準；待處理問題記錄於 [docs/QUALITY.md](docs/QUALITY.md)。
+
 ## 產品與平台
 - 第一版是 PWA，部署 Cloudflare。Android／iOS 後續以 Capacitor 共用 Web UI；不得把原生 SDK 混入頁面。
 - PRODUCT.md 是產品範圍，DESIGN.md 是現有視覺規範。避免為架構修改重做視覺。
 - 真實登入／課表由後端提供，示範資料只用獨立 demo API。不得將尚未回傳的成績、校曆或健康檢查標成成功。
 
-## 相依方向（CI 檢查）
+## 相依方向（CI 部分檢查，仍須審查）
 - `src/`：UI、呈現邏輯；只經 `packages/api-client` 讀取遠端資料。
 - `packages/contracts/`：純 TypeScript DTO、錯誤碼；不得相依 React、Workers 或平台 SDK。
 - `packages/api-client/`：標準 HTTP client，可供 Web／Android／iOS 共用；禁止教務 HTML、Cookie 與解析器。
@@ -31,7 +33,8 @@
 ## 工作與驗證
 - Node.js 24；使用 npm lockfile。小步提交：`feat:`、`fix:`、`docs:`、`chore:`。
 - 主分支 `main`，功能分支 `feat/...`、修正 `fix/...`，以 PR 合併。禁止 force push、提交機密或未驗證產物。
-- 修改後執行 `npm run check`；Workers config 改動另跑 `npm run types`、兩個 Worker deploy dry-run。
+- 修改後執行 `npm run check`；Workers config 改動依 DEVELOPMENT 的驗證表執行 types、staging build 與四組 deploy dry-run。
+- 手寫 TS／TSX／JS／CSS 使用固定版本 Prettier，執行 `npm run format`；生成檔與上游 fixture 排除。禁止壓行、無理由 ignore 或用行數規避責任檢視。
 - 協定、告警、授權、cache 邊界必須有行為測試。UI 變更驗證桌面／手機、載入／失敗／離線。
 - 保留 requestId 與結構化事件，不記錄原始 request／response body 或 credential。
 - 部署順序 API → Web；機密只經 secret 管理。未完成串接／通知設定要明確記錄於交付與文件。
@@ -44,7 +47,7 @@
 - SessionStore 保留原子鎖、到期與撤銷語意；Node 不信任代理標頭。新增 runtime 必須通過純 Node 型別與 HTTP contract 測試。
 
 ## 架構檢視
-- 小改動牽動不相關責任、provider 呼叫散落、會持續演變的邏輯重複，或核心測試必須啟動完整 runtime／真實外部服務時，先檢視責任邊界。正常的 UI → API → 儲存垂直修改不因此要求拆分。
-- 只在能降低當前耦合或改善測試時抽出最小邊界；函式、模組或既有介面即可，不要求每個 provider 都建立新 interface，也不順便全面重構。判斷方式見 docs/ARCHITECTURE.md。
-- 核心自動測試以 fake adapter／transport 隔離外部服務；已授權的真實整合驗證另行執行。
-- 較大修改若新增 provider、runtime 或改變資料流，在 PR 簡述邊界、測試方式與實際移植影響；小修改不需架構摘要。
+- 新增功能前說明受影響責任。該處已有或將形成責任交纏、重複規則、散落副作用或核心難以獨立測試時，先補行為回歸並處理邊界，再增加功能；按 DEVELOPMENT 驗收，不只搬檔或包 hook。
+- 發現既有問題必須按 P0–P3 分級處理；不相關問題另列 QUALITY，不可只以成本或範圍為由忽略。評估須包含延後造成的缺陷、遷移與長期維護負擔。
+- 抽取最小有效邊界，不為假想需求建框架；核心測試用 fake adapter／transport，真實整合另行授權驗證。責任與相依方向見 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+- PR 說明行為與驗證；新增 provider／runtime、重構或改變資料流時，另說明責任、狀態所有權及實際移植影響。

@@ -1,4 +1,5 @@
 import { readLocal, writeLocal, removeLocal } from './local-db.ts';
+import { LocalDataConflictError } from './local-conflict.ts';
 
 type Saved = {
   mode: 'device' | 'local';
@@ -21,13 +22,9 @@ type VaultStore = {
   write(value: Saved): Promise<void>;
   remove(): Promise<void>;
 };
-const random = (length: number) =>
-  crypto.getRandomValues(new Uint8Array(length));
+const random = (length: number) => crypto.getRandomValues(new Uint8Array(length));
 const aes = (bytes: ArrayBuffer) =>
-  crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, [
-    'encrypt',
-    'decrypt',
-  ]);
+  crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
 const prfResult = (credential: PublicKeyCredential) =>
   (
     credential.getClientExtensionResults() as {
@@ -115,15 +112,24 @@ export function createCredentialVault(store: VaultStore, device: Device) {
       const record = await store.read();
       if (!record) return;
       const key = await keyFor(record);
-      return JSON.parse(
+      const credentials: Credentials = JSON.parse(
         new TextDecoder().decode(
-          await crypto.subtle.decrypt(
-            { name: 'AES-GCM', iv: record.iv },
-            key,
-            record.encrypted,
-          ),
+          await crypto.subtle.decrypt({ name: 'AES-GCM', iv: record.iv }, key, record.encrypted),
         ),
       );
+      // A device prompt may outlive deletion in another page. Revalidate before
+      // exposing decrypted credentials to the caller that can initiate login.
+      const current = await store.read();
+      const previousCiphertext = new Uint8Array(record.encrypted);
+      if (
+        !current ||
+        current.iv.length !== record.iv.length ||
+        current.iv.some((byte, index) => byte !== record.iv[index]) ||
+        current.encrypted.byteLength !== record.encrypted.byteLength ||
+        new Uint8Array(current.encrypted).some((byte, index) => byte !== previousCiphertext[index])
+      )
+        throw new LocalDataConflictError('changed');
+      return credentials;
     },
     async save(username: string, password: string) {
       let record = await store.read(),
@@ -141,24 +147,18 @@ export function createCredentialVault(store: VaultStore, device: Device) {
             const created = await device.create(salt);
             if (created.bytes || created.enabled) {
               record = { ...record, mode: 'device', id: created.id, salt };
-              key = created.bytes
-                ? await aes(created.bytes)
-                : await keyFor(record);
+              key = created.bytes ? await aes(created.bytes) : await keyFor(record);
             }
           } catch (error) {
-            if (!(
-              error instanceof DOMException &&
-              error.name === 'NotSupportedError'
-            ))
+            if (!(error instanceof DOMException && error.name === 'NotSupportedError'))
               throw Error('裝置保護未完成；帳密未保存，仍可手動登入');
           }
         }
         if (record.mode === 'local') {
-          key = await crypto.subtle.generateKey(
-            { name: 'AES-GCM', length: 256 },
-            false,
-            ['encrypt', 'decrypt'],
-          );
+          key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, [
+            'encrypt',
+            'decrypt',
+          ]);
           record.key = key;
         }
       }

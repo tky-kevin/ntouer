@@ -26,16 +26,10 @@ function setup(available = false) {
 }
 test('local fallback survives structured storage; ciphertext contains no plaintext and key is not exportable', async () => {
   const { vault, store } = setup();
-  assert.equal(
-    await vault.save('synthetic-user', 'synthetic-password'),
-    'local',
-  );
+  assert.equal(await vault.save('synthetic-user', 'synthetic-password'), 'local');
   const saved = await store.read();
   assert.equal(saved.key.extractable, false);
-  assert.equal(
-    new TextDecoder().decode(saved.encrypted).includes('synthetic'),
-    false,
-  );
+  assert.equal(new TextDecoder().decode(saved.encrypted).includes('synthetic'), false);
   assert.deepEqual(await vault.load(), {
     username: 'synthetic-user',
     password: 'synthetic-password',
@@ -78,3 +72,19 @@ test('tampered ciphertext fails closed', async () => {
   await store.write(record);
   await assert.rejects(vault.load());
 });
+
+for (const replace of [false, true]) {
+  test(`device unlock cannot return credentials ${replace ? 'replaced' : 'removed'} during its prompt`, async () => {
+    const { vault, store, device } = setup(true);
+    await vault.save('synthetic', 'old');
+    device.unlock = async () => {
+      if (replace) {
+        const changed = structuredClone(await store.read());
+        changed.iv[0] ^= 1;
+        await store.write(changed);
+      } else await store.remove();
+      return bytes;
+    };
+    await assert.rejects(vault.load(), /未覆寫資料/);
+  });
+}
