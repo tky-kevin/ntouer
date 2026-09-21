@@ -9,9 +9,11 @@ import { PREFERENCES_KEY } from './lib/preferences';
 export function LocalDataTools({
   workspace,
   onImport,
+  exportJSON,
 }: {
   workspace: Workspace;
   onImport: (w: Workspace) => Promise<void>;
+  exportJSON?: () => string;
 }) {
   const report = useErrorDialog();
   const importing = useRef(false);
@@ -30,7 +32,11 @@ export function LocalDataTools({
           onClick={() => {
             try {
               const blob = new Blob(
-                [backupJSON(workspace, platform.preferences.get(PREFERENCES_KEY))],
+                [
+                  exportJSON
+                    ? exportJSON()
+                    : backupJSON(workspace, platform.preferences.get(PREFERENCES_KEY)),
+                ],
                 { type: 'application/json' },
               );
               const url = URL.createObjectURL(blob),

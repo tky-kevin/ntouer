@@ -34,6 +34,24 @@ const snapshot: AcademicSnapshot = {
   sessionExpiresAt: '2026-09-15T01:00:00Z',
 };
 const make = () => ({ ...emptyWorkspace('account-a'), snapshot });
+test('optional nested backup fields reject false, null and malformed records before storage', () => {
+  for (const [key, value] of [
+    ['calendar', { status: 'available', excludedDates: false }],
+    ['calendar', null],
+    ['timetable', false],
+    ['enrolledCourses', false],
+    ['scheduleSlots', null],
+    ['gradesStatus', 'success'],
+    ['syncedAt', false],
+  ]) {
+    const backup = JSON.parse(backupJSON(make(), null));
+    backup.workspace.snapshot[key as string] = value;
+    assert.throws(() => parseBackup(JSON.stringify(backup)), String(key));
+  }
+  const backup = JSON.parse(backupJSON(make(), null));
+  backup.workspace.snapshot = false;
+  assert.throws(() => parseBackup(JSON.stringify(backup)));
+});
 test('local edits overlay refreshes without changing the school snapshot, hide and restore courses', () => {
   const w = make(),
     key = courseKey(snapshot.term.id, snapshot.courses[0]);

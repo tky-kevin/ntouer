@@ -24,6 +24,8 @@ import {
 import { localSnapshot } from './lib/sync';
 import { runSync } from './lib/sync-run';
 import { runLogin } from './lib/login-run';
+import { LocalDataTools } from './LocalDataTools';
+import { readWorkspaceRecord, recoveryJSON } from './platform/workspace-validation';
 const api = createApiClient(import.meta.env.VITE_API_BASE_URL || '');
 export function Bootstrap() {
   return (
@@ -34,6 +36,7 @@ export function Bootstrap() {
 }
 function WorkspaceApp() {
   const report = useErrorDialog();
+  const [recovery, setRecovery] = useState<{ owner: string; value: unknown }>();
   const [workspace, setWorkspace] = useState<Workspace>(emptyWorkspace()),
     [ready, setReady] = useState(false),
     [data, setData] = useState<AcademicSnapshot>(localSnapshot);
@@ -60,6 +63,16 @@ function WorkspaceApp() {
     setAuthenticated(value);
   };
   const deletingLocal = useRef(false);
+  async function loadWorkspace(owner: string) {
+    const value = await readLocal<unknown>(`workspace:${owner}`);
+    if (value === undefined) return undefined;
+    try {
+      return readWorkspaceRecord(value, owner);
+    } catch {
+      setRecovery({ owner, value });
+      throw Error('本機資料格式異常，原始資料已保留。請先匯出，再匯入修復後的備份。');
+    }
+  }
   async function persist(w: Workspace, publish = true) {
     if (deletingLocal.current) throw Error('正在刪除本機資料，請稍候。');
     const entries: [string, unknown][] = [[`workspace:${w.owner}`, w]];
@@ -93,7 +106,7 @@ function WorkspaceApp() {
     const w =
       owner === current.current.owner && !fromStorage
         ? current.current
-        : (await readLocal<Workspace>(`workspace:${owner}`)) || emptyWorkspace(owner);
+        : (await loadWorkspace(owner)) || emptyWorkspace(owner);
     if (expected !== generation.current || deletingLocal.current) return false;
     if (!fromStorage) await writeLocalEntries([['active-owner', owner]]);
     if (expected !== generation.current || deletingLocal.current) return false;
@@ -227,7 +240,7 @@ function WorkspaceApp() {
           api,
           current: current.current,
           active: () => run === generation.current && !deletingLocal.current,
-          loadWorkspace: (owner) => readLocal<Workspace>(`workspace:${owner}`),
+          loadWorkspace,
           activateWorkspace: (workspace) =>
             writeLocalEntries([
               [`workspace:${workspace.owner}`, workspace],
@@ -335,6 +348,24 @@ function WorkspaceApp() {
     // This only runs after a user action, never during page initialization.
     void unlock();
   }
+  if (recovery)
+    return (
+      <main className="app-shell">
+        <header className="app-header">
+          <h1>恢復本機資料</h1>
+        </header>
+        <div className="page-content">
+          <p>
+            這份資料的格式無法讀取。原始資料仍保留在本機；可匯出供修復，或匯入先前的有效備份。匯出檔會排除登入憑證。
+          </p>
+          <LocalDataTools
+            workspace={emptyWorkspace(recovery.owner)}
+            exportJSON={() => recoveryJSON(recovery.value)}
+            onImport={(w) => changeWorkspace(w, false)}
+          />
+        </div>
+      </main>
+    );
   return (
     <>
       {!ready && (

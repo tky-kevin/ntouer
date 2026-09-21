@@ -2,6 +2,59 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApiClient, ApiClientError } from './index.ts';
 import { errorMessage } from '../../src/lib/error-message.ts';
+
+test('section DTO validation rejects invalid nested data and keeps request trace', async () => {
+  for (const data of [
+    { section: 'grades', gradeTerms: null },
+    { section: 'grades', gradeTerms: {}, gradesStatus: ['available'] },
+    { section: 'grades', gradeTerms: {}, gradesStatus: { toString: null } },
+    { section: 'grades' },
+    { section: 'courses', gradeTerms: {} },
+    { section: 'grades', gradeTerms: { '115-1': [null] } },
+  ]) {
+    const api = createApiClient('', async () => Response.json({ data, requestId: 'dto-trace' }));
+    await assert.rejects(
+      api.getPart('grades'),
+      (e: unknown) =>
+        e instanceof ApiClientError &&
+        e.code === 'API_RESPONSE_INVALID' &&
+        e.requestId === 'dto-trace',
+    );
+  }
+  const api = createApiClient('', async () =>
+    Response.json({
+      data: { section: 'grades', gradeTerms: {}, courses: [], referenceDate: '2000-01-01' },
+      requestId: 'ok',
+    }),
+  );
+  assert.deepEqual(await api.getPart('grades'), { section: 'grades', gradeTerms: {} });
+});
+
+test('calendar DTO verifies requested term and optional metadata; legacy absent metadata remains valid', async () => {
+  const data = {
+    section: 'calendar',
+    term: { id: '115-1', start: null, end: null },
+    calendarEvents: [],
+  };
+  for (const patch of [
+    { calendar: { status: 'available', excludedDates: false } },
+    { term: { ...data.term, id: '115-2' } },
+    { calendarEvents: [null] },
+  ]) {
+    const api = createApiClient('', async () =>
+      Response.json({ data: { ...data, ...patch }, requestId: 'calendar-dto' }),
+    );
+    await assert.rejects(
+      api.getCalendar('115-1'),
+      (e: unknown) =>
+        e instanceof ApiClientError &&
+        e.code === 'API_RESPONSE_INVALID' &&
+        e.requestId === 'calendar-dto',
+    );
+  }
+  const api = createApiClient('', async () => Response.json({ data, requestId: 'calendar-ok' }));
+  assert.deepEqual(await api.getCalendar('115-1'), data);
+});
 test('platform errors preserve safe status and trace without exposing body', async () => {
   for (const body of ['<html>private details</html>', '{"title":"private details"}', 'null', '{']) {
     const api = createApiClient(
@@ -75,7 +128,11 @@ test('manual timetable and batch data serialize even after the caller cancels it
       activeSignal = init?.signal as AbortSignal;
       return pending;
     }
-    return Response.json({ data: { section: 'grades' } });
+    return Response.json({
+      data: String(url).includes('/calendar')
+        ? { section: 'calendar', term: { id: '115-1', start: null, end: null }, calendarEvents: [] }
+        : { section: 'grades', gradeTerms: {} },
+    });
   });
   const controller = new AbortController();
   const first = api.getTimetable('114-1', controller.signal);
@@ -92,7 +149,11 @@ test('manual timetable and batch data serialize even after the caller cancels it
   await api.getCalendar('115-1');
   assert.equal(calls.length, 2);
   assert.ok(calls[1].includes('/calendar'));
-  release(Response.json({ data: { term: { id: '114-1' }, courses: [], calendarEvents: [] } }));
+  release(
+    Response.json({
+      data: { term: { id: '114-1', start: null, end: null }, courses: [], calendarEvents: [] },
+    }),
+  );
   await second;
   assert.equal(calls.length, 3);
   assert.ok(calls[2].includes('section=grades'));
@@ -103,7 +164,11 @@ test('queued cancellation sends no request and does not poison the following job
   const pending = new Promise<Response>((r) => (release = r));
   let calls = 0;
   const api = createApiClient('', async () =>
-    ++calls === 1 ? pending : Response.json({ data: {} }),
+    ++calls === 1
+      ? pending
+      : Response.json({
+          data: { section: 'courses', term: { id: '115-1', start: null, end: null }, courses: [] },
+        }),
   );
   const first = api.getPart('courses'),
     controller = new AbortController();
@@ -115,7 +180,11 @@ test('queued cancellation sends no request and does not poison the following job
   const last = api.getPart('courses');
   controller.abort();
   await rejection;
-  release(Response.json({ data: {} }));
+  release(
+    Response.json({
+      data: { section: 'courses', term: { id: '115-1', start: null, end: null }, courses: [] },
+    }),
+  );
   await first;
   await last;
   assert.equal(calls, 2);
@@ -126,7 +195,11 @@ test('lock rejection stops already queued requests without retrying; later actio
   const pending = new Promise<Response>((r) => (release = r));
   let calls = 0;
   const api = createApiClient('', async () =>
-    ++calls === 1 ? pending : Response.json({ data: {} }),
+    ++calls === 1
+      ? pending
+      : Response.json({
+          data: { section: 'courses', term: { id: '115-1', start: null, end: null }, courses: [] },
+        }),
   );
   const first = api.getPart('courses'),
     second = api.getPart('grades');

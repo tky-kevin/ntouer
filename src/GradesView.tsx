@@ -103,9 +103,9 @@ export function GradesView({
         {demo
           ? '示範成績 · 平均以本表學分加權計算，非正式成績單。'
           : snapshot.gradesStatus === 'no_records_returned'
-            ? '教務查詢尚未回傳成績列，請至原系統確認。'
+            ? '本次查詢未回傳成績；以下保留上次保存的資料，請至原系統確認。'
             : snapshot.gradesStatus === 'unavailable'
-              ? '目前無法解析成績，請至原系統確認。'
+              ? '本次無法取得成績；以下保留上次保存的資料，請至原系統確認。'
               : '暫存成績可能調整，不計入平均；平均僅計入已公布的數值成績。'}
       </p>
       <GradeAnalysis terms={gradeTerms} term={term} onTerm={setTerm} />
