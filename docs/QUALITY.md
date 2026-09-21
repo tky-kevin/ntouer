@@ -1,6 +1,6 @@
 # 第一版品質待辦
 
-2026-09-21 文件與局部程式核對結果；不是完整程式稽核，也不是發布通過報告。分級與延期規則見 [DEVELOPMENT.md](DEVELOPMENT.md)，未解與已修項目分列如下。
+2026-09-21 起的文件與局部程式核對結果，更新至 2026-09-22；不是完整程式稽核，也不是發布通過報告。分級與延期規則見 [DEVELOPMENT.md](DEVELOPMENT.md)，未解與已修項目分列如下。
 
 ## 候選前處理
 
@@ -8,12 +8,18 @@
 | --- | --- | --- | --- |
 | Q-002／P2／待修 | [App.tsx](../src/App.tsx) 混合偏好解析／保存、主題 DOM 效果、頁面與多種對話框；修改一項責任需跨讀其他狀態，增加誤改風險 | 前端維護者／第一版候選前，新增相關功能前先處理 | 偏好解析與副作用、獨立對話框有明確邊界；v1 偏好回歸及桌面／手機、載入／失敗／離線操作通過；App 保留組合與導覽 |
 | Q-004／P2／待確認 | [MONITORING.md](MONITORING.md) 明載無外部監視器；Cron／Worker 停擺時現有監測不能自行告警 | 維運維護者／第一版候選前 | 核對部署現況並配置外部 stale／不可達監測、驗證故障與恢復；或依分級規則明列緩解、期限及接受延期，不冒稱已涵蓋 |
-| Q-009／P2／待修 | `backend/api.ts` status 的 stale 只比較 `Date.parse` 差值；無效／未來監測時間會被視為非 stale，降低故障可觀測性 | 後端維護者／第一版候選前 | 無效、缺失、未來與超過期限時間均不能宣稱新鮮，正常及期限邊界有回歸 |
-| Q-010／待分級（高嚴重度相依通報） | npm audit 回報開發工具鏈 wrangler 4.129.0 → miniflare 5.20260903.0-alpha → sharp 0.35.2 命中 GHSA-rgj7-g3m4-5g8c；直接使用的 sharp 已為 0.35.4，通報不來自本輪新增的 fake-indexeddb | 工具鏈維護者／下一輪先確認輸入可達性與修補，候選前完成 | 核對 HEIF 不可信輸入是否可達、依實際影響分級；修補 lockfile 的間接 sharp 並通過 build／Workers dry-run 與相關回歸，不能只因是 devDependency 忽略 |
 
 上述沒有已接受的延期。承接問題的 PR 必須指明實作者、ID、測試與關閉證據；未承接仍由列出的維護角色負責候選檢視。
 
 ## 已修復
+
+**Q-010／P2（2026-09-22）**：工具鏈維護修補 [GHSA-rgj7-g3m4-5g8c](https://github.com/advisories/GHSA-rgj7-g3m4-5g8c)。上游列為高嚴重度，涉及 sharp 處理不可信 HEIF／AVIF，在特定 glibc Linux 環境可能執行任意程式。專案靜態核對未發現 Images binding 或 `cf.image` 轉換呼叫；圖示腳本只讀 repository PNG 且原已使用 sharp 0.35.4，教務驗證碼不經 sharp。因此依目前可達性列專案 P2，仍於候選前修補，不以 devDependency 豁免。
+
+Wrangler 4.129.0 → 4.136.1、Miniflare → 5.20260921.0-alpha，間接 sharp 統一為 0.35.4；同步更新其 workerd／Workers types 相依，未使用 override。`npm ci` 重建後 `npm audit` 為 0 項通報（修補前同一相依鏈共 3 項 high）。型別生成、`npm run check`、staging build 及 API／Web × production／staging 四組 deploy dry-run 通過。此為本機工具鏈證據，未執行漏洞利用或部署。
+
+**Q-009／P2（2026-09-22）**：後端維護將新鮮度規則收斂於 [health.ts](../backend/monitoring/health.ts) 純函式，API 只讀取狀態及呈現結果。只有有效、標準 UTC ISO 時間且距現在 0–45 分鐘才非 stale；缺失、型別錯誤、日期溢位、未來及逾期均拒絕，不改寫健康／incident 結果。規則見 [MONITORING.md](MONITORING.md)。
+
+證據：[API 回歸](../backend/api.test.ts) 新增 18 項情境，修補前 13 項失敗、修補後全部通過；包含正負 1 毫秒邊界、缺失 check 與異常狀態保留。本輪 `npm run check` 通過全部 160 項測試、格式／相依／migration、四組型別及 PWA 建置。未呼叫真實教務或 Discord；外部監視器缺口 Q-004 仍待處理。
 
 **Q-008／P1（2026-09-21）**：以相同 IndexedDB 工廠、兩個獨立頁面實例重現舊版「後寫覆蓋」及「刪除後復寫」，回歸先確認失敗後修復。[local-store.ts](../src/platform/local-store.ts) 在同一 transaction 核對每筆版本及清空世代；衝突整筆回滾、不重設讀取版本，帳密移除保留版本墓碑，裝置提示結束再驗證。同步衝突停止且不發布結果，所有本機編輯器傳遞明確原因並保留表單。
 
@@ -29,7 +35,7 @@
 
 **Q-007／P2（2026-09-21）**：Prettier 替箭頭函式加上的尾端分號，使 9 份瀏覽器腳本不符合 Playwright CLI 的函式運算式輸入。改為具名 async 函式；維持 formatter 檢查，逐份驗證 CLI 包裝語法，並實際執行登入及歷史同步兩份腳本。
 
-本輪驗證：`npm run check` 通過 127 項測試、格式／相依／migration 檢查、四組型別與 PWA 建置；桌面 1366×900、手機 399×799 的歷史同步、載入／限流／身份不符及離線快取通過，登入回歸通過。全部使用本機 synthetic 資料，未登入校方、未部署，不能代替線上候選或實際裝置驗收。此為前一輪驗證紀錄；Q-008 的後續修復見上方，Q-009 仍未關閉。
+本輪驗證：`npm run check` 通過 127 項測試、格式／相依／migration 檢查、四組型別與 PWA 建置；桌面 1366×900、手機 399×799 的歷史同步、載入／限流／身份不符及離線快取通過，登入回歸通過。全部使用本機 synthetic 資料，未登入校方、未部署，不能代替線上候選或實際裝置驗收。此為前一輪驗證紀錄；Q-008、Q-009 的後續修復見上方。
 
 **Q-001／P1（2026-09-21）**：原發布準備未拒絕無效／未來的 smoke 時間。現由 [release-evidence.mjs](../scripts/release-evidence.mjs) 純函式驗證完整報告；UTC ISO 時間須有效且距現在 0–24 小時（含邊界），SHA／目標精確相符，`passed`／`requireComplete` 必須為布林 `true`。
 

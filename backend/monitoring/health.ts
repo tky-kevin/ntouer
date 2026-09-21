@@ -1,6 +1,15 @@
 import type { ProtocolCheck } from '../../packages/contracts/index.ts';
 import { sendDiscord } from './discord.ts';
 
+export function isMonitorStale(checkedAt: unknown, now: number): boolean {
+  if (typeof checkedAt !== 'string' || !Number.isFinite(now)) return true;
+  const timestamp = Date.parse(checkedAt);
+  // Producers use toISOString(); reject coercion and normalized invalid calendar dates.
+  if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString() !== checkedAt) return true;
+  const age = now - timestamp;
+  return age < 0 || age > 45 * 60 * 1000;
+}
+
 export async function checkProtocol(
   entryUrl: string,
   markersJson: string,

@@ -4,7 +4,9 @@ Cloudflare Cron → scheduled entry → 共用 monitor → 固定 allowlist 的�
 
 `GET /api/v1/status` 公開檢查時間、排程來源、連續失敗、incident、最後通知種類與 stale；不公開 webhook、學生資料或訊息 ID。`coverage` 明列 publicEntry=true、login/timetable/grades=false。HTTP 200 不等於健康，需 HTML 類型和登入結構標記都正常。正式 Cron 為每 15 分鐘；測試版每 5 分鐘以支援演練，呼叫不含登入或 OCR。監測 KV 讀寫失敗時會記錄結構化事件，完成 session 清理後以去識別錯誤拒絕排程，不將未寫入狀態報成成功；staging 演練設定讀取失敗同樣拒絕。
 
-首次失敗只寫狀態；第二次連續失敗通知異常；持續失敗六小時內抑制重複，之後提醒；恢復通知一次。通知失敗保留 pending 並於下次重試。沒有狀態或超過有效期限顯示 stale；目前沒有另一個外部監視器保證 Cron 本身停擺時會發 Discord。
+首次失敗只寫狀態；第二次連續失敗通知異常；持續失敗六小時內抑制重複，之後提醒；恢復通知一次。通知失敗保留 pending 並於下次重試。
+
+新鮮度依 `check.checkedAt` 判斷：必須是 producer `toISOString()` 產生的有效 UTC ISO 時間，距 API 現在時間 0–45 分鐘（含邊界）。狀態／時間缺失、格式錯誤、日期溢位、未來或超過期限一律 `stale: true`；此旗標不改寫原本的健康／incident 結果。目前沒有另一個外部監視器保證 Cron 本身停擺時會發 Discord。
 
 ## 真實演練
 

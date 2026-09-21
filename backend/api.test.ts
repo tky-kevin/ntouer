@@ -7,6 +7,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handleRequest } from './api.ts';
 import { createApiClient } from '../packages/api-client/index.ts';
+import type { MonitorState } from './monitoring/health.ts';
+
+type MonitorStatusResponse = {
+  data: {
+    stale: boolean;
+    protocol: { status: string };
+    incident: boolean;
+    consecutiveFailures: number;
+    notification: { delivery: string };
+  };
+};
 
 const env = {
   DATA_SOURCE: 'demo',
@@ -143,6 +154,64 @@ test('real mode cannot fall back to demo; monitor starts unconfigured', async ()
   assert.equal(result.data.stale, true);
   assert.equal(result.data.protocol.status, 'not_configured');
 });
+
+for (const [label, checkedAt, stale] of [
+  ['current', '2026-03-01T00:00:00.000Z', false],
+  ['within limit', '2026-02-28T23:15:00.001Z', false],
+  ['exactly 45 minutes', '2026-02-28T23:15:00.000Z', false],
+  ['expired by one millisecond', '2026-02-28T23:14:59.999Z', true],
+  ['future by one millisecond', '2026-03-01T00:00:00.001Z', true],
+  ['far future', '2099-01-01T00:00:00.000Z', true],
+  ['invalid', 'invalid', true],
+  ['missing', undefined, true],
+  ['null', null, true],
+  ['empty', '', true],
+  ['numeric', 1772323200000, true],
+  ['array', ['2026-03-01T00:00:00.000Z'], true],
+  ['object', {}, true],
+  ['date overflow', '2026-02-29T00:00:00.000Z', true],
+  ['date only', '2026-03-01', true],
+  ['no timezone', '2026-03-01T00:00:00.000', true],
+  ['noncanonical timezone', '2026-03-01T08:00:00.000+08:00', true],
+] as const) {
+  test(`monitor freshness: ${label}`, async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 2, 1) });
+    // Storage is an untrusted JSON boundary, including values outside its static type.
+    const state = {
+      check: { checkedAt, status: 'degraded', scope: 'public-entry', code: 'MARKERS_MISSING' },
+      failures: 2,
+      incident: true,
+      notifiedAt: null,
+      delivery: 'pending',
+    } as unknown as MonitorState;
+    const response = await handleRequest(new Request('https://api.example/api/v1/status'), {
+      ...env,
+      MONITOR: { get: async () => state, put: async () => {} },
+    });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    const { data } = (await response.json()) as MonitorStatusResponse;
+    assert.equal(data.stale, stale);
+    assert.equal(data.protocol.status, 'degraded');
+    assert.equal(data.incident, true);
+    assert.equal(data.consecutiveFailures, 2);
+    assert.equal(data.notification.delivery, 'pending');
+  });
+}
+
+test('monitor state without a check is stale and unconfigured', async () => {
+  for (const state of [{}, { check: null }]) {
+    const response = await handleRequest(new Request('https://api.example/api/v1/status'), {
+      ...env,
+      MONITOR: { get: async () => state as unknown as MonitorState, put: async () => {} },
+    });
+    assert.equal(response.status, 200);
+    const { data } = (await response.json()) as MonitorStatusResponse;
+    assert.equal(data.stale, true);
+    assert.equal(data.protocol.status, 'not_configured');
+  }
+});
+
 test('monitor storage failure is explicit and not reported as healthy', async () => {
   const response = await handleRequest(new Request('https://api.example/api/v1/status'), {
     ...env,

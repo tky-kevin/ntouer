@@ -14,7 +14,7 @@ import {
   seal,
 } from './auth/session.ts';
 import type { Runtime } from './runtime/ports.ts';
-import type { MonitorState } from './monitoring/health.ts';
+import { isMonitorStale, type MonitorState } from './monitoring/health.ts';
 
 export async function handleRequest(
   request: Request,
@@ -87,7 +87,7 @@ export async function handleRequest(
           );
           return error('UPSTREAM_UNAVAILABLE', '監測狀態暫時無法取得', 503);
         }
-        const stale = !state || Date.now() - Date.parse(state.check.checkedAt) > 45 * 60 * 1000;
+        const stale = isMonitorStale(state?.check?.checkedAt, Date.now());
         return json({
           channel: env.RELEASE_CHANNEL || 'local',
           lastRun: state?.run ?? null,
