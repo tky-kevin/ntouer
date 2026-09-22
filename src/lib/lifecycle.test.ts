@@ -2,7 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startDateClock, taipeiDate } from './current-date.ts';
 import { localSnapshot } from './sync.ts';
-import { timetableTerms, selectedTerm, timetableSnapshot } from './semesters.ts';
+import {
+  timetableTerms,
+  selectedTerm,
+  timetableSnapshot,
+  estimatedSemester,
+  semesterUpdateHint,
+} from './semesters.ts';
 import {
   backupJSON,
   parseBackup,
@@ -11,6 +17,31 @@ import {
 } from '../platform/workspace-model.ts';
 import { readWorkspaceRecord, recoveryJSON } from '../platform/workspace-validation.ts';
 import { defaultPreferences, initializeCountdowns, parsePreferences } from './preferences.ts';
+
+test('semester reminders follow date boundaries without inventing remote terms or summer names', () => {
+  assert.equal(estimatedSemester('2027-01-31'), '115-1');
+  assert.equal(estimatedSemester('2027-02-01'), '115-2');
+  assert.equal(estimatedSemester('2027-07-31'), '115-2');
+  assert.equal(estimatedSemester('2027-08-01'), '116-1');
+  const snapshot = {
+    ...localSnapshot(),
+    source: 'ntou' as const,
+    term: { id: '115-1', start: null, end: null },
+  };
+  assert.equal(semesterUpdateHint(snapshot, '2027-01-31'), null);
+  assert.equal(semesterUpdateHint(snapshot, '2027-02-01'), '115-2');
+  assert.equal(snapshot.term.id, '115-1');
+  assert.equal(semesterUpdateHint({ ...snapshot, source: 'demo' }, '2027-08-01'), null);
+  assert.equal(semesterUpdateHint({ ...snapshot, source: 'local' }, '2027-08-01'), null);
+  assert.equal(
+    semesterUpdateHint({ ...snapshot, term: { ...snapshot.term, id: '115-3' } }, '2027-08-01'),
+    null,
+  );
+  assert.equal(
+    semesterUpdateHint({ ...snapshot, term: { ...snapshot.term, id: '116-1' } }, '2027-02-01'),
+    null,
+  );
+});
 
 test('Taipei midnight and resume advance today independently of network and browser timezone', () => {
   let now = Date.parse('2026-09-22T15:59:59Z'),

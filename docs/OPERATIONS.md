@@ -28,7 +28,7 @@ D1 migration 依 RELEASES 在核准後執行 `npx wrangler d1 migrations apply D
 
 ## 維護與追查
 
-校曆備援 `backend/adapters/calendar-copy.ts` 是已核對的公開副本。更新時下載固定 `CALENDAR_URL`、核對公告修訂、以 `parseCalendar` 產生各學期內容，更新實際 `checkedAt` 並經 PR／測試部署。新學年同步更新 URL、fixture、副本；禁止只改日期或平移舊事件。live 失敗時標示副本來源與日期，不宣稱即時。
+校曆備援 `backend/adapters/calendar-copy.ts` 是已核對的公開副本。`calendar-source.ts` 從固定教務處目錄發現各年度公告，`fetchCalendar(term)` 取得 live 資料，`parseCalendar(html, term, sourceUrl)` 保留實際公告來源。維運維護者須在下一學年度公告後、該學年度啟用前核對目錄、公告修訂及 parser 結果，補公開 fixture 與副本的實際 `checkedAt`，經 PR／測試部署；目錄版型異動時更新來源解析回歸。動態查找不取代新年度實際驗收，未公開的 116 學年只做合成測試。禁止只改日期或平移舊事件；live 失敗時標示已核對副本的來源與日期，未知期不可用。
 
 追查 requestId：在對應 API 環境的 Observability 查 `api_error` code／route，再以同筆 `$workers.traceId` 查 `upstream_http_failed` method／path／status。不記錄 body、Cookie 或個資；無權限時記錄未取得證據，不能用另一次成功否定原錯誤。
 

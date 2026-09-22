@@ -1,7 +1,8 @@
 import { calendarCopies } from './calendar-copy.ts';
 import { load } from 'cheerio';
 import type { CampusEvent } from '../../packages/contracts/index.ts';
-import { ProtocolError, readLimited } from './ntou/http.ts';
+import { ProtocolError } from './ntou/http.ts';
+import { CALENDAR_INDEX_URL, calendarSource, calendarHtml } from './calendar-source.ts';
 export const CALENDAR_URL = 'https://academic.ntou.edu.tw/p/405-1005-123146,c834.php?Lang=zh-tw';
 export type SchoolCalendar = {
   events: CampusEvent[];
@@ -18,7 +19,11 @@ function date(year: number, month: number, day: number) {
     throw new ProtocolError('CALENDAR_CHANGED');
   return value;
 }
-export function parseCalendar(html: string, term: string): SchoolCalendar {
+export function parseCalendar(
+  html: string,
+  term: string,
+  sourceUrl = CALENDAR_URL,
+): SchoolCalendar {
   const $ = load(html);
   let selected = false,
     found = false,
@@ -27,11 +32,14 @@ export function parseCalendar(html: string, term: string): SchoolCalendar {
   let spans: { text: string; left: number }[] = [];
   const events: CampusEvent[] = [],
     excluded = new Set<string>();
-  for (const row of $('table tr').toArray()) {
+  // Older announcements place the semester heading before a table, sometimes in a div.
+  for (const row of $('table tr, p, div').toArray()) {
     const cells = $(row).children('td,th').toArray();
-    const title = $(row)
-      .text()
-      .match(/國立臺灣海洋大學(\d+)學年度第([12])學期行事曆/);
+    const text = $(row).text().replace(/\s/g, '');
+    const title =
+      row.tagName === 'tr'
+        ? text.match(/國立臺灣海洋大學(\d+)學年度第([12])學期行事曆/)
+        : text.match(/^國立臺灣海洋大學(\d+)學年度第([12])學期行事曆$/);
     if (title) {
       selected = `${title[1]}-${title[2]}` === term;
       found ||= selected;
@@ -98,7 +106,7 @@ export function parseCalendar(html: string, term: string): SchoolCalendar {
         room: '',
         category: '校務',
         description: '校方行事曆公告；個別課程異動請依教師通知。',
-        sourceUrl: CALENDAR_URL,
+        sourceUrl,
       });
       if (/[（(](?:放假|補假)[）)]|該日課程由教師自行擇期補課/.test(text)) {
         for (let stamp = Date.parse(from); stamp <= Date.parse(to); stamp += 86400000)
@@ -113,20 +121,15 @@ export function parseCalendar(html: string, term: string): SchoolCalendar {
     start,
     end,
     excludedDates: [...excluded].sort(),
-    sourceUrl: CALENDAR_URL,
+    sourceUrl,
     checkedAt: new Date().toISOString(),
   };
 }
 export async function fetchCalendar(term: string, transport: typeof fetch = fetch) {
-  const response = await transport(CALENDAR_URL, {
-    redirect: 'error',
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) {
-    await response.body?.cancel();
-    throw new ProtocolError(`CALENDAR_UNAVAILABLE_${response.status}`);
-  }
-  return parseCalendar(new TextDecoder().decode(await readLimited(response)), term);
+  if (!/^\d{3}-[12]$/.test(term)) throw new ProtocolError('CALENDAR_TERM_UNAVAILABLE');
+  const signal = AbortSignal.timeout(10000);
+  const source = calendarSource(await calendarHtml(CALENDAR_INDEX_URL, transport, signal), term);
+  return parseCalendar(await calendarHtml(source, transport, signal), term, source);
 }
 
 export async function loadCalendar(

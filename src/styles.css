@@ -355,6 +355,23 @@ code {
   margin-top: var(--space-8);
   line-height: 1.8;
 }
+.semester-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+.semester-notice p {
+  flex: 1 1 260px;
+  margin: 0;
+  line-height: 1.65;
+}
+.semester-notice .button {
+  flex-shrink: 0;
+}
 .bottom-nav {
   position: fixed;
   z-index: 5;

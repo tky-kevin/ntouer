@@ -3,11 +3,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import { parseCalendar, fetchCalendar, loadCalendar } from '../calendar.ts';
+import { CALENDAR_INDEX_URL, calendarSource } from '../calendar-source.ts';
 import { parseGrades, loadGradeDetail } from './grades.ts';
 import { AisSession } from './http.ts';
 const grades = readFileSync(new URL('../../fixtures/ntou-grades.html', import.meta.url), 'utf8');
 const calendar = readFileSync(
   new URL('../../fixtures/ntou-calendar.html', import.meta.url),
+  'utf8',
+);
+const calendarIndex = readFileSync(
+  new URL('../../fixtures/ntou-calendar-index.html', import.meta.url),
   'utf8',
 );
 test('grade columns are matched by header; pending and nonnumeric results are not zero', () => {
@@ -102,7 +107,88 @@ test('calendar fallback has explicit provenance and never applies to an unreview
   assert.equal(await loadCalendar('116-1', down), null);
   const live = await loadCalendar(
     '115-1',
-    async () => new Response(calendar, { headers: { 'content-type': 'text/html' } }),
+    async (url) =>
+      new Response(String(url) === CALENDAR_INDEX_URL ? calendarIndex : calendar, {
+        headers: { 'content-type': 'text/html' },
+      }),
   );
   assert.equal(live?.delivery, 'live');
+});
+
+test('calendar directory discovers the requested year and preserves its actual provenance', async () => {
+  const nextIndex = calendarIndex.replaceAll('115', '116').replaceAll('123146', '999999');
+  const nextCalendar = calendar.replaceAll('116', '117').replaceAll('115', '116');
+  const calls: string[] = [];
+  const result = await fetchCalendar('116-1', async (url, init) => {
+    calls.push(String(url));
+    assert.equal(init?.redirect, 'error');
+    assert.ok(init?.signal);
+    return new Response(String(url) === CALENDAR_INDEX_URL ? nextIndex : nextCalendar, {
+      headers: { 'content-type': 'text/html' },
+    });
+  });
+  assert.deepEqual(calls, [
+    CALENDAR_INDEX_URL,
+    'https://academic.ntou.edu.tw/p/405-1005-999999,c834.php?Lang=zh-tw',
+  ]);
+  assert.equal(result.start, '2027-09-07');
+  assert.equal(result.sourceUrl, calls[1]);
+  assert.ok(result.events.every((event) => event.sourceUrl === calls[1]));
+  assert.throws(() => calendarSource(calendarIndex, '116-1'), /CALENDAR_SOURCE_CHANGED/);
+  assert.throws(() => calendarSource(calendarIndex, '115-3'), /CALENDAR_TERM_UNAVAILABLE/);
+});
+
+test('older calendar headings outside tables identify both semesters without mixing their rows', () => {
+  const html = readFileSync(
+    new URL('../../fixtures/ntou-calendar-114.html', import.meta.url),
+    'utf8',
+  );
+  const source = 'https://academic.ntou.edu.tw/p/405-1005-112034,c834.php?Lang=zh-tw';
+  const first = parseCalendar(html, '114-1', source);
+  const second = parseCalendar(html, '114-2', source);
+  assert.equal(first.start, '2025-09-08');
+  assert.equal(second.start, '2026-02-23');
+  assert.ok(first.end < second.start);
+  assert.ok(first.events.every((event) => event.date < '2026-02-01'));
+  assert.ok(second.events.every((event) => event.date >= '2026-02-01'));
+  assert.ok(second.excludedDates.includes('2026-04-02'));
+  assert.ok(second.excludedDates.includes('2026-04-07'));
+  assert.throws(() => parseCalendar(html, '115-1', source), /CALENDAR_CHANGED/);
+});
+
+test('calendar discovery rejects unsafe or ambiguous links and mismatched year content', async () => {
+  for (const href of [
+    'https://evil.example/p/405-1005-123146,c834.php?Lang=zh-tw',
+    'http://academic.ntou.edu.tw/p/405-1005-123146,c834.php?Lang=zh-tw',
+    'https://user:pass@academic.ntou.edu.tw/p/405-1005-123146,c834.php?Lang=zh-tw',
+    'https://academic.ntou.edu.tw/p/405-1005-123146,c834.php?Lang=zh-tw&redirect=evil',
+    'https://academic.ntou.edu.tw/other',
+  ]) {
+    let count = 0;
+    await assert.rejects(
+      fetchCalendar('115-1', async () => {
+        count++;
+        return new Response(`<a href="${href}">國立臺灣海洋大學115學年度行事曆</a>`, {
+          headers: { 'content-type': 'text/html' },
+        });
+      }),
+      /CALENDAR_SOURCE_CHANGED/,
+    );
+    assert.equal(count, 1);
+  }
+  assert.throws(
+    () => calendarSource(calendarIndex + calendarIndex.replaceAll('123146', '999999'), '115-1'),
+    /CALENDAR_SOURCE_CHANGED/,
+  );
+  await assert.rejects(
+    fetchCalendar(
+      '116-1',
+      async (url) =>
+        new Response(
+          String(url) === CALENDAR_INDEX_URL ? calendarIndex.replaceAll('115', '116') : calendar,
+          { headers: { 'content-type': 'text/html' } },
+        ),
+    ),
+    /CALENDAR_CHANGED/,
+  );
 });
