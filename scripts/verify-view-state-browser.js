@@ -1,6 +1,7 @@
 // Fresh browser session; npm run preview on port 4173. Synthetic data only.
 // playwright-cli run-code --filename scripts/verify-view-state-browser.js
 async function verify(page) {
+  await page.clock.setFixedTime(new Date('2026-09-23T12:00:00+08:00'));
   const calls = [];
   await page.route('**/api/v1/**', (route) => {
     calls.push(route.request().url());

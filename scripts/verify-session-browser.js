@@ -5,6 +5,13 @@ async function verify(page) {
     mode = 'success',
     expired = false;
   const calls = [];
+  const dismissMissingGrades = async () => {
+    await page.getByRole('dialog', { name: '無法完成操作' }).waitFor();
+    await page
+      .getByText('本次未取得成績，尚無已保存的成績可顯示，請稍後再更新。', { exact: true })
+      .waitFor();
+    await page.getByRole('button', { name: '知道了', exact: true }).click();
+  };
   const respond = (route, data, status = 200) =>
     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
   await page.route('**/api/v1/**', async (route) => {
@@ -141,6 +148,7 @@ async function verify(page) {
   });
   await page.waitForTimeout(800);
   await page.locator('.sync-percent').waitFor({ state: 'hidden' });
+  await dismissMissingGrades();
   await page.locator('dialog').waitFor({ state: 'hidden' });
   if (
     calls.filter((x) => x === 'auth/login').length !== 1 ||
@@ -159,6 +167,7 @@ async function verify(page) {
   await page.getByRole('button', { name: '更新資料', exact: true }).click();
   await page.waitForTimeout(800);
   await page.locator('.sync-percent').waitFor({ state: 'hidden' });
+  await dismissMissingGrades();
   await page.locator('dialog').waitFor({ state: 'hidden' });
   if (
     calls.filter((x) => x === 'auth/login').length !== 1 ||

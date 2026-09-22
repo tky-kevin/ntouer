@@ -83,6 +83,15 @@ export async function runSync(ports: SyncPorts) {
           ? withSnapshot(current.workspace, snapshot)
           : { ...current.workspace, snapshot: cleanSnapshot(snapshot) };
       await commit(workspace, snapshot);
+      if (
+        section === 'grades' &&
+        (snapshot.gradesStatus === 'no_records_returned' || snapshot.gradesStatus === 'unavailable')
+      )
+        errors.push(
+          Object.values(current.snapshot.gradeTerms).some((rows) => rows.length)
+            ? '本次未取得成績；已保留上次保存的成績，請稍後再更新。'
+            : '本次未取得成績，尚無已保存的成績可顯示，請稍後再更新。',
+        );
       completed++;
     } catch (error) {
       if (!active()) break;

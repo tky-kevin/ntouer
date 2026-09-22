@@ -4,6 +4,7 @@ import type {
   ApiResult,
   AcademicPart,
 } from '../contracts/index.ts';
+import { isPart, isSnapshot, isTimetable, selectPart } from '../contracts/validation.ts';
 export class ApiClientError extends Error {
   readonly code: string;
   readonly requestId?: string;
@@ -27,7 +28,12 @@ export class ApiClientError extends Error {
 // No React, browser storage, school protocol or Cloudflare dependencies here.
 export function createApiClient(baseUrl = '', transport: typeof fetch = fetch) {
   let schoolTail: Promise<void> = Promise.resolve();
-  async function request<T>(path: string, init: RequestInit = {}, timeout = 120000): Promise<T> {
+  async function request<T>(
+    path: string,
+    init: RequestInit = {},
+    timeout = 120000,
+    validate?: (data: unknown) => boolean,
+  ): Promise<T> {
     const options = {
       ...init,
       credentials: 'include' as const,
@@ -83,15 +89,26 @@ export function createApiClient(baseUrl = '', transport: typeof fetch = fetch) {
       );
     }
     if (!('data' in result)) throw fail();
+    if (validate && !validate(result.data))
+      throw new ApiClientError(
+        'API_RESPONSE_INVALID',
+        '收到的資料格式異常，已保留原有資料。',
+        safeId(result.requestId) || safeId(headerId),
+        response.status,
+      );
     return result.data;
   }
-  function schoolRequest<T>(path: string, signal?: AbortSignal): Promise<T> {
+  function schoolRequest<T>(
+    path: string,
+    signal?: AbortSignal,
+    validate?: (data: unknown) => boolean,
+  ): Promise<T> {
     if (signal?.aborted) return Promise.reject(signal.reason);
     const task = schoolTail.then(() => {
       // A cancelled queued view needs no request. Once sent, however, retain the
       // connection until completion: aborting fetch does not release a server lock.
       if (signal?.aborted) return undefined as T;
-      return request<T>(path);
+      return request<T>(path, {}, 120000, validate);
     });
     const barrier = task.then(() => undefined);
     schoolTail = barrier;
@@ -125,35 +142,28 @@ export function createApiClient(baseUrl = '', transport: typeof fetch = fetch) {
         '/api/v1/auth/session',
       ),
     getPart: (section: 'courses' | 'grades', signal?: AbortSignal) =>
-      schoolRequest<AcademicPart>('/api/v1/sync?section=' + section, signal),
+      schoolRequest<AcademicPart>('/api/v1/sync?section=' + section, signal, (v) =>
+        isPart(v, section),
+      ).then(selectPart),
     getCalendar: (term: string, signal?: AbortSignal) =>
-      request<AcademicPart>('/api/v1/calendar?term=' + encodeURIComponent(term), { signal }),
+      request<AcademicPart>(
+        '/api/v1/calendar?term=' + encodeURIComponent(term),
+        { signal },
+        120000,
+        (v) => isPart(v, 'calendar') && v.term?.id === term,
+      ).then(selectPart),
     async getSnapshot(signal?: AbortSignal, demo = false): Promise<AcademicSnapshot> {
       const data = await (demo
-        ? request<AcademicSnapshot>('/api/v1/demo', { signal })
-        : schoolRequest<AcademicSnapshot>('/api/v1/snapshot', signal));
-      if (
-        !data ||
-        !Array.isArray(data.courses) ||
-        !Array.isArray(data.calendarEvents) ||
-        !data.term ||
-        !data.gradeTerms
-      )
-        throw new ApiClientError('API_RESPONSE_INVALID', '資料格式異常');
+        ? request<AcademicSnapshot>('/api/v1/demo', { signal }, 120000, isSnapshot)
+        : schoolRequest<AcademicSnapshot>('/api/v1/snapshot', signal, isSnapshot));
       return data;
     },
     async getTimetable(term: string, signal?: AbortSignal) {
       const data = await schoolRequest<TimetableData>(
         `/api/v1/timetable?term=${encodeURIComponent(term)}`,
         signal,
+        (v) => isTimetable(v) && v.term.id === term,
       );
-      if (
-        !data ||
-        data.term?.id !== term ||
-        !Array.isArray(data.courses) ||
-        !Array.isArray(data.calendarEvents)
-      )
-        throw new ApiClientError('API_RESPONSE_INVALID', '課表學期或資料格式異常');
       return data;
     },
     login: (username: string, password: string) =>

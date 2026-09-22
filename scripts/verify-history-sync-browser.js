@@ -23,6 +23,7 @@ async function verify(page) {
         return await reply({
           data: {
             section: 'calendar',
+            term: { id: decodeURIComponent(path.split('=')[1]), start: null, end: null },
             calendar: { status: 'available', excludedDates: [] },
             calendarEvents: [],
           },

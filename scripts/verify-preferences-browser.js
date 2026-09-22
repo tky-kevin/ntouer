@@ -1,5 +1,11 @@
 // Synthetic workspace only; verifies local editing without academic network calls.
 async function verify(page) {
+  await page.route('**/qa-preferences', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><title>Preference fixture</title>',
+    }),
+  );
   const calls = [];
   await page.route('**/api/v1/**', (r) => {
     calls.push(r.request().url());
@@ -70,6 +76,8 @@ async function verify(page) {
     [399, 799],
   ]) {
     await page.setViewportSize({ width, height });
+    // Seed published preferences without a mounted app racing to save its own state.
+    await page.goto('http://127.0.0.1:4173/qa-preferences');
     await page.evaluate(() => {
       localStorage.setItem(
         'ntouer.preferences.v1',
@@ -83,7 +91,7 @@ async function verify(page) {
       );
       sessionStorage.clear();
     });
-    await page.reload();
+    await page.goto('http://127.0.0.1:4173');
     await page.getByText('距離註冊截止', { exact: true }).waitFor();
     await page.waitForFunction(() => document.documentElement.dataset.theme === 'custom');
     await page.screenshot({ path: `output/playwright/preferences-home-${width}.png` });

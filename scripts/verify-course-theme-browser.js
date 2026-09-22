@@ -105,14 +105,13 @@ async function verify(page) {
     throw Error('Note pinned color');
   await page.getByLabel('課程顏色', { exact: true }).fill('#aa6699');
   await page.getByRole('button', { name: '儲存課程', exact: true }).click();
+  await page.locator('dialog').waitFor({ state: 'hidden' });
   await page.evaluate(() => document.documentElement.style.setProperty('--accent', '#ffbd59'));
-  if (
-    (await page
-      .locator('.course-block strong')
-      .first()
-      .evaluate((el) => getComputedStyle(el).color)) !== 'rgb(170, 102, 153)'
-  )
-    throw Error('Explicit color lost');
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector('.course-block strong')).color ===
+      'rgb(170, 102, 153)',
+  );
   await page.locator('.course-block').first().click();
   await page.getByRole('checkbox', { name: '跟隨主題' }).check();
   await page.getByRole('button', { name: '儲存課程', exact: true }).click();

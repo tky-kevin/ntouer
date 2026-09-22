@@ -23,6 +23,9 @@ import {
 } from './platform/credentials';
 import { localSnapshot } from './lib/sync';
 import { runSync } from './lib/sync-run';
+import { runLogin } from './lib/login-run';
+import { LocalDataTools } from './LocalDataTools';
+import { readWorkspaceRecord, recoveryJSON } from './platform/workspace-validation';
 const api = createApiClient(import.meta.env.VITE_API_BASE_URL || '');
 export function Bootstrap() {
   return (
@@ -33,6 +36,7 @@ export function Bootstrap() {
 }
 function WorkspaceApp() {
   const report = useErrorDialog();
+  const [recovery, setRecovery] = useState<{ owner: string; value: unknown }>();
   const [workspace, setWorkspace] = useState<Workspace>(emptyWorkspace()),
     [ready, setReady] = useState(false),
     [data, setData] = useState<AcademicSnapshot>(localSnapshot);
@@ -59,6 +63,16 @@ function WorkspaceApp() {
     setAuthenticated(value);
   };
   const deletingLocal = useRef(false);
+  async function loadWorkspace(owner: string) {
+    const value = await readLocal<unknown>(`workspace:${owner}`);
+    if (value === undefined) return undefined;
+    try {
+      return readWorkspaceRecord(value, owner);
+    } catch {
+      setRecovery({ owner, value });
+      throw Error('本機資料格式異常，原始資料已保留。請先匯出，再匯入修復後的備份。');
+    }
+  }
   async function persist(w: Workspace, publish = true) {
     if (deletingLocal.current) throw Error('正在刪除本機資料，請稍候。');
     const entries: [string, unknown][] = [[`workspace:${w.owner}`, w]];
@@ -92,7 +106,7 @@ function WorkspaceApp() {
     const w =
       owner === current.current.owner && !fromStorage
         ? current.current
-        : (await readLocal<Workspace>(`workspace:${owner}`)) || emptyWorkspace(owner);
+        : (await loadWorkspace(owner)) || emptyWorkspace(owner);
     if (expected !== generation.current || deletingLocal.current) return false;
     if (!fromStorage) await writeLocalEntries([['active-owner', owner]]);
     if (expected !== generation.current || deletingLocal.current) return false;
@@ -215,69 +229,50 @@ function WorkspaceApp() {
   }, [authenticated, data.sessionExpiresAt]);
   async function signIn(username: string, password: string, fromSaved = false) {
     if (running.current || (unlocking.current && !fromSaved)) return;
-    generation.current++;
+    const run = ++generation.current;
     running.current = true;
     setBusy(true);
     setOperation('login');
-    const issues: unknown[] = [];
     try {
-      await api.login(username, password);
-      completeLocalLogout();
-      const session = await api.session();
-      if (!session.authenticated || !session.profileId) throw Error('登入狀態無法確認，請重試');
-      const guest = current.current.owner === 'local' ? current.current : undefined;
-      writeView(VIEW_PREFIX + session.profileId + ':view', view.current);
-      await adopt(session.profileId);
-      if (guest) {
-        const w = current.current;
-        await persist({
-          ...w,
-          events: [
-            ...w.events,
-            ...guest.events.filter((e) => !w.events.some((x) => x.id === e.id)),
-          ],
-          courses: [
-            ...w.courses,
-            ...guest.courses.filter((c) => !w.courses.some((x) => x.id === c.id)),
-          ],
-          edits: { ...guest.edits, ...w.edits },
-          calendarCategories: [
-            ...new Map(
-              [...(guest.calendarCategories || []), ...(w.calendarCategories || [])].map((c) => [
-                c.id,
-                c,
-              ]),
-            ).values(),
-          ],
-          eventCalendarIds: { ...guest.eventCalendarIds, ...w.eventCalendarIds },
-        });
-      }
-      setAuth(true);
-      latest.current = {
-        ...latest.current,
-        sessionExpiresAt: session.sessionExpiresAt,
-      };
-      setData(latest.current);
-      if (!fromSaved) {
-        try {
-          if (remember) setSaved(await saveCredentials(username, password));
-          else {
-            await forgetCredentials();
-            setSaved(undefined);
-          }
-        } catch (e) {
-          issues.push(e);
-        }
-      }
-      setLogin(false);
-      running.current = false;
-      setBusy(false);
-      await refresh(true, false, issues);
-    } catch (e) {
-      report([...issues, e]);
+      await runLogin(
+        { username, password, remember, fromSaved },
+        {
+          api,
+          current: current.current,
+          active: () => run === generation.current && !deletingLocal.current,
+          loadWorkspace,
+          activateWorkspace: (workspace) =>
+            writeLocalEntries([
+              [`workspace:${workspace.owner}`, workspace],
+              ['active-owner', workspace.owner],
+            ]),
+          clearPendingLogout: completeLocalLogout,
+          credentials: { save: saveCredentials, forget: forgetCredentials },
+          publish: ({ workspace, sessionExpiresAt, credentialsChanged, saved }) => {
+            writeView(VIEW_PREFIX + workspace.owner + ':view', view.current);
+            current.current = workspace;
+            setWorkspace(workspace);
+            latest.current = { ...(workspace.snapshot || localSnapshot()), sessionExpiresAt };
+            setData(latest.current);
+            setAuth(true);
+            if (credentialsChanged) setSaved(saved);
+            setLogin(false);
+          },
+          synchronize: async (issues) => {
+            // Transfer operation ownership to refresh; this login never requests another login.
+            running.current = false;
+            setBusy(false);
+            await refresh(true, false, issues);
+          },
+        },
+      );
+    } catch (error) {
+      report(error);
     } finally {
-      running.current = false;
-      setBusy(false);
+      if (run === generation.current) {
+        running.current = false;
+        setBusy(false);
+      }
     }
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -353,6 +348,24 @@ function WorkspaceApp() {
     // This only runs after a user action, never during page initialization.
     void unlock();
   }
+  if (recovery)
+    return (
+      <main className="app-shell">
+        <header className="app-header">
+          <h1>恢復本機資料</h1>
+        </header>
+        <div className="page-content">
+          <p>
+            這份資料的格式無法讀取。原始資料仍保留在本機；可匯出供修復，或匯入先前的有效備份。匯出檔會排除登入憑證。
+          </p>
+          <LocalDataTools
+            workspace={emptyWorkspace(recovery.owner)}
+            exportJSON={() => recoveryJSON(recovery.value)}
+            onImport={(w) => changeWorkspace(w, false)}
+          />
+        </div>
+      </main>
+    );
   return (
     <>
       {!ready && (

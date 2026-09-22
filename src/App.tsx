@@ -28,7 +28,8 @@ import type { Workspace } from './platform/workspace-model';
 import { usePreferences } from './lib/use-preferences';
 import { useTheme } from './design-system/use-theme';
 import type { CustomPalette } from './design-system/palette';
-import { usePageState, usePageScroll, validDate } from './lib/page-state';
+import { usePageState, usePageScroll, validDate, useRelativeDate } from './lib/page-state';
+import { useCurrentDate } from './lib/use-current-date';
 import { sectionForView } from './lib/sync';
 import type { AgendaItem } from './lib/model';
 import { ErrorNotice } from './design-system/Errors';
@@ -81,6 +82,9 @@ export function App({
 }) {
   const { calendarEvents, referenceDate: DEMO_TODAY } = snapshot;
   const demo = snapshot.source === 'demo';
+  const actualToday = useCurrentDate();
+  const [demoDate, setDemoDate] = usePageState('demo.date', DEMO_TODAY, validDate);
+  const today = demo ? demoDate : actualToday;
   const {
     preferences,
     storageFailed,
@@ -88,7 +92,7 @@ export function App({
     saveCustom: persistCustom,
     saveShortcuts,
     saveCountdowns,
-  } = usePreferences(platform.preferences, calendarEvents, DEMO_TODAY);
+  } = usePreferences(platform.preferences, calendarEvents, today);
   const { theme, custom } = preferences;
   useTheme(theme, custom);
   function saveCustom(palette: CustomPalette) {
@@ -98,9 +102,8 @@ export function App({
   const [view, setView] = usePageState<View>('view', 'home', (v) =>
     ['home', 'grades', 'timetable', 'calendar', 'system'].includes(String(v)),
   );
-  const [today, setToday] = usePageState('home.date', DEMO_TODAY, validDate);
   const events = calendarEvents;
-  const [selectedDate, setSelectedDate] = usePageState('calendar.date', DEMO_TODAY, validDate);
+  const [selectedDate, setSelectedDate] = useRelativeDate('calendar.date', today);
   const [dialog, setDialog] = useState<
     | 'settings'
     | 'shortcuts'
@@ -137,7 +140,8 @@ export function App({
   }
   function changeDemoDate(day: string) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < '2026-01-01' || day > '2027-12-31') return;
-    setToday(day);
+    if (!demo) return;
+    setDemoDate(day);
     chooseDay(day);
   }
   const pageTitle =

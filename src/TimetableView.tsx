@@ -1,5 +1,8 @@
 import { courseScheduleNote } from './lib/course-schedule';
-import { usePageState, validDate, validTerm } from './lib/page-state';
+import { CalendarStatus } from './CalendarStatus';
+import { usePageState, useRelativeDate, validTerm } from './lib/page-state';
+import { useEffect } from 'react';
+import { timetableTerms, selectedTerm, timetableSnapshot } from './lib/semesters';
 
 import { useSurfaceMotion } from './design-system/interaction';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
@@ -23,18 +26,15 @@ export function TimetableView({
   today: string;
   syncing: boolean;
 }) {
-  const [term, setTerm] = usePageState('timetable.term', snapshot.term.id, validTerm),
-    [week, setWeek] = usePageState('timetable.week', weekStart(today), validDate);
+  const [storedTerm, setTerm] = usePageState('timetable.term', snapshot.term.id, validTerm),
+    [week, setWeek] = useRelativeDate('timetable.week', weekStart(today));
+  const terms = timetableTerms(snapshot, workspace);
+  const term = selectedTerm(storedTerm, terms, snapshot.term.id);
+  useEffect(() => {
+    if (storedTerm !== term) setTerm(term);
+  }, [storedTerm, term]);
   const motion = useSurfaceMotion<HTMLDivElement>(`${term}:${week}`);
-  const terms = [
-    ...new Set([
-      snapshot.term.id,
-      ...Object.keys(snapshot.gradeTerms),
-      ...Object.keys(workspace.timetables || {}),
-    ]),
-  ].sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
-  const record = term === snapshot.term.id ? snapshot : workspace.timetables?.[term];
-  const raw = record ? { ...snapshot, ...record, term: record.term } : undefined;
+  const raw = timetableSnapshot(term, snapshot, workspace);
   const data = raw ? visibleSnapshot(workspace, raw) : undefined;
   const historical = term !== snapshot.term.id;
   return (
@@ -82,6 +82,7 @@ export function TimetableView({
       </div>
       {data ? (
         <>
+          <CalendarStatus snapshot={data} />
           <Timetable
             snapshot={data}
             week={week}
@@ -90,6 +91,9 @@ export function TimetableView({
             onSelect={(item) => onSelect(historical ? { ...item, academicTerm: term } : item)}
           />
           {historical && <p className="footnote">歷史學期顯示每週固定時段；已保存於本機。</p>}
+          {historical && raw?.source === 'local' && (
+            <p className="footnote">此學期僅有自訂課程，尚未取得教務課表。</p>
+          )}
           {data.timetable?.status === 'partial' && (
             <p className="footnote">
               已略過 {data.timetable.ignoredCells} 個無法對應的格子，修課清單仍完整保留。

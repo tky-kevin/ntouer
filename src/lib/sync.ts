@@ -1,11 +1,8 @@
 import type { AcademicSnapshot, AcademicPart, SyncSection } from '../../packages/contracts';
+import { selectPart } from '../../packages/contracts/validation.ts';
+import { taipeiDate } from './current-date.ts';
 export function localSnapshot(): AcademicSnapshot {
-  const date = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Taipei',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
+  const date = taipeiDate();
   const [year, month] = date.split('-').map(Number);
   return {
     source: 'local',
@@ -30,7 +27,14 @@ export function historicalTerms(snapshot: AcademicSnapshot, cached: string[] = [
     .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
 }
 export function mergePart(snapshot: AcademicSnapshot, part: AcademicPart): AcademicSnapshot {
-  const { section, ...patch } = part;
+  const { section, ...patch } = selectPart(part);
+  if (section === 'grades' && patch.gradeTerms && patch.gradesStatus === undefined)
+    patch.gradesStatus = Object.keys(patch.gradeTerms).length ? 'available' : 'no_records_returned';
+  if (
+    section === 'grades' &&
+    (patch.gradesStatus === 'no_records_returned' || patch.gradesStatus === 'unavailable')
+  )
+    delete patch.gradeTerms;
   // A timetable refresh does not discard independently fetched calendar bounds.
   if (section === 'courses' && patch.term?.id === snapshot.term.id)
     patch.term = {

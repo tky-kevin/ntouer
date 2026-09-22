@@ -87,6 +87,63 @@ function syncHarness() {
   return { ports, calls, saved };
 }
 
+test('no records preserves last known grades, records incomplete status and reports it', async () => {
+  const { ports } = syncHarness();
+  const getPart = ports.api.getPart;
+  ports.api.getPart = async (section) =>
+    section === 'grades'
+      ? { section, profileId: 'account-a', gradeTerms: {}, gradesStatus: 'no_records_returned' }
+      : getPart(section);
+  const grades = ports.read().snapshot.gradeTerms;
+  const result = await runSync(ports);
+  assert.deepEqual(ports.read().workspace.snapshot?.gradeTerms, grades);
+  assert.equal(ports.read().snapshot.gradesStatus, 'no_records_returned');
+  assert.equal(result.errors.length, 1);
+  const corrected = mergePart(ports.read().snapshot, {
+    section: 'grades',
+    gradeTerms: { '114-1': [] },
+    gradesStatus: 'available',
+  });
+  assert.deepEqual(corrected.gradeTerms, { '114-1': [] });
+  const legacyEmpty = mergePart(ports.read().snapshot, { section: 'grades', gradeTerms: {} });
+  assert.deepEqual(legacyEmpty.gradeTerms, grades);
+  assert.equal(legacyEmpty.gradesStatus, 'no_records_returned');
+  const legacyUpdate = mergePart(legacyEmpty, {
+    section: 'grades',
+    gradeTerms: { '114-1': [{ title: 'Updated', type: '', credits: 2, score: 90 }] },
+  });
+  assert.equal(legacyUpdate.gradesStatus, 'available');
+  assert.equal(legacyUpdate.gradeTerms['114-1'][0].score, 90);
+});
+
+test('first empty grade query remains explicitly incomplete; transport failure keeps prior grades', async () => {
+  for (const status of ['no_records_returned', 'unavailable'] as const) {
+    const { ports } = syncHarness();
+    const current = ports.read();
+    ports.publish(current.workspace, { ...current.snapshot, gradeTerms: {} });
+    const getPart = ports.api.getPart;
+    ports.api.getPart = async (section) =>
+      section === 'grades'
+        ? { section, profileId: 'account-a', gradeTerms: {}, gradesStatus: status }
+        : getPart(section);
+    const result = await runSync(ports);
+    assert.deepEqual(ports.read().snapshot.gradeTerms, {});
+    assert.equal(ports.read().snapshot.gradesStatus, status);
+    assert.equal(result.errors.length, 1);
+  }
+  const { ports } = syncHarness();
+  const grades = ports.read().snapshot.gradeTerms,
+    getPart = ports.api.getPart;
+  ports.api.getPart = async (section) => {
+    if (section === 'grades')
+      throw new ApiClientError('UPSTREAM_UNAVAILABLE', 'unavailable', 'grade-503', 503);
+    return getPart(section);
+  };
+  const result = await runSync(ports);
+  assert.deepEqual(ports.read().workspace.snapshot?.gradeTerms, grades);
+  assert.equal((result.errors[0] as ApiClientError).requestId, 'grade-503');
+});
+
 test('sync waits for each response and save, then fetches known historical terms in order', async () => {
   const { ports, calls } = syncHarness();
   ports.save = async () => {
@@ -223,5 +280,5 @@ test('incremental merge preserves independent data and known calendar bounds', (
     gradesStatus: 'no_records_returned',
   });
   assert.deepEqual(grades.calendarEvents, s.calendarEvents);
-  assert.deepEqual(grades.gradeTerms, { '114-1': [] });
+  assert.deepEqual(grades.gradeTerms, next.gradeTerms);
 });

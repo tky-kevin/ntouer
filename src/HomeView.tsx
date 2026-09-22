@@ -1,4 +1,5 @@
 import { ArrowUpRight, Plus } from 'lucide-react';
+import { CalendarStatus } from './CalendarStatus';
 import type { AcademicSnapshot } from '../packages/contracts';
 import { AgendaList, EmptyState, SectionHeading } from './design-system/components';
 import { agendaFor, daysUntil, type AgendaItem } from './lib/model';
@@ -167,6 +168,7 @@ export function HomeView({
           </div>
         </section>
       </div>
+      <CalendarStatus snapshot={snapshot} />
       <p className="footnote">
         {demo
           ? '日期、課程與活動皆為示範資料'

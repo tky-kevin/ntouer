@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { CalendarStatus } from './CalendarStatus';
 import type { Workspace } from './platform/workspace-model';
 import { calendars, categorize } from './lib/calendar-categories';
 import { useSurfaceMotion } from './design-system/interaction';
@@ -90,6 +91,7 @@ export function CalendarView({
   );
   return (
     <section ref={motion} className="calendar-feature">
+      <CalendarStatus snapshot={snapshot} />
       <div className="calendar-content-heading">
         <h2>
           {mode === '週'

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CampusEvent } from '../../packages/contracts';
 import type { CustomPalette, Theme } from '../design-system/palette';
 import {
@@ -14,13 +14,9 @@ export function usePreferences(storage: PreferencePort, events: CampusEvent[], t
   const [preferences, setPreferences] = useState(() =>
     initializeCountdowns(readPreferences(storage), events, today),
   );
-  const initializedCountdowns = useRef(events.length > 0);
   const [storageFailed, setStorageFailed] = useState(false);
   useEffect(() => {
-    if (!initializedCountdowns.current && events.length) {
-      initializedCountdowns.current = true;
-      setPreferences((value) => initializeCountdowns(value, events, today));
-    }
+    setPreferences((value) => initializeCountdowns(value, events, today));
   }, [events, today]);
   useEffect(() => {
     setStorageFailed(!savePreferences(storage, preferences));
@@ -33,6 +29,6 @@ export function usePreferences(storage: PreferencePort, events: CampusEvent[], t
       setPreferences((value) => ({ ...value, custom, theme: 'custom' })),
     saveShortcuts: (shortcuts: Shortcut[]) => setPreferences((value) => ({ ...value, shortcuts })),
     saveCountdowns: (selection: Pick<Preferences, 'countdowns' | 'primary'>) =>
-      setPreferences((value) => ({ ...value, ...selection })),
+      setPreferences((value) => ({ ...value, ...selection, countdownsInitialized: true })),
   };
 }

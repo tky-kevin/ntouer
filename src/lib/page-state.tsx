@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { readView, writeView, VIEW_PREFIX } from '../platform/view-state';
+import { isoDate } from '../../packages/contracts/validation';
 const Scope = createContext('local');
 export function PageStateScope({ owner, children }: { owner: string; children: ReactNode }) {
   return <Scope.Provider value={owner}>{children}</Scope.Provider>;
@@ -66,8 +67,18 @@ export function usePageScroll(view: string, ready: boolean) {
     }
   };
 }
-export const validDate = (v: unknown) =>
-  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v));
+export const validDate = isoDate;
+export function useRelativeDate(name: string, current: string) {
+  const [stored, setStored] = usePageState<string>(
+    name,
+    'today',
+    (v) => v === 'today' || validDate(v),
+  );
+  return [
+    stored === 'today' ? current : stored,
+    (value: string) => setStored(value === current ? 'today' : value),
+  ] as const;
+}
 export const validTerm = (v: unknown) =>
   typeof v === 'string' && (/^\d{3}-[1-4]$/.test(v) || v === '');
 

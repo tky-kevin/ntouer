@@ -21,9 +21,9 @@ flowchart LR
 | 位置 | 責任 | 禁止混入 |
 | --- | --- | --- |
 | `src/` | UI、呈現、使用者操作協調 | 直接 fetch 遠端資料、教務解析、原生 SDK |
-| `src/lib/` | 純模型、呈現邏輯與可注入依賴的同步協調；React 邏輯另置 TSX | 校方協定、部署平台相依 |
+| `src/lib/` | 純模型、呈現邏輯與可注入依賴的同步協調；React 邏輯另置 hook 或 TSX | 校方協定、部署平台相依 |
 | `src/platform/` | IndexedDB、偏好、帳密保護、平台能力 | 教務解析；未實作能力偽裝成功 |
-| `packages/contracts/` | 純 TypeScript DTO、錯誤碼 | React、Workers、平台 SDK |
+| `packages/contracts/` | 純 TypeScript DTO、錯誤碼與執行期欄位驗證 | React、Workers、平台 SDK |
 | `packages/api-client/` | HTTP、API 錯誤與教務請求序列 | HTML、校方 Cookie、parser |
 | `backend/api.ts` | HTTP 驗證、授權、錯誤映射與流程接線 | UI、平台實作細節 |
 | `backend/adapters/` | 登入／session 協定、解析、正規化 | UI、D1、Workers AI、Node 專屬 API |
@@ -36,12 +36,15 @@ flowchart LR
 ## 同步與 session
 
 - `Bootstrap` 是 UI 教務同步的唯一操作入口，負責登入、畫面狀態與依賴接線；`sync-run.ts` 負責一次同步的順序、帳號核對、錯誤停止與保存，API／儲存可注入。頁面切換、學期切換與重新整理不自行同步。使用者要求同步或完成登入後，先處理主要資料，再循序取得已知歷史學期。
+- `login-run.ts` 負責一次登入、session 身份確認、工作區接管、帳密保存選擇及交接一次同步；API、儲存、vault 與畫面發布均由呼叫端注入。`guest-workspace.ts` 只定義訪客合併規則。工作區與 active-owner 同一 transaction 提交後才發布至畫面；`Bootstrap` 保有操作互斥／世代及 React 狀態，同步交接後由該次 `refresh` 管理忙碌狀態。裝置解鎖留在使用者操作入口，不於啟動時自動觸發。
 - 一次同步固定工作區 owner；課程、成績與歷史課表回應必須具有相同 `profileId`，缺失或不符即停止，不自動採用另一帳號或重登。舊工作不得發布到新工作區；同步只寫該工作區，不修改 `active-owner`。同分頁同步／登入未結束前，保存自訂內容或匯入須等待；表單仍保留。
 - 切頁只調整未開始項目的順序。每學期成功即保存；失敗保留既有資料。401 停止受保護查詢，一次使用者操作至多用已保存帳密重登一次；429 停止剩餘項目，不放寬後端限流。錯誤集中呈現並保留各 requestId。
 - 同一 api-client 的教務請求共用序列。排隊工作可取消；已送出的請求須等底層回應完成才釋放序列，UI 可立即停止等待。前一筆失敗停止已排隊工作，後續明確操作可重新嘗試；公開校曆不占此序列。
 - Client 序列僅限同一實例，不能取代伺服器 session 原子鎖。跨分頁／裝置與重整仍可能碰到 `SYNC_ALREADY_RUNNING`；不能把鎖衝突當作登入限流，也不能以 requestId 推斷來源。
 - Session 30 分鐘硬到期，登出即撤銷；同帳號新登入通過校方驗證後才原子取代舊 session。同步最後保存密文時原子核對期限、撤銷與鎖所有權，成功才授權回傳；不能以先讀後寫代替。舊工作不能更新或釋放新鎖；遲到的 GET／401 不清除瀏覽器 Cookie，以免覆蓋新登入。安全與 runtime 語意見 [AGENTS.md](../AGENTS.md)、[RUNTIMES.md](RUNTIMES.md)。
 - Session Cookie 使用 Secure、HttpOnly、SameSite=Lax 與 `__Host-` 前綴；CORS 使用精確 allowlist，不使用 `*`，也不能代替認證。原生 cookie jar／安全儲存接線與 Bearer 認證尚未實作，不宣稱已可使用。
+
+- `contracts/validation.ts` 是教務 DTO 的純驗證邊界；API client 在發布回應前依請求 section 驗證必需欄位與巢狀值，錯誤保留 requestId。分段同步只採用該 section 擁有的欄位。成績 `no_records_returned`／`unavailable` 保留最後已知成績並保存本次未取得狀態，正常完整回應才取代成績集合。
 
 ## 本機資料與呈現
 
@@ -53,6 +56,10 @@ flowchart LR
 - `page-state.tsx` 與 `view-state.ts` 分開 React／儲存；資料讀完才建立工作區狀態。sessionStorage 僅保存按工作區隔離的 UI 偏好，不保存登入、彈窗或未完成表單。
 - 本機刪除操作由儲存邊界處理；離線登出待辦不含憑證，啟動先處理撤銷再探索 session。API 錯誤由 `error-message.ts` 翻譯，不回顯原始回應。
 - 校方活動分類只影響呈現，不改公告內容或停課判斷；教務課程覆寫不更改校方選課。UI 元件依編輯責任劃分，不依 JSX 行數拆分。
+
+- 真實今日由 `current-date.ts` 的台北時鐘及 `use-current-date.ts` 的午夜／前景生命週期接線提供，不從教務 referenceDate 或 home.date 推導。瀏覽日期／週保留固定選擇，回到本月／本週後追隨真實時鐘；demo 日期獨立。時鐘不觸發遠端同步。
+- `semesters.ts` 統一課表可選學期及本機解析，來源為目前快照、成績鍵、歷史快取和自訂課程 ID；只含自訂內容的學期明示未取得教務課表。無效選擇以目前學期回復，有效歷史選擇保留。
+- 本機快照讀取也通過備份／DTO 驗證；不合法紀錄停止接管並進入恢復入口，保留原紀錄供匯出／匯入，禁止用空工作區覆蓋異常資料。
 
 ## 部署與平台能力
 
