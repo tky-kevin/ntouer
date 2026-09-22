@@ -1,6 +1,18 @@
 import type { AcademicSnapshot } from '../../packages/contracts/index.ts';
 import type { Workspace } from '../platform/workspace-model.ts';
 
+// A local reminder convention, never proof of an available academic record.
+export function estimatedSemester(date: string) {
+  const [year, month] = date.split('-').map(Number);
+  return `${year - 1911 - (month < 8 ? 1 : 0)}-${month >= 2 && month < 8 ? 2 : 1}`;
+}
+
+export function semesterUpdateHint(snapshot: AcademicSnapshot, today: string) {
+  if (snapshot.source !== 'ntou' || !/^\d{3}-[12]$/.test(snapshot.term.id)) return null;
+  const expected = estimatedSemester(today);
+  return snapshot.term.id < expected ? expected : null;
+}
+
 export function timetableTerms(snapshot: AcademicSnapshot, workspace: Workspace) {
   return [
     ...new Set([

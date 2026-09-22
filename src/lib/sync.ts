@@ -1,14 +1,14 @@
 import type { AcademicSnapshot, AcademicPart, SyncSection } from '../../packages/contracts';
 import { selectPart } from '../../packages/contracts/validation.ts';
 import { taipeiDate } from './current-date.ts';
+import { estimatedSemester } from './semesters.ts';
 export function localSnapshot(): AcademicSnapshot {
   const date = taipeiDate();
-  const [year, month] = date.split('-').map(Number);
   return {
     source: 'local',
     referenceDate: date,
     term: {
-      id: `${year - 1911 - (month < 8 ? 1 : 0)}-${month >= 2 && month < 8 ? 2 : 1}`,
+      id: estimatedSemester(date),
       start: null,
       end: null,
     },

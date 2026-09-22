@@ -20,6 +20,7 @@ import { HomeView } from './HomeView';
 import { GradesView } from './GradesView';
 import { SystemView } from './SystemView';
 import { SettingsDialog } from './SettingsDialog';
+import { SemesterNotice } from './SemesterNotice';
 import { ShortcutEditor } from './ShortcutEditor';
 import { CountdownEditor } from './CountdownEditor';
 import { AgendaDetail } from './AgendaDetail';
@@ -195,6 +196,14 @@ export function App({
         </header>
         <main id="main" key={view} className={`page-content view-${view}`}>
           <ErrorNotice message={syncError} />
+          {!initializing && view !== 'system' && (
+            <SemesterNotice
+              snapshot={rawSnapshot}
+              today={today}
+              syncing={syncing}
+              onRefresh={onRefresh}
+            />
+          )}
           {(initializing ||
             (pendingSections.includes(sectionForView(view)) &&
               (view === 'grades'
