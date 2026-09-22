@@ -1,42 +1,73 @@
+import { once } from 'node:events';
 import { nodeRuntime } from './index.ts';
 import { createNodeServer } from './server.ts';
-import { runScheduled } from '../../scheduled.ts';
-const port = Number(process.env.PORT || 8787);
-if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT');
-const runtime = nodeRuntime({
-  DATA_SOURCE: process.env.DATA_SOURCE || 'ntou',
-  ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS || '',
-  PUBLIC_WEB_ORIGIN: process.env.PUBLIC_WEB_ORIGIN || 'http://127.0.0.1:5173',
-  NTOU_ENTRY_URL: process.env.NTOU_ENTRY_URL || '',
-  NTOU_EXPECTED_MARKERS: process.env.NTOU_EXPECTED_MARKERS || '[]',
-  DISCORD_WEBHOOK_URL: process.env.DISCORD_WEBHOOK_URL || '',
-  SESSION_ENCRYPTION_KEY: process.env.SESSION_ENCRYPTION_KEY,
-});
-const server = createNodeServer(runtime, process.env.API_ORIGIN || `http://127.0.0.1:${port}`);
-// Optional single-process scheduler; no overlapping runs. No monitor traffic by default.
-let running = false;
-const timer =
-  process.env.ENABLE_SCHEDULER === 'true'
-    ? setInterval(
-        async () => {
-          if (running) return;
-          running = true;
-          try {
-            await runScheduled(runtime, { trigger: 'node-timer' });
-          } catch {
-            console.error('scheduled_job_failed');
-          } finally {
-            running = false;
-          }
-        },
-        15 * 60 * 1000,
-      )
-    : undefined;
-server.listen(port, '127.0.0.1', () =>
-  console.log(`NTOUer Node API: http://127.0.0.1:${port} (ephemeral storage, OCR not configured)`),
-);
-for (const signal of ['SIGINT', 'SIGTERM'] as const)
-  process.once(signal, () => {
-    clearInterval(timer);
-    server.close();
+import { nodeConfig } from './config.ts';
+import { openNodeStorage } from './sqlite.ts';
+import { localOcr } from './ocr.ts';
+import { startMaintenance } from './lifecycle.ts';
+
+async function main() {
+  const config = nodeConfig({
+    ...process.env,
+    ...(process.argv.includes('--production') ? { NODE_ENV: 'production' } : {}),
   });
+  const storage = openNodeStorage(config.database);
+  const ocr = config.python ? localOcr({ python: config.python }) : undefined;
+  const runtime = nodeRuntime({
+    ...config.runtime,
+    sessions: storage.sessions,
+    MONITOR: storage.MONITOR,
+    LOGIN_LIMITER: storage.LOGIN_LIMITER,
+    solveCaptcha: ocr?.solve,
+  });
+  const server = createNodeServer(runtime, config.apiOrigin);
+  try {
+    await ocr?.check();
+    server.listen(config.port, config.host);
+    await once(server, 'listening');
+  } catch {
+    await ocr?.close();
+    storage.close();
+    throw new Error('NODE_START_FAILED');
+  }
+  const maintenance = startMaintenance(runtime, config.scheduler);
+  console.log(
+    JSON.stringify({
+      event: 'node_started',
+      port: config.port,
+      storage: config.database === ':memory:' ? 'memory' : 'sqlite',
+      ocr: ocr ? 'local' : 'not_configured',
+    }),
+  );
+  let stopping = false;
+  async function shutdown() {
+    if (stopping) return;
+    stopping = true;
+    const drain = new Promise<void>((resolve) => server.close(() => resolve()));
+    const deadline = setTimeout(() => {
+      console.error(JSON.stringify({ event: 'node_shutdown_timeout' }));
+      server.closeAllConnections();
+      if (ocr) void ocr.close().finally(() => process.exit(1));
+      else process.exit(1);
+    }, 100000);
+    deadline.unref();
+    await Promise.all([drain, maintenance.stop()]);
+    await ocr?.close();
+    clearTimeout(deadline);
+    storage.close();
+    console.log(JSON.stringify({ event: 'node_stopped' }));
+  }
+  for (const signal of ['SIGINT', 'SIGTERM'] as const)
+    process.once(signal, () => {
+      void shutdown();
+    });
+}
+main().catch(() => {
+  console.error(
+    JSON.stringify({
+      event: 'node_start_failed',
+      hint: 'Check Node configuration, database permissions and local OCR installation.',
+    }),
+  );
+  process.exitCode = 1;
+});

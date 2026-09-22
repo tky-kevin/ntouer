@@ -11,6 +11,7 @@ output/
 .env
 .env.*
 !.env.example
+!.env.node.example
 *.log
 desktop.ini
 credentials*.json
@@ -18,3 +19,9 @@ secrets*.json
 artifacts/
 
 dist-staging/
+.venv-ocr/
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+__pycache__/

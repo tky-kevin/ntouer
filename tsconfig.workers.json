@@ -18,5 +18,8 @@
   "include": [
     "backend",
     "packages/contracts"
+  ],
+  "exclude": [
+    "backend/runtime/node"
   ]
 }

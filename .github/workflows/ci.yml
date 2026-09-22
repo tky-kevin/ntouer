@@ -6,6 +6,16 @@ on:
 permissions:
   contents: read
 jobs:
+  node-selfhost:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: docker build -f deploy/node/Dockerfile --target api -t ntouer-node-api:local .
+      - run: docker build -f deploy/node/Dockerfile --target web -t ntouer-node-web:local .
+      - run: node scripts/verify-node-deployment.mjs
   check:
     runs-on: ubuntu-latest
     steps:
