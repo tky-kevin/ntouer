@@ -20,10 +20,10 @@
 ## 教務協定與安全
 - 使用者帳密只用於已授權帳號的唯讀登入／課表／成績驗證；不選課、不更改資料。依使用者指定的 Course-Watcher 流程由後端辨識驗證碼並正常提交，不跳過校方驗證；MFA 等額外要求需使用者完成。
 - OCR provider 僅接收驗證碼圖片，禁止將帳密、Cookie、學籍頁或任意使用者圖片傳入；辨識最多三次，未知登入失敗停止。
-- 帳密、Cookie、token、Discord webhook、未去識別的 HTML/HAR 不得提交、記錄或回傳前端。用 `.dev.vars`、Cloudflare secrets。
+- 帳密、Cookie、token、Discord webhook、未去識別的 HTML/HAR 不得提交、記錄或回傳前端。用 `.dev.vars`、Cloudflare secrets；Node 用未追蹤且限制權限的 `.env.node` 或部署環境。
 - VITE_* 全屬公開值，禁止放 secrets；localStorage／SW Cache 不保存帳密、session 或學生成績。
 - 個人資料與自訂內容可保存於 IndexedDB，帳號隔離；帳密僅在使用者選擇後經平台保護／本機加密保存，禁止明文、JSON 備份及日誌收錄。裝置驗證取消不得降級保存，不另設應用程式 PIN。詳見 docs/LOCAL-DATA.md。
-- Session 使用 D1 保存 AES-GCM 加密的使用者識別／教務 Cookie，token 僅存 hash；30 分鐘硬到期、登出撤銷、同 session 同步加鎖。伺服器不保存密碼；修改時須維持 CSRF、限流與資料最小化。
+- Session 使用 D1（Cloudflare）或 SQLite（Node）保存 AES-GCM 加密的使用者識別／教務 Cookie，token 僅存 hash；30 分鐘硬到期、登出撤銷、同 session 同步加鎖。伺服器不保存密碼；修改時須維持 CSRF、限流與資料最小化。
 - 對上游使用固定 allowlist、timeout、回應大小上限、有限重試。協定 parser 改動必須附去識別 fixture 與 regression test。
 - 區分網路可達、公開入口結構、登入、課表、成績健康；HTTP 200 不代表協定正常。
 - 錯誤時不回傳 demo 冒充成功。不得將個人資訊或 secrets 放進 Discord。
@@ -43,7 +43,7 @@
 
 ## Runtime 可移植性
 - Cloudflare 僅是部署實作；backend 共用邏輯不得引入 ApiEnv、D1、Workers AI 或 Node 專屬 API。平台程式放 backend/runtime，各入口只組合依賴。
-- 不為未實作的自架需求建立通用框架。Node 目前單程序記憶體 runtime，用於本機開發、測試與架構驗證，不視為正式自架部署。
+- 不為未實作的自架需求建立通用框架。Node 支援單機單 API 程序、SQLite 與本機 OCR；多實例／共享網路磁碟不支援。自架部署與驗收見 docs/RUNTIMES.md；完成程式不代表已通過真實帳號／公開網域驗收。
 - SessionStore 保留原子鎖、到期與撤銷語意；Node 不信任代理標頭。新增 runtime 必須通過純 Node 型別與 HTTP contract 測試。
 
 ## 架構檢視

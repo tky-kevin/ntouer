@@ -63,7 +63,7 @@ flowchart LR
 
 ## 部署與平台能力
 
-第一版為 Cloudflare PWA；Node 僅供本機、測試與移植驗證，尚非正式自架方案。共用核心使用標準 Request／Response，平台 adapter 注入 session、OCR、狀態儲存與限流；能力與驗證見 [RUNTIMES.md](RUNTIMES.md)。
+第一版為 PWA，可使用 Cloudflare 或單機 Node 自架。Node runtime 擁有 SQLite session／監測／限流狀態及本機 OCR 程序；Caddy 擁有 TLS、靜態 PWA 與同源 API 轉送。共用核心使用標準 Request／Response，平台 adapter 注入 session、OCR、狀態儲存與限流；不複製登入／解析／監測規則。能力、單程序限制與部署驗收見 [RUNTIMES.md](RUNTIMES.md)。
 
 SW 僅快取公開程式殼與字體，不快取 API 或個資。新版本下載後啟用，下次開啟／重整載入，不強制重載操作中的頁面。IndexedDB 支援已保存資料離線讀取；首次開啟仍需連線。
 

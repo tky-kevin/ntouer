@@ -13,7 +13,7 @@ npm run dev:api # 終端一
 npm run dev     # 終端二；http://127.0.0.1:5173
 ```
 
-Workers AI binding 會使用遠端額度；真實帳號驗證須另有授權。純本機 runtime 的能力與限制見 [RUNTIMES.md](docs/RUNTIMES.md)。
+Workers AI binding 會使用遠端額度；真實帳號驗證須另有授權。Node 可使用 SQLite 與本機 ddddocr／ONNX 完成單機自架，不需雲端 OCR。Docker Compose、HTTPS、本機啟動及備份回復見 [Node 部署指南](docs/NODE-DEPLOYMENT.md)，責任與限制見 [RUNTIMES.md](docs/RUNTIMES.md)。
 
 ```sh
 npm run format       # 手寫 TS／TSX／JS／CSS 格式化
