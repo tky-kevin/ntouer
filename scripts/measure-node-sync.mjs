@@ -11,6 +11,8 @@ import { createNodeServer } from '../backend/runtime/node/server.ts';
 import { nodeRuntime } from '../backend/runtime/node/index.ts';
 import { openNodeStorage } from '../backend/runtime/node/sqlite.ts';
 import { localOcrPool } from '../backend/runtime/node/ocr-pool.ts';
+import { nodeConfig } from '../backend/runtime/node/config.ts';
+import { startMaintenance } from '../backend/runtime/node/lifecycle.ts';
 import { createApiClient } from '../packages/api-client/index.ts';
 import { runSync } from '../src/lib/sync-run.ts';
 import { localSnapshot } from '../src/lib/sync.ts';
@@ -23,12 +25,13 @@ function integer(name, fallback, min, max) {
     throw Error(`${name} must be ${min}..${max}`);
   return value;
 }
+const defaults = nodeConfig({});
 const seconds = integer('LOAD_SECONDS', 15, 1, 86400),
   rate = integer('LOAD_LOGINS_PER_SECOND', 5, 1, 50);
 const delayMs = integer('LOAD_SCHOOL_DELAY_MS', 20, 0, 5000),
-  workers = integer('OCR_WORKERS', 2, 1, 8);
-const ipLimit = integer('NODE_LOGIN_IP_LIMIT', 300, 1, 6000),
-  maximum = integer('NODE_MAX_IN_FLIGHT', 64, 1, 256);
+  workers = integer('OCR_WORKERS', defaults.ocrWorkers, 1, 8);
+const ipLimit = integer('NODE_LOGIN_IP_LIMIT', defaults.loginIpLimit, 1, 6000),
+  maximum = integer('NODE_MAX_IN_FLIGHT', defaults.maxInFlight, 1, 256);
 const realOcr = process.env.LOAD_OCR === 'real';
 if (process.env.LOAD_OCR && !['real', 'fake'].includes(process.env.LOAD_OCR))
   throw Error('LOAD_OCR must be real or fake');
@@ -59,28 +62,26 @@ const statuses = {},
 let ocrAttempts = 0,
   ocrMatched = 0,
   ocrBusy = 0;
-const server = createNodeServer(
-  nodeRuntime({
-    ...storage,
-    SESSION_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
-    solveCaptcha: async (image, type) => {
-      const started = performance.now();
-      ocrAttempts++;
-      try {
-        const code = pool ? await pool.solve(image, type) : (await delay(25), 'AB12');
-        if (code === images.find((s) => s.bytes === image)?.expected) ocrMatched++;
-        return code;
-      } catch (error) {
-        if (error.code === 'SERVICE_BUSY') ocrBusy++;
-        throw error;
-      } finally {
-        timings.ocr.push(performance.now() - started);
-      }
-    },
-  }),
-  'https://load.invalid',
-  { maxInFlight: maximum },
-);
+const runtime = nodeRuntime({
+  ...storage,
+  SESSION_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+  solveCaptcha: async (image, type) => {
+    const started = performance.now();
+    ocrAttempts++;
+    try {
+      const code = pool ? await pool.solve(image, type) : (await delay(25), 'AB12');
+      if (code === images.find((s) => s.bytes === image)?.expected) ocrMatched++;
+      return code;
+    } catch (error) {
+      if (error.code === 'SERVICE_BUSY') ocrBusy++;
+      throw error;
+    } finally {
+      timings.ocr.push(performance.now() - started);
+    }
+  },
+});
+const server = createNodeServer(runtime, 'https://load.invalid', { maxInFlight: maximum });
+const maintenance = startMaintenance(runtime, false);
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -137,9 +138,6 @@ const sample = setInterval(() => {
   peakRss = Math.max(peakRss, process.memoryUsage().rss);
   peakTreeRss = Math.max(peakTreeRss, treeRss());
 }, 250);
-const prune = setInterval(() => {
-  void storage.sessions.prune(Date.now());
-}, 60000);
 async function flow(index) {
   const begin = performance.now();
   active++;
@@ -294,7 +292,7 @@ try {
   if (failed || shed) process.exitCode = 1;
 } finally {
   clearInterval(sample);
-  clearInterval(prune);
+  await maintenance.stop();
   loop.disable();
   globalThis.fetch = transport;
   server.close();

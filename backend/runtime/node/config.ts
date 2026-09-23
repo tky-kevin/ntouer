@@ -86,7 +86,7 @@ export function nodeConfig(env: NodeJS.ProcessEnv) {
     database,
     python,
     ocrWorkers: bounded('OCR_WORKERS', 2, 8),
-    loginIpLimit: bounded('NODE_LOGIN_IP_LIMIT', 300, 6000),
+    loginIpLimit: bounded('NODE_LOGIN_IP_LIMIT', 360, 6000),
     maxInFlight: bounded('NODE_MAX_IN_FLIGHT', 64, 256),
     scheduler,
     runtime: {
