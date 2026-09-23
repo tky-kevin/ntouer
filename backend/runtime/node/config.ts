@@ -19,6 +19,11 @@ function origin(value: string, name: string) {
   }
 }
 export function nodeConfig(env: NodeJS.ProcessEnv) {
+  function bounded(name: string, fallback: number, maximum: number) {
+    const value = Number(env[name] || fallback);
+    if (!Number.isInteger(value) || value < 1 || value > maximum) throw Error(`INVALID_${name}`);
+    return value;
+  }
   const production = env.NODE_ENV === 'production';
   const port = Number(env.PORT || 8787);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('INVALID_PORT');
@@ -80,6 +85,9 @@ export function nodeConfig(env: NodeJS.ProcessEnv) {
     apiOrigin,
     database,
     python,
+    ocrWorkers: bounded('OCR_WORKERS', 2, 8),
+    loginIpLimit: bounded('NODE_LOGIN_IP_LIMIT', 300, 6000),
+    maxInFlight: bounded('NODE_MAX_IN_FLIGHT', 64, 256),
     scheduler,
     runtime: {
       DATA_SOURCE: source,

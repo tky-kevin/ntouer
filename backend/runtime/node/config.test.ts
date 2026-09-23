@@ -30,6 +30,12 @@ test('production config requires HTTPS, key, persistent storage and local OCR', 
     { PORT: 'NaN' },
     { PORT: '65536' },
     { HOST: 'host/path' },
+    { OCR_WORKERS: '0' },
+    { OCR_WORKERS: '9' },
+    { NODE_LOGIN_IP_LIMIT: '6001' },
+    { NODE_LOGIN_IP_LIMIT: '1.5' },
+    { NODE_MAX_IN_FLIGHT: '-1' },
+    { NODE_MAX_IN_FLIGHT: '257' },
   ])
     assert.throws(() => nodeConfig({ ...production, ...invalid }));
 });
@@ -39,6 +45,9 @@ test('development is private and incomplete login remains explicitly unconfigure
   assert.equal(result.database, ':memory:');
   assert.equal(result.python, undefined);
   assert.equal(result.scheduler, false);
+  assert.equal(result.ocrWorkers, 2);
+  assert.equal(result.loginIpLimit, 300);
+  assert.equal(result.maxInFlight, 64);
   assert.equal(result.runtime.DATA_SOURCE, 'ntou');
 });
 test('monitor config accepts only official HTTPS origins and nonempty markers', () => {

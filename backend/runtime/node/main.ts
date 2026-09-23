@@ -3,7 +3,7 @@ import { nodeRuntime } from './index.ts';
 import { createNodeServer } from './server.ts';
 import { nodeConfig } from './config.ts';
 import { openNodeStorage } from './sqlite.ts';
-import { localOcr } from './ocr.ts';
+import { localOcrPool } from './ocr-pool.ts';
 import { startMaintenance } from './lifecycle.ts';
 
 async function main() {
@@ -11,8 +11,10 @@ async function main() {
     ...process.env,
     ...(process.argv.includes('--production') ? { NODE_ENV: 'production' } : {}),
   });
-  const storage = openNodeStorage(config.database);
-  const ocr = config.python ? localOcr({ python: config.python }) : undefined;
+  const storage = openNodeStorage(config.database, Date.now, config.loginIpLimit);
+  const ocr = config.python
+    ? localOcrPool({ python: config.python, workers: config.ocrWorkers })
+    : undefined;
   const runtime = nodeRuntime({
     ...config.runtime,
     sessions: storage.sessions,
@@ -20,7 +22,7 @@ async function main() {
     LOGIN_LIMITER: storage.LOGIN_LIMITER,
     solveCaptcha: ocr?.solve,
   });
-  const server = createNodeServer(runtime, config.apiOrigin);
+  const server = createNodeServer(runtime, config.apiOrigin, { maxInFlight: config.maxInFlight });
   try {
     await ocr?.check();
     server.listen(config.port, config.host);
@@ -37,6 +39,9 @@ async function main() {
       port: config.port,
       storage: config.database === ':memory:' ? 'memory' : 'sqlite',
       ocr: ocr ? 'local' : 'not_configured',
+      ocrWorkers: ocr ? config.ocrWorkers : 0,
+      loginIpLimit: config.loginIpLimit,
+      maxInFlight: config.maxInFlight,
     }),
   );
   let stopping = false;

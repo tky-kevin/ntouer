@@ -156,6 +156,58 @@ test('shared scheduled job writes monitor state and prunes expired sessions', as
   assert.equal(await runtime.sessions!.get('old', -1), null);
 });
 
+test('HTTP admission rejects overload before processing while health and released slots remain available', async () => {
+  function deferred() {
+    let resolve!: () => void;
+    const promise = new Promise<void>((done) => {
+      resolve = done;
+    });
+    return { promise, resolve };
+  }
+  const entered = deferred(),
+    hold = deferred();
+  let calls = 0;
+  const runtime = nodeRuntime({
+    MONITOR: {
+      async get() {
+        calls++;
+        entered.resolve();
+        await hold.promise;
+        return null;
+      },
+      async put() {},
+    },
+  });
+  const server = createNodeServer(runtime, 'https://school.example', { maxInFlight: 1 });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const base = `http://127.0.0.1:${address.port}`;
+  const first = fetch(base + '/api/v1/status');
+  try {
+    await entered.promise;
+    const busy = await fetch(base + '/api/v1/status');
+    assert.equal(busy.status, 503);
+    assert.equal(busy.headers.get('retry-after'), '5');
+    assert.equal(busy.headers.get('cache-control'), 'no-store');
+    const body = (await busy.json()) as { error: { code: string }; requestId: string };
+    assert.equal(body.error.code, 'SERVICE_BUSY');
+    assert.equal(body.requestId, busy.headers.get('x-request-id'));
+    assert.equal(calls, 1);
+    assert.equal((await fetch(base + '/api/v1/health')).status, 200);
+    hold.resolve();
+    assert.equal((await first).status, 200);
+    assert.equal((await fetch(base + '/api/v1/status')).status, 200);
+  } finally {
+    hold.resolve();
+    await first;
+    server.close();
+    server.closeAllConnections();
+    await once(server, 'close');
+  }
+});
+
 test('new same-account session atomically retires the old token without affecting another account', async () => {
   const store = memorySessions(),
     secret = Buffer.alloc(32, 7).toString('base64');
