@@ -255,6 +255,18 @@ test('history sync includes all known semesters without duplicating current or g
     '113-3',
   ]);
 });
+test('public sync only fetches calendar and preserves account, grades and custom data', async () => {
+  const { ports, calls, saved } = syncHarness();
+  ports.authenticated = false;
+  const before = ports.read();
+  const result = await runSync(ports);
+  assert.deepEqual(calls, ['calendar']);
+  assert.deepEqual(saved, [before.workspace.owner]);
+  assert.deepEqual(ports.read().snapshot.gradeTerms, before.snapshot.gradeTerms);
+  assert.deepEqual(ports.read().workspace.events, before.workspace.events);
+  assert.equal(result.errors.length, 0);
+});
+
 test('anonymous snapshot contains no invented school data; focused section controls priority', () => {
   const s = localSnapshot();
   assert.equal(s.source, 'local');

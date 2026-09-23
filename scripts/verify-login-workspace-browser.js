@@ -102,7 +102,8 @@ async function verify(page) {
       db.close();
     });
     await page.reload();
-    await page.getByRole('button', { name: '更新資料', exact: true }).click();
+    await page.getByRole('button', { name: '開啟設定', exact: true }).click();
+    await page.getByRole('button', { name: '登入教務帳號', exact: true }).click();
     await page.getByLabel('學號', { exact: true }).fill('synthetic');
     await page.getByLabel('密碼', { exact: true }).fill('synthetic');
     await page.evaluate(() => {

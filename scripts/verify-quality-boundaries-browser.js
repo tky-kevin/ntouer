@@ -122,7 +122,8 @@ async function verify(page) {
     // Login A's response and the shared browser session for B must not mix workspaces.
     await seed(workspace([event('private-guest')]));
     calls.length = 0;
-    await page.getByRole('button', { name: '更新資料', exact: true }).click();
+    await page.getByRole('button', { name: '開啟設定', exact: true }).click();
+    await page.getByRole('button', { name: '登入教務帳號', exact: true }).click();
     await page.getByLabel('學號', { exact: true }).fill('synthetica');
     await page.getByLabel('密碼', { exact: true }).fill('synthetic-only');
     await page.getByRole('button', { name: '登入', exact: true }).click();
