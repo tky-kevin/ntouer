@@ -24,6 +24,15 @@ export type Workspace = {
   events: CampusEvent[];
   owner: string;
 };
+export const WORKSPACE_LIMITS = {
+  courses: { maximum: 1000, label: '自訂課程' },
+  events: { maximum: 2000, label: '個人活動' },
+  edits: { maximum: 2000, label: '課程覆寫' },
+  calendarCategories: { maximum: 50, label: '日曆分類' },
+  eventCalendarIds: { maximum: 4000, label: '活動分類指派' },
+  timetables: { maximum: 100, label: '歷史課表' },
+} as const;
+export class WorkspaceCapacityError extends Error {}
 export const emptyWorkspace = (owner = 'local'): Workspace => ({
   version: 1,
   edits: {},
@@ -88,10 +97,11 @@ export function backupJSON(workspace: Workspace, preferences: string | null) {
   );
 }
 export function parseBackup(text: string) {
-  if (text.length > 5 * 1024 * 1024) throw Error('檔案超過 5 MB');
+  // User-selected local backups must be able to restore every exportable workspace.
+  // Shape and collection validation use the same rules as reads and writes.
   return validateBackupDocument(JSON.parse(text));
 }
-// Stored records use the same shape validation, without the import file size limit.
+// Reads, writes and imports share the same workspace invariants.
 export function validateWorkspace(value: unknown): Workspace {
   return validateBackupDocument({
     format: 'ntouer-backup',
@@ -107,8 +117,13 @@ function validateBackupDocument(data: any): {
   if (data?.format !== 'ntouer-backup' || data.version !== 1 || data.workspace?.version !== 1)
     throw Error('不支援此備份版本');
   const w = data.workspace;
+  for (const [field, { maximum, label }] of Object.entries(WORKSPACE_LIMITS)) {
+    const value = w[field];
+    if (value && typeof value === 'object' && Object.keys(value).length > maximum)
+      throw new WorkspaceCapacityError(`${label}超過上限（${maximum}），請減少項目後重試。`);
+  }
   const string = (x: unknown, max = 2000) => typeof x === 'string' && x.length <= max;
-  const list = (x: unknown, n = 10000): x is any[] => Array.isArray(x) && x.length <= n;
+  const list = (x: unknown): x is any[] => Array.isArray(x);
   const color = (x: unknown) => typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x);
   const course = (c: any) =>
     isCourse(c) &&
@@ -117,14 +132,13 @@ function validateBackupDocument(data: any): {
   if (
     !string(w.owner, 100) ||
     !w.owner ||
-    !list(w.courses, 1000) ||
+    !list(w.courses) ||
     !w.courses.every(course) ||
-    !list(w.events, 2000) ||
+    !list(w.events) ||
     !w.events.every(isCampusEvent) ||
     !w.edits ||
     typeof w.edits !== 'object' ||
-    Array.isArray(w.edits) ||
-    Object.keys(w.edits).length > 2000
+    Array.isArray(w.edits)
   )
     throw Error('課程或活動資料格式錯誤');
   for (const [key, e] of Object.entries(w.edits) as [string, any][])
@@ -138,7 +152,7 @@ function validateBackupDocument(data: any): {
       throw Error('備註或配色格式錯誤');
   if (
     w.calendarCategories !== undefined &&
-    (!list(w.calendarCategories, 50) ||
+    (!list(w.calendarCategories) ||
       !w.calendarCategories.every(
         (c: any) =>
           c &&
@@ -156,7 +170,6 @@ function validateBackupDocument(data: any): {
     (!w.eventCalendarIds ||
       typeof w.eventCalendarIds !== 'object' ||
       Array.isArray(w.eventCalendarIds) ||
-      Object.keys(w.eventCalendarIds).length > 4000 ||
       !Object.entries(w.eventCalendarIds).every(
         ([id, category]) => string(id, 200) && string(category, 100),
       ))
@@ -178,12 +191,7 @@ function validateBackupDocument(data: any): {
     }
   };
   if (w.timetables !== undefined) {
-    if (
-      !w.timetables ||
-      typeof w.timetables !== 'object' ||
-      Array.isArray(w.timetables) ||
-      Object.keys(w.timetables).length > 100
-    )
+    if (!w.timetables || typeof w.timetables !== 'object' || Array.isArray(w.timetables))
       throw Error('歷史課表格式錯誤');
     for (const [term, table] of Object.entries(w.timetables) as [string, any][]) {
       if (!/^\d{3}-[1-4]$/.test(term) || table?.term?.id !== term) throw Error('歷史課表學期不符');

@@ -118,7 +118,7 @@ test('invalid stored data remains exportable without credentials; repaired v1 da
   assert.deepEqual(value, original);
 });
 
-test('valid stored workspaces are not rejected by the separate backup upload size limit', () => {
+test('valid stored workspaces can be exported and imported regardless of the former upload limit', () => {
   const value = emptyWorkspace();
   value.events = Array.from({ length: 300 }, (_, i) => ({
     id: String(i),
@@ -132,7 +132,7 @@ test('valid stored workspaces are not rejected by the separate backup upload siz
     sourceUrl: undefined,
   }));
   assert.equal(readWorkspaceRecord(value, 'local').events.length, 300);
-  assert.throws(() => parseBackup(backupJSON(value, null)), /5 MB/);
+  assert.equal(parseBackup(backupJSON(value, null)).workspace.events.length, 300);
 });
 
 test('semester event replacement does not replace saved selections during sync or reload', () => {

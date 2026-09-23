@@ -187,7 +187,7 @@ export async function handleRequest(
           cookies: await ais.jar.serialize(),
         });
         headers.set('Set-Cookie', created.cookie);
-        return json({ authenticated: true, expiresIn: 1800 });
+        return json({ authenticated: true, profileId: await hash(username), expiresIn: 1800 });
       }
       case '/api/v1/auth/logout': {
         const token = readToken(request);
@@ -289,6 +289,10 @@ export async function handleRequest(
     console.error(JSON.stringify({ event: 'api_error', requestId, route: url.pathname, code }));
     if (code === 'LOGIN_REJECTED')
       return error('LOGIN_REJECTED', '登入未成功，請確認帳密後重試', 401);
+    if (code === 'SERVICE_BUSY') {
+      headers.set('Retry-After', '5');
+      return error('SERVICE_BUSY', '服務忙碌中，請稍後重試。', 503, code);
+    }
     if (code === 'CAPTCHA_IMAGE_UNAVAILABLE')
       return error(
         'UPSTREAM_UNAVAILABLE',

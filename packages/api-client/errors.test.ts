@@ -3,6 +3,33 @@ import assert from 'node:assert/strict';
 import { createApiClient, ApiClientError } from './index.ts';
 import { errorMessage } from '../../src/lib/error-message.ts';
 
+test('authentication responses require boolean state and a usable authenticated identity', async () => {
+  for (const data of [
+    null,
+    {},
+    { authenticated: 'true' },
+    { authenticated: true },
+    { authenticated: true, profileId: 'local' },
+    { authenticated: true, profileId: {} },
+    { authenticated: false, profileId: 'account-a' },
+  ]) {
+    const client = createApiClient('', async () =>
+      Response.json({ data, requestId: 'auth-trace' }),
+    );
+    for (const call of [() => client.login('synthetic', 'synthetic'), () => client.session()])
+      await assert.rejects(
+        call(),
+        (error: unknown) =>
+          error instanceof ApiClientError &&
+          error.code === 'API_RESPONSE_INVALID' &&
+          error.requestId === 'auth-trace',
+      );
+  }
+  const client = createApiClient('', async () => Response.json({ data: { authenticated: false } }));
+  assert.deepEqual(await client.session(), { authenticated: false });
+  await assert.rejects(client.login('synthetic', 'synthetic'));
+});
+
 test('section DTO validation rejects invalid nested data and keeps request trace', async () => {
   for (const data of [
     { section: 'grades', gradeTerms: null },

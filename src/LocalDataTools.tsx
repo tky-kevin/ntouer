@@ -66,7 +66,6 @@ export function LocalDataTools({
               setBusy(true);
               setPending(undefined);
               try {
-                if (file.size > 5 * 1024 * 1024) throw Error('檔案超過 5 MB');
                 const backup = parseBackup(await file.text());
                 // Bind confirmation to the target record as it existed at preview time.
                 await readLocal(`workspace:${backup.workspace.owner}`);

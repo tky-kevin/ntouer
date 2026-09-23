@@ -19,7 +19,7 @@ async function verify(page) {
           loginHeld();
         });
       signed = true;
-      data = { authenticated: true };
+      data = { authenticated: true, profileId: 'qa-login' };
     } else if (path === 'auth/session')
       data = { authenticated: signed, profileId: signed ? 'qa-login' : undefined };
     else if (path.startsWith('sync?section=courses'))

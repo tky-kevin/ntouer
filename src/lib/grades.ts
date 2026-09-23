@@ -1,16 +1,12 @@
 import type { Grade } from '../../packages/contracts/index.ts';
+import { isGradeScore } from '../../packages/contracts/validation.ts';
 export { GPA_SOURCE } from '../../packages/contracts/index.ts';
 export const gradePoint = (score: number) =>
   score >= 80 ? 4 : score >= 70 ? 3 : score >= 60 ? 2 : score >= 50 ? 1 : 0;
+export const completedGrades = <T extends { score: number | null; credits: number }>(rows: T[]) =>
+  rows.filter((r) => isGradeScore(r.score) && Number.isFinite(r.credits) && r.credits > 0);
 export function analyzeGrades(rows: Grade[]) {
-  const completed = rows.filter(
-    (r) =>
-      r.score !== null &&
-      Number.isFinite(r.score) &&
-      r.score >= 0 &&
-      r.score <= 100 &&
-      r.credits > 0,
-  );
+  const completed = completedGrades(rows);
   const credits = completed.reduce((n, r) => n + r.credits, 0);
   const average = credits
     ? completed.reduce((n, r) => n + r.score! * r.credits, 0) / credits

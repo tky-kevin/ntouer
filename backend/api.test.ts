@@ -30,6 +30,47 @@ const env = {
   MONITOR: { get: async () => null, put: async () => {} },
 };
 
+test('successful login returns the identity of that credential submission for later session comparison', async (t) => {
+  const pages = [
+    { url: 'https://ais.ntou.edu.tw/DefaultQ.aspx', html: "location.href='Default.aspx';" },
+    {
+      url: 'https://ais.ntou.edu.tw/Default.aspx',
+      html: readFileSync('backend/fixtures/ntou-login.html', 'utf8'),
+    },
+    { url: 'https://ais.ntou.edu.tw/Default.aspx', html: '<script>doLogin();</script>' },
+    { url: 'https://ais.ntou.edu.tw/MainFrame.aspx', html: '<iframe src="menu.aspx"></iframe>' },
+  ];
+  t.mock.method(AisSession.prototype, 'page', async () => {
+    const page = pages.shift();
+    assert.ok(page);
+    return page;
+  });
+  t.mock.method(AisSession.prototype, 'request', async () => ({
+    url: 'https://ais.ntou.edu.tw/captcha',
+    bytes: new Uint8Array([1]),
+    type: 'image/png',
+  }));
+  const response = await handleRequest(
+    new Request('https://api.example/api/v1/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'synthetic', password: 'synthetic' }),
+    }),
+    {
+      ...env,
+      sessions: memorySessions(),
+      SESSION_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+      solveCaptcha: async () => 'AB12',
+      LOGIN_LIMITER: { limit: async () => ({ success: true }) },
+    },
+  );
+  assert.equal(response.status, 200);
+  const body = (await response.json()) as { data: { authenticated: boolean; profileId: string } };
+  assert.equal(body.data.authenticated, true);
+  assert.equal(body.data.profileId, await hash('SYNTHETIC'));
+  assert.ok(response.headers.get('Set-Cookie'));
+});
+
 for (const revoke of [false, true]) {
   test(`sync ${revoke ? 'rejects revocation at commit' : 'returns the authenticated identity'}`, async (t) => {
     const sessions = memorySessions();
@@ -428,4 +469,45 @@ test('sync lock collision is distinguished from login throttling', async () => {
   assert.equal(response.headers.get('Retry-After'), '5');
   const result = (await response.json()) as { error: { diagnosticCode: string } };
   assert.equal(result.error.diagnosticCode, 'SYNC_ALREADY_RUNNING');
+});
+
+test('OCR saturation is retryable busy service, not wrong credentials or automatic retry', async (t) => {
+  let calls = 0;
+  const fixture = readFileSync('backend/fixtures/ntou-login.html', 'utf8');
+  t.mock.method(AisSession.prototype, 'page', async (path: string, fields?: URLSearchParams) => {
+    assert.equal(fields, undefined, 'busy OCR must never submit credentials');
+    return {
+      url: 'https://ais.ntou.edu.tw' + path,
+      html: path === '/DefaultQ.aspx' ? "location.href='Default.aspx';" : fixture,
+    };
+  });
+  t.mock.method(AisSession.prototype, 'request', async () => ({
+    url: 'https://ais.ntou.edu.tw/captcha',
+    type: 'image/png',
+    bytes: new Uint8Array([1]),
+  }));
+  const response = await handleRequest(
+    new Request('https://api.example/api/v1/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'synthetic', password: 'synthetic' }),
+    }),
+    {
+      ...env,
+      DATA_SOURCE: 'ntou',
+      sessions: memorySessions(),
+      SESSION_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+      LOGIN_LIMITER: { limit: async () => ({ success: true }) },
+      solveCaptcha: async () => {
+        calls++;
+        throw new ProtocolError('SERVICE_BUSY');
+      },
+    },
+  );
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get('retry-after'), '5');
+  const result = (await response.json()) as { error: { code: string }; requestId: string };
+  assert.equal(result.error.code, 'SERVICE_BUSY');
+  assert.ok(result.requestId);
+  assert.equal(calls, 1);
 });

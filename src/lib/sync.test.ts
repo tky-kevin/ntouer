@@ -6,6 +6,7 @@ import { emptyWorkspace, type Workspace } from '../platform/workspace-model.ts';
 import { ApiClientError } from '../../packages/api-client/index.ts';
 import type { AcademicSnapshot } from '../../packages/contracts/index.ts';
 import { LocalDataConflictError } from '../platform/local-conflict.ts';
+import { WorkspaceWriteError } from '../platform/workspace-write.ts';
 
 test('a storage conflict stops sync without publishing or fetching the next section', async () => {
   const { ports, calls } = syncHarness();
@@ -19,6 +20,19 @@ test('a storage conflict stops sync without publishing or fetching the next sect
   assert.equal(ports.read().snapshot, before.snapshot);
   assert.equal(result.errors.length, 1);
   assert.ok(result.errors[0] instanceof LocalDataConflictError);
+});
+
+test('a workspace invariant rejection stops sync without publishing unsavable data', async () => {
+  const { ports, calls } = syncHarness();
+  const before = ports.read();
+  ports.save = async () => {
+    throw new WorkspaceWriteError('資料超限，未保存');
+  };
+  const result = await runSync(ports);
+  assert.deepEqual(calls, ['courses']);
+  assert.equal(ports.read().workspace, before.workspace);
+  assert.equal(ports.read().snapshot, before.snapshot);
+  assert.ok(result.errors[0] instanceof WorkspaceWriteError);
 });
 
 test('a completed save cannot publish into a superseding UI operation', async () => {

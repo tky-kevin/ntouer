@@ -38,7 +38,7 @@ async function verify(page) {
           429,
         );
       signed = true;
-      return respond(route, { data: { authenticated: true } });
+      return respond(route, { data: { authenticated: true, profileId: 'qa-session' } });
     }
     if (path.startsWith('sync?')) {
       if (mode === 'expire' && !expired) {
