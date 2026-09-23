@@ -28,7 +28,9 @@
     "test:browser": "npm run build && node scripts/test-browser.mjs",
     "start:node": "node --env-file=.env.node backend/runtime/node/main.ts --production",
     "test:node-deploy": "node scripts/verify-node-deployment.mjs",
-    "measure:node": "node scripts/measure-node-load.mjs"
+    "measure:node": "node scripts/measure-node-load.mjs",
+    "measure:node:sync": "node scripts/measure-node-sync.mjs",
+    "measure:node:container": "node scripts/measure-node-container.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",
