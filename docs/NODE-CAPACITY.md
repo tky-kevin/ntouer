@@ -20,12 +20,12 @@
 
 ## 已有容量控制
 
-- `NODE_LOGIN_IP_LIMIT`：每個 socket IP 每分鐘登入嘗試，預設 300，允許 1–6000。Caddy 後仍是共用代理額度，不信任 forwarded headers；每帳號固定每分鐘 5 次，計數持久化，不因重啟重置。額度是准入上限，不是成功吞吐保證。
-- `NODE_MAX_IN_FLIGHT`：預設 64，允許 1–256；收到 HTTP 請求後先限制進行中工作，超限在讀取 body／查校方前回 `503 SERVICE_BUSY`、`Retry-After: 5`、requestId／no-store。GET health 保持可查。這不是連線層防 DDoS，Caddy／主機連線與頻寬仍需目標環境驗收。
-- `OCR_WORKERS`：預設 2，允許 1–8，每個常駐模型一次只處理一張圖片；飽和立即明示 busy，不排隊保存帳密、不自動重送登入。單個 worker 仍有圖片／輸出限制、逾時、當機後重建。啟動需全部 ready，失敗關閉已開模型。
+- `NODE_LOGIN_IP_LIMIT`：每個 socket IP 每分鐘登入嘗試，預設 360，允許 1–6000。Caddy 後仍是共用代理額度，不信任 forwarded headers；每帳號固定每分鐘 5 次，計數持久化，不因重啟重置。額度是准入上限，不是成功吞吐保證。
+- `NODE_MAX_IN_FLIGHT`：預設 128，允許 1–256；收到 HTTP 請求後先限制進行中工作，超限在讀取 body／查校方前回 `503 SERVICE_BUSY`、`Retry-After: 5`、requestId／no-store。GET health 保持可查。本機 500 ms／頁合成慢上游在 64 額度下曾出現忙碌失敗，128 額度則通過 300 流程，見本輪量測紀錄。這不是連線層防 DDoS，Caddy／主機連線與頻寬仍需目標環境驗收。
+- `OCR_WORKERS`：預設 2，允許 1–8，每個常駐模型一次只處理一張圖片；飽和立即明示 busy，不排隊保存帳密、不自動重送登入。每個模型固定單執行緒、停用 ONNX spinning，由 pool 控制並行；單個 worker 仍有圖片／輸出限制、逾時、當機後重建。啟動需全部 ready，失敗關閉已開模型。
 - 同 session 鎖、30 分鐘硬到期、撤銷與 SQLite 原子交易不變；未新增儲存格式或 migration。API 仍為單程序，不開 PM2 cluster 或多 API 副本。
 
-目前 300/min 與兩個 OCR worker 只是可量測的起始設定。若平均每次 OCR 為 t 秒、每次登入平均 a 次辨識，理想 OCR 上限約為 `workers / (t × a)` 次登入／秒，還未扣除 CPU 競爭和尖峰。不能用這個公式代替實測；忙碌回應必須算進目標負載的失敗率，不能排除後宣稱成功。
+目前 360/min 為 300/min 工作負載保留 20% 時間抖動餘裕，與兩個 OCR worker 同為可量測的起始設定。若平均每次 OCR 為 t 秒、每次登入平均 a 次辨識，理想 OCR 上限約為 `workers / (t × a)` 次登入／秒，還未扣除 CPU 競爭和尖峰。不能用這個公式代替實測；忙碌回應必須算進目標負載的失敗率，不能排除後宣稱成功。
 
 ## 硬體尚未決定
 
@@ -40,3 +40,10 @@
 `npm run measure:node` 啟動自己的 loopback API 與 synthetic SQLite，預設 15 秒、5 次登入／秒，依序登入→查 session→登出；不接受遠端 target，禁止外部流量，不登入校方。`LOAD_SECONDS=1..300`、`LOAD_LOGINS_PER_SECOND=1..50` 可調整；超過目前額度預期會失敗，程序仍輸出報告並以非零退出。報告在 ignored `output/node-load-*/report.json`，包含輸入、成功／失敗、login HTTP 狀態、p50／p95、CPU／RSS／event-loop 與主機類別。目標主機上執行時須限制該輸出目錄權限。
 
 此基礎工具使用真實 HTTP／登入 parser／加解密／SQLite，但校方每頁 20 ms、OCR 25 ms 是合成延遲，未涵蓋 TLS／Caddy、真 OCR、完整同步或真實校方。因此它只排除基礎程式瓶頸；R-002 還需完整合成同步壓測、真實 OCR 的圖片集及目標機長跑結果。測得本機成功不可關閉全校容量驗收。
+
+
+完整流程使用 `npm run measure:node:sync`，可設 `LOAD_OCR=real` 及 `OCR_PYTHON` 載入本機固定版本模型；預設仍是 fake OCR，報告明示模式。真實 HTTP、session 加解密／鎖／SQLite、教務 parser、API client 驗證及 runSync 依序執行登入→身份檢查→課表／成績／校曆→兩個歷史課表→登出／撤銷確認。資料保存採記憶體 fake adapter，執行共用 workspace 驗證，不冒稱瀏覽器 IndexedDB 壓測。合成教務頁面延遲可由 `LOAD_SCHOOL_DELAY_MS=0..5000` 設定；`LOAD_SECONDS=1..86400`、每秒 `1..50` 流程，未完成／忙碌／限流均算失敗並以非零退出，不接受遠端 target。
+
+`npm run measure:node:container` 在此機 Docker 建立無網路、無公開 port 的一次性 Linux 容器與本機 volume，固定使用真 OCR。先依 NODE-DEPLOYMENT 建立 `ntouer-node-api:local`；預設限制 4 CPU／8 GiB，可用 `LOAD_CPUS`／`LOAD_MEMORY_GIB` 調整。只掛載 scripts／src／backend／packages 唯讀資料；SQLite 放 Linux volume，避免 Windows bind mount 的 fsync 影響。報告寫入 ignored `output/ntouer-load-*.json`，完成後清除本次容器與 volume，既有服務不重啟。報告包含各階段 p50／p95／p99、狀態／失敗碼、Node 與 Linux 子程序 RSS、容器 CPU、OCR 命中／忙碌次數；Node 本身 CPU 不含 Python，Linux cgroup CPU 才含整個容器。
+
+本機結果見 [2026-09-24 紀錄](NODE-LOAD-2026-09-24.md)。20 張合成圖片測量模型吞吐，不代表校方驗證碼準確率；不含 Caddy／TLS、校方實際延遲或目標硬體。目標機的 30 分鐘穩態、10 分鐘尖峰、24 小時觀察門檻仍保留。

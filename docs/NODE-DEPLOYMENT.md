@@ -67,7 +67,7 @@ UMask=0077
 WantedBy=multi-user.target
 ```
 
-部署前建立 `/opt/ntouer/data` 並授權專屬使用者；不要用 PM2 cluster、多個 systemd instances 或 `compose --scale api=...`。Node 不信任 forwarded headers。代理 IP 的 NODE_LOGIN_IP_LIMIT 預設 300 次／分鐘，帳號仍固定 5 次／分鐘；NODE_MAX_IN_FLIGHT 預設 64，OCR_WORKERS 預設 2。OCR 每個 worker 一次處理一張圖片，工作池或 HTTP 准入飽和回 503 SERVICE_BUSY／Retry-After: 5，不自動重送登入。調整前依 [容量門檻](NODE-CAPACITY.md) 在目標硬體驗收，不能把上限當作已證明的吞吐量。
+部署前建立 `/opt/ntouer/data` 並授權專屬使用者；不要用 PM2 cluster、多個 systemd instances 或 `compose --scale api=...`。Node 不信任 forwarded headers。代理 IP 的 NODE_LOGIN_IP_LIMIT 預設 360 次／分鐘，帳號仍固定 5 次／分鐘；NODE_MAX_IN_FLIGHT 預設 128，OCR_WORKERS 預設 2。OCR 每個 worker 一次處理一張圖片，工作池或 HTTP 准入飽和回 503 SERVICE_BUSY／Retry-After: 5，不自動重送登入。調整前依 [容量門檻](NODE-CAPACITY.md) 在目標硬體驗收，不能把上限當作已證明的吞吐量。
 
 ## 備份、升級、回復
 
