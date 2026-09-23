@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { request as httpRequest } from 'node:http';
 import { memorySessions, memoryLimiter, nodeRuntime } from './index.ts';
 import { createNodeServer } from './server.ts';
 import { createSession, getSession, deleteSession, hash } from '../../auth/session.ts';
@@ -99,6 +100,37 @@ test('Node HTTP serves shared API, rejects oversized input and ignores spoofed I
       (await fetch(base + '/api/v1/auth/login', { method: 'POST', body: 'x'.repeat(4097) })).status,
       413,
     );
+    const oversized = await fetch(base + '/api/v1/auth/login', {
+      method: 'POST',
+      body: 'x'.repeat(4097),
+    });
+    const failure = (await oversized.json()) as { requestId: string; error: { code: string } };
+    assert.equal(failure.error.code, 'INVALID_REQUEST');
+    assert.equal(failure.requestId, oversized.headers.get('x-request-id'));
+    for (const path of [
+      '//evil.example/api/v1/auth/logout',
+      '/\\evil.example/api/v1/auth/logout',
+      'http://evil.example/api/v1/demo',
+    ]) {
+      const result = await new Promise<{ status?: number; body: string; cache?: string }>(
+        (resolve, reject) => {
+          const req = httpRequest(base, { path }, (res) => {
+            let body = '';
+            res.on('data', (chunk) => {
+              body += chunk;
+            });
+            res.on('end', () =>
+              resolve({ status: res.statusCode, body, cache: res.headers['cache-control'] }),
+            );
+          });
+          req.on('error', reject);
+          req.end();
+        },
+      );
+      assert.equal(result.status, 400);
+      assert.equal(result.cache, 'no-store');
+      assert.ok(JSON.parse(result.body).requestId);
+    }
     runtime.solveCaptcha = undefined;
     assert.equal(
       (

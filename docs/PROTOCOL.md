@@ -2,7 +2,7 @@
 
 已參考 NTOU-Course-Watcher，實作後端自動登入、ASP.NET 表單與 Cookie、選單 callback、個人課表同步。僅使用登入與查詢；不執行加退選。
 
-登入先經 DefaultQ.aspx，再取得 Default.aspx 的新 hidden fields 與驗證碼。後端使用 Workers AI 辨識驗證碼，最多三次；未知登入錯誤立即停止。成功須確認 MainFrame，再讀取 MenuTree。所有網路請求限制官方 HTTPS origin、redirect 次數、回應大小與時間。
+登入先經 DefaultQ.aspx，再取得 Default.aspx 的新 hidden fields 與驗證碼。後端經 runtime 注入 OCR（Cloudflare 使用 Workers AI；Node 使用本機 ddddocr／ONNX），最多三次；未知登入錯誤立即停止。成功須確認 MainFrame，再讀取 MenuTree。所有網路請求限制官方 HTTPS origin、redirect 次數、回應大小與時間。
 
 課表經 TKE2240_01.aspx 查詢清單及週課表。成績經 GRD5010_01 的 RB_TYPE_3 查詢本人歷年紀錄，POST DETAIL 到 _02 後還必須以新 hidden fields 執行 __EVENTTARGET=ReQuery；初始頁外殼不能當作空成績。
 

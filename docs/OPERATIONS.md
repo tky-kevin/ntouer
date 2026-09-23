@@ -6,7 +6,7 @@
 
 - Node.js 24，`npm ci`；首次複製 `.dev.vars.example` 為 `.dev.vars`，不覆蓋已有值。授權 smoke 帳密只留本機，不上傳 production。
 - 分別執行 `npm run dev:api`、`npm run dev`；Vite proxy 連本機 API，`PUBLIC_WEB_ORIGIN=http://127.0.0.1:5173`。Workers AI 是遠端 binding，辨識會使用額度。
-- `npm run dev:full` 使用已建置 assets 及 service binding。Node 本機替代方案見 [RUNTIMES.md](RUNTIMES.md)。
+- `npm run dev:full` 使用已建置 assets 及 service binding。Node 單機自架使用 SQLite 與本機 OCR，操作見 [NODE-DEPLOYMENT.md](NODE-DEPLOYMENT.md)，責任與限制見 [RUNTIMES.md](RUNTIMES.md)。
 
 ## Cloudflare
 

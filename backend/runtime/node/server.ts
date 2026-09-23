@@ -1,6 +1,26 @@
-import { createServer } from 'node:http';
+import { createServer, type ServerResponse } from 'node:http';
 import type { Runtime } from '../ports.ts';
 import { handleRequest } from '../../api.ts';
+
+function reject(outgoing: ServerResponse, status: number) {
+  const requestId = crypto.randomUUID();
+  outgoing.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Request-Id': requestId,
+    Connection: 'close',
+  });
+  outgoing.end(
+    JSON.stringify({
+      error: {
+        code: status === 500 ? 'INTERNAL_ERROR' : 'INVALID_REQUEST',
+        message: status === 500 ? '服務暫時無法處理請求' : '請求格式或大小不符',
+      },
+      requestId,
+    }),
+  );
+}
 
 // No proxy header trust. The configured origin, never Host, defines CSRF same-origin.
 export function createNodeServer(runtime: Runtime, origin: string) {
@@ -16,13 +36,18 @@ export function createNodeServer(runtime: Runtime, origin: string) {
     throw new Error('Invalid API origin');
   const server = createServer(async (incoming, outgoing) => {
     try {
+      const path = incoming.url || '/';
+      if (!path.startsWith('/') || path.startsWith('//') || /[\\#\s]/.test(path)) {
+        reject(outgoing, 400);
+        incoming.resume();
+        return;
+      }
       const chunks: Buffer[] = [];
       let length = 0;
       for await (const chunk of incoming) {
         length += chunk.length;
         if (length > 4096) {
-          outgoing.writeHead(413, { 'Cache-Control': 'no-store' });
-          outgoing.end();
+          reject(outgoing, 413);
           incoming.resume();
           return;
         }
@@ -33,12 +58,6 @@ export function createNodeServer(runtime: Runtime, origin: string) {
         if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value);
       const method = incoming.method || 'GET';
       // Prefix prevents absolute-form URLs from overriding the trusted origin.
-      const path = incoming.url || '/';
-      if (!path.startsWith('/') || path.startsWith('//')) {
-        outgoing.writeHead(400);
-        outgoing.end();
-        return;
-      }
       const request = new Request(base.origin + path, {
         method,
         headers,
@@ -50,8 +69,8 @@ export function createNodeServer(runtime: Runtime, origin: string) {
       outgoing.writeHead(response.status, Object.fromEntries(response.headers));
       outgoing.end(Buffer.from(await response.arrayBuffer()));
     } catch {
-      if (!outgoing.headersSent) outgoing.writeHead(500, { 'Cache-Control': 'no-store' });
-      outgoing.end();
+      if (!outgoing.headersSent && !outgoing.destroyed) reject(outgoing, 500);
+      else outgoing.end();
     }
   });
   server.requestTimeout = 15000;

@@ -12,3 +12,4 @@ dist-staging/
 .wrangler/
 .playwright-cli/
 node_modules/
+.venv-ocr/
