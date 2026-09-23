@@ -1,6 +1,7 @@
 import { createServer, type ServerResponse } from 'node:http';
 import type { Runtime } from '../ports.ts';
 import { handleRequest } from '../../api.ts';
+import { NODE_DEFAULT_MAX_IN_FLIGHT } from './config.ts';
 
 function reject(outgoing: ServerResponse, status: number) {
   const requestId = crypto.randomUUID();
@@ -35,7 +36,7 @@ export function createNodeServer(
   origin: string,
   options: { maxInFlight?: number } = {},
 ) {
-  const maximum = options.maxInFlight ?? 64;
+  const maximum = options.maxInFlight ?? NODE_DEFAULT_MAX_IN_FLIGHT;
   if (!Number.isInteger(maximum) || maximum < 1 || maximum > 256)
     throw Error('INVALID_NODE_MAX_IN_FLIGHT');
   let inFlight = 0;

@@ -47,7 +47,7 @@ test('development is private and incomplete login remains explicitly unconfigure
   assert.equal(result.scheduler, false);
   assert.equal(result.ocrWorkers, 2);
   assert.equal(result.loginIpLimit, 360);
-  assert.equal(result.maxInFlight, 64);
+  assert.equal(result.maxInFlight, 128);
   assert.equal(result.runtime.DATA_SOURCE, 'ntou');
 });
 test('monitor config accepts only official HTTPS origins and nonempty markers', () => {

@@ -1,4 +1,5 @@
 import { isIP } from 'node:net';
+export const NODE_DEFAULT_MAX_IN_FLIGHT = 128;
 
 function origin(value: string, name: string) {
   try {
@@ -87,7 +88,7 @@ export function nodeConfig(env: NodeJS.ProcessEnv) {
     python,
     ocrWorkers: bounded('OCR_WORKERS', 2, 8),
     loginIpLimit: bounded('NODE_LOGIN_IP_LIMIT', 360, 6000),
-    maxInFlight: bounded('NODE_MAX_IN_FLIGHT', 64, 256),
+    maxInFlight: bounded('NODE_MAX_IN_FLIGHT', NODE_DEFAULT_MAX_IN_FLIGHT, 256),
     scheduler,
     runtime: {
       DATA_SOURCE: source,
