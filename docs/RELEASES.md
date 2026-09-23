@@ -1,5 +1,15 @@
 # 環境與正式發布
 
+## 目前主線：Node 自架
+
+2026-09-24 使用者決定轉向單台 server 的 Node 自架，Cloudflare 專屬容量、配額、Cron 與發布驗收暫緩，恢復該部署目標前重新取證。既有 Cloudflare 服務不在此決策中自動停用或刪除；共用程式仍保留其回歸。Node 的部署／回復見 [NODE-DEPLOYMENT](NODE-DEPLOYMENT.md)，全校量能門檻見 [NODE-CAPACITY](NODE-CAPACITY.md)。
+
+Node 候選須記錄精確 commit、API／Web 映像 digest、目標硬體、環境設定名稱（不含 secrets）、全部必要 CI、Node 容器／負載／實機／授權唯讀驗收及上一版映像／資料備份與復原演練。域名、主機及候選未定，尚不能發布。現有 `release:prepare` 僅適用下方 Cloudflare 流程，不作 Node 核准工具；Node 自動化取證仍列品質待辦。正式部署仍須使用者對候選確認。
+
+通用 `npm run deploy` 已移除；Cloudflare 測試版保留明確的 `deploy:cloudflare`／`deploy:staging` 指令。下面內容保留給 Cloudflare 恢復時使用，不阻擋目前 Node 的開發驗收。
+
+## 暫緩的 Cloudflare 環境
+
 | 環境 | Web | API | 發布方式 |
 | --- | --- | --- | --- |
 | 測試版 | https://staging.ntouer.workers.dev | https://api-staging.ntouer.workers.dev | npm run deploy:staging，可直接迭代 |
@@ -13,9 +23,11 @@
 
 功能分支 → PR → 必要 check 成功 → squash 合併 main。main 要求最新分支、對話解決、線性歷史，禁止 force push／刪除並包含管理員。單人維護的 reviewer 數為 0，不代表正式發布已取得核准。GitHub v* tag ruleset 禁止改寫／刪除已建立 tag，無 bypass actor。
 
-CI 只驗證，不持有部署 token、不在 main push 或 tag 時發布正式版。npm run deploy 只部署測試版。未提交版本標記 -dirty，不能成為正式候選。正式候選必須是乾淨的 origin/main commit、GitHub check 成功、測試 Web/API 相同 SHA。
+CI 只驗證，不持有部署 token、不在 main push 或 tag 時發布正式版。npm run deploy:cloudflare 只部署測試版。未提交版本標記 -dirty，不能成為正式候選。正式候選必須是乾淨的 origin/main commit、GitHub check 成功、測試 Web/API 相同 SHA。
 
 npm run release:prepare 只讀取檢查結果並產生 artifacts/release-plan.json，不部署、遷移或建立 tag。核准綁定精確 SHA、遷移及回復方案；內容改變要重新確認。核准發布後建立唯一 vX.Y.Z tag，不搬移或重用。
+
+工具要求候選精確 SHA 的 GitHub Actions `check` 與 `node-selfhost` 都為 completed／success，會讀取分頁結果；缺失、等待、失敗或其他 SHA 不通過。測試版 API／Web／監測證據須為成功 HTTP JSON 回應；監測必須明確回傳 `stale: false`、`incident: false`、healthy protocol 與 cloudflare-cron trigger。取證逾時、缺欄位或格式錯誤均列 blocker。必需工作清單與 CI job 名稱有回歸核對，新增 CI job 時須同步評估發布門檻。
 
 ## 已發布資料版本
 

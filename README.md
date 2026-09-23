@@ -8,12 +8,11 @@
 
 ```sh
 npm ci
-# 首次複製 .dev.vars.example 為 .dev.vars，不覆蓋已有值
-npm run dev:api # 終端一
+npm run dev:node # 終端一；Node API，預設不啟用真實登入
 npm run dev     # 終端二；http://127.0.0.1:5173
 ```
 
-Workers AI binding 會使用遠端額度；真實帳號驗證須另有授權。Node 可使用 SQLite 與本機 ddddocr／ONNX 完成單機自架，不需雲端 OCR。Docker Compose、HTTPS、本機啟動及備份回復見 [Node 部署指南](docs/NODE-DEPLOYMENT.md)，責任與限制見 [RUNTIMES.md](docs/RUNTIMES.md)。
+主部署是 Node、SQLite 與本機 ddddocr／ONNX 的單機自架，不需雲端 OCR。真實登入需另設定 Node 環境及授權帳號；不會自動讀取 .dev.vars。Docker Compose、HTTPS、本機啟動及備份回復見 [Node 部署指南](docs/NODE-DEPLOYMENT.md)，容量與客戶端計畫見 [NODE-CAPACITY](docs/NODE-CAPACITY.md)、[CLIENTS](docs/CLIENTS.md)。Cloudflare adapter 保留但部署驗收暫緩；明確使用 `dev:api` 才會啟用 Workers 開發，Workers AI 會使用遠端額度。
 
 ```sh
 npm run format       # 手寫 TS／TSX／JS／CSS 格式化
@@ -36,7 +35,7 @@ npm run test:browser -- date-term # 只執行名稱符合的情境
 
 教務登入與查詢由後端執行，示範資料使用獨立 API。教務快照、自訂課程與活動保存於 IndexedDB，登出／到期後仍可查看本機內容；遠端更新須登入。JSON 備份不含帳密、Cookie 或 token，完整契約見 [LOCAL-DATA.md](docs/LOCAL-DATA.md)。
 
-`npm run deploy` 只部署測試版 API → Web。正式發布須完成品質與候選驗證，再取得使用者對精確 commit 的核准；合併 main 不代表發布許可。環境網址、遷移與回復統一見 [RELEASES.md](docs/RELEASES.md)。
+Node 部署使用 [Compose 程序](docs/NODE-DEPLOYMENT.md)，沒有預設 `npm run deploy`，避免誤部署到 Cloudflare。舊流程改由明確的 `npm run deploy:cloudflare`（仍只部署測試版）啟動；目前不執行。正式發布須完成品質與候選驗證，再取得使用者對精確 commit 的核准；合併 main 不代表發布許可。環境網址、遷移與回復統一見 [RELEASES.md](docs/RELEASES.md)。
 
 ## 開發文件
 

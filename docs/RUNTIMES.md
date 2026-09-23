@@ -1,6 +1,6 @@
 # Runtime 範圍
 
-Cloudflare 是目前正式部署實作；共用 API、教務協定、session 加密及監測邏輯不依賴 Cloudflare SDK。保留標準 Request／Response，不新增 DI 容器、通用資料庫框架或部署框架。
+Node 自架是目前主部署目標，Cloudflare adapter 保留且專屬部署驗收暫緩；共用 API、教務協定、session 加密及監測邏輯不依賴 Cloudflare SDK。保留標準 Request／Response，不新增 DI 容器、通用資料庫框架或部署框架。
 
 - `backend/runtime/ports.ts`：SessionStore、CaptchaSolver 注入及 Runtime 組合。
 - `backend/runtime/cloudflare/`：D1、Workers AI adapter；既有 KV 與限流 binding 符合小型介面，直接注入。
@@ -16,13 +16,13 @@ Node.js 24（至少 24.11.0），`npm run dev:node` 綁定 127.0.0.1:8787，預�
 
 SQLite 的 `user_version=1` 是 Node 首版格式，與 D1 migration 分開管理。啟動 transaction 建立 schema，未知較新版本拒絕，不清空或重建資料。`replaceAccount` 在同一 transaction 撤銷舊 session 與新增密文；限流計數與監測狀態也持久化。到期 session 每分鐘清理，不依賴監測開關；30 分鐘授權期限仍在每次操作核對。WAL／FULL synchronous、五秒 busy timeout，只支援本機磁碟。
 
-OCR 使用固定版本 ddddocr、CPU ONNX Runtime 與隨套件安裝的模型；正常啟動先完成模型載入，再開 HTTP port。常駐 Python 子程序經私有 stdin/stdout 接收驗證碼圖片；不開 OCR HTTP endpoint，不傳遞帳密、Cookie 或應用 secrets，不輸出 Python 診斷／辨識內容。圖片最多 256 KiB、2048px 邊長與 1M pixels，輸出最多 256 bytes，每階段 20 秒逾時。一個辨識工作執行時，其他工作明確失敗，不排隊保存帳密；當機／逾時拒絕當次請求，下一次可重建程序。辨識結果仍由共用登入流程驗證並正常提交給校方，最多三輪。
+OCR 使用固定版本 ddddocr、CPU ONNX Runtime 與隨套件安裝的模型；正常啟動先完成模型載入，再開 HTTP port。常駐 Python 子程序經私有 stdin/stdout 接收驗證碼圖片；不開 OCR HTTP endpoint，不傳遞帳密、Cookie 或應用 secrets，不輸出 Python 診斷／辨識內容。圖片最多 256 KiB、2048px 邊長與 1M pixels，輸出最多 256 bytes，每階段 20 秒逾時。OCR_WORKERS 預設兩個常駐模型、最多八個，每個模型同時只辨識一張圖片；工作池飽和回 SERVICE_BUSY，不排隊保存帳密；當機／逾時拒絕當次請求，下一次可重建程序。辨識結果仍由共用登入流程驗證並正常提交給校方，最多三輪。
 
 設定 ENABLE_SCHEDULER=true 後，啟動即探測公開入口，之後每十五分鐘執行，不重疊。設定錯誤拒絕啟動；Discord 未設定時狀態明確標記，不能宣稱已通知。關機停止接收請求與新排程、等待進行中工作，再關閉 OCR 與 SQLite；100 秒期限後強制結束，Compose 給 110 秒退出期。
 
 ## 支援邊界
 
-部署限定單機單 API 程序；不支援多副本／NFS、叢集 scheduler 或代理 header 信任。經單一 Caddy 代理的所有使用者共用該 socket IP 的每分鐘五次登入上限，帳號另有限流；此為保守設計，不能透過傳入 header 繞過。這個容量限制須納入自架驗收，不宣稱可供大型校園流量。Secure Cookie 不降級，瀏覽器使用 HTTPS 同源入口。
+部署限定單機單 API 程序；不支援多副本／NFS、叢集 scheduler 或代理 header 信任。經單一 Caddy 代理的使用者共用該 socket IP 的 NODE_LOGIN_IP_LIMIT（預設每分鐘 300 次），每帳號仍限每分鐘五次；不能透過傳入 header 繞過。NODE_MAX_IN_FLIGHT（預設 64）限制 HTTP 進行中工作，超限回 503 SERVICE_BUSY／Retry-After，health 仍可查。設定只是准入上限，全校使用仍須依 NODE-CAPACITY.md 在目標機驗收。Secure Cookie 不降級，瀏覽器使用 HTTPS 同源入口。
 
 Caddy 只服務建置好的 PWA 及轉送 API，沒有教務邏輯；Node API 不服務工作目錄或資料庫。`/health` 僅代表 API 存活；`/status` 區分監測未設定、失敗與過期。Node 不會將未登入、未抓到的資料改成 demo；production 禁止 DATA_SOURCE=demo，獨立 demo endpoint 保留。
 

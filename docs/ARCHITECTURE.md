@@ -8,8 +8,10 @@
 flowchart LR
   UI[React PWA] --> Client[HTTP client / DTO]
   UI --> Platform[本機資料 / 平台能力]
-  Client --> Gateway[Web Worker gateway]
-  Gateway -->|Service binding| API[API]
+  Client --> Proxy[Caddy HTTPS / 主部署]
+  Proxy --> API[API]
+  Client -. Cloudflare 暫緩 .-> Gateway[Web Worker gateway]
+  Gateway -->|Service binding| API
   API --> Adapter[教務 adapter]
   Adapter --> NTOU[校方系統]
   Runtime[Cloudflare / Node runtime] --> API
@@ -36,7 +38,7 @@ flowchart LR
 ## 同步與 session
 
 - `Bootstrap` 是 UI 教務同步的唯一操作入口，負責登入、畫面狀態與依賴接線；`sync-run.ts` 負責一次同步的順序、帳號核對、錯誤停止與保存，API／儲存可注入。頁面切換、學期切換與重新整理不自行同步。使用者要求同步或完成登入後，先處理主要資料，再循序取得已知歷史學期。
-- `login-run.ts` 負責一次登入、session 身份確認、工作區接管、帳密保存選擇及交接一次同步；API、儲存、vault 與畫面發布均由呼叫端注入。`guest-workspace.ts` 只定義訪客合併規則。工作區與 active-owner 同一 transaction 提交後才發布至畫面；`Bootstrap` 保有操作互斥／世代及 React 狀態，同步交接後由該次 `refresh` 管理忙碌狀態。裝置解鎖留在使用者操作入口，不於啟動時自動觸發。
+- `login-run.ts` 負責一次登入、核對本次登入回應與後續 session 的身份相同、工作區接管、帳密保存選擇及交接一次同步；API、儲存、vault 與畫面發布均由呼叫端注入。`guest-workspace.ts` 只定義訪客合併規則。工作區與 active-owner 同一 transaction 提交後才發布至畫面；`Bootstrap` 保有操作互斥／世代及 React 狀態，同步交接後由該次 `refresh` 管理忙碌狀態。裝置解鎖留在使用者操作入口，不於啟動時自動觸發。
 - 一次同步固定工作區 owner；課程、成績與歷史課表回應必須具有相同 `profileId`，缺失或不符即停止，不自動採用另一帳號或重登。舊工作不得發布到新工作區；同步只寫該工作區，不修改 `active-owner`。同分頁同步／登入未結束前，保存自訂內容或匯入須等待；表單仍保留。
 - 切頁只調整未開始項目的順序。每學期成功即保存；失敗保留既有資料。401 停止受保護查詢，一次使用者操作至多用已保存帳密重登一次；429 停止剩餘項目，不放寬後端限流。錯誤集中呈現並保留各 requestId。
 - 同一 api-client 的教務請求共用序列。排隊工作可取消；已送出的請求須等底層回應完成才釋放序列，UI 可立即停止等待。前一筆失敗停止已排隊工作，後續明確操作可重新嘗試；公開校曆不占此序列。
@@ -49,7 +51,7 @@ flowchart LR
 ## 本機資料與呈現
 
 - `App` 組合頁面、對話框與導覽；各 View 負責其呈現與頁面狀態。`preferences.ts` 定義 v1 偏好解析、倒數選擇與可注入的儲存操作，`use-preferences.tsx` 擁有已套用的偏好及保存結果，`use-theme.tsx` 單獨管理主題 DOM 效果。編輯器擁有未儲存草稿，取消不改偏好；設定／刪除對話框擁有確認與進度，不操作儲存實作。
-- `workspace-model.ts` 管理純模型與備份驗證，`local-store.ts` 管理 IndexedDB transaction、版本衝突及世代，`local-db.ts` 組合頁面實例與清除偏好／登出待辦。教務快照與使用者覆寫分開。更新、登出或到期不刪除本機內容，遠端更新仍要求登入。
+- `workspace-model.ts` 管理純模型、集合上限及讀取／備份驗證；`workspace-write.ts` 在編輯、登入合併與同步提交前使用同一驗證器，並核對紀錄 key 與 owner。`local-store.ts` 只管理 IndexedDB transaction、版本衝突及世代；`local-db.ts` 組合驗證寫入邊界與頁面實例。工作區驗證失敗時不提交任何一筆紀錄、不發布同步結果，編輯器保留草稿；通過後仍以原有單一交易保存。教務快照與使用者覆寫分開。更新、登出或到期不刪除本機內容，遠端更新仍要求登入。
 - `import-backup.ts` 協調匯入設定、工作區提交及失敗復原；UI 保留預覽並管理忙碌狀態。匯入的工作區提交沿用同步互斥與版本核對，成功後重新載入，由新文件接手畫面與偏好，避免舊畫面的副作用覆蓋匯入值；一般編輯仍立即發布至畫面。
 - 跨分頁寫入須原子核對讀取版本，清空後舊世代不能保存；衝突停止同步且不發布衝突結果，保留編輯表單。單純容量不足仍允許呈現已取得的遠端資料並告知未保存。v1→v2 升級與回復限制見 [LOCAL-DATA.md](LOCAL-DATA.md)。
 - 帳密 vault 注入儲存與裝置能力；WebAuthn／IndexedDB 留在平台邊界。裝置驗證取消不降級保存，備份不含憑證；細節與版本相容性見 [LOCAL-DATA.md](LOCAL-DATA.md)。
@@ -64,6 +66,8 @@ flowchart LR
 ## 部署與平台能力
 
 第一版為 PWA，可使用 Cloudflare 或單機 Node 自架。Node runtime 擁有 SQLite session／監測／限流狀態及本機 OCR 程序；Caddy 擁有 TLS、靜態 PWA 與同源 API 轉送。共用核心使用標準 Request／Response，平台 adapter 注入 session、OCR、狀態儲存與限流；不複製登入／解析／監測規則。能力、單程序限制與部署驗收見 [RUNTIMES.md](RUNTIMES.md)。
+
+目前主部署為單台 server 的 Node，Cloudflare 專屬交付暫緩。Node HTTP 入口擁有進行中請求准入，SQLite limiter 分別維持 socket IP 與帳號預算，OCR pool 擁有固定數目的常駐 worker；共用 API 只接收 solver 介面及標準錯誤，不知道程序池。超限不排隊保存帳密，回傳明確 busy；預設值與全校量能驗收見 [NODE-CAPACITY](NODE-CAPACITY.md)。原生客戶端的交付與仍缺的平台接線見 [CLIENTS](CLIENTS.md)。
 
 SW 僅快取公開程式殼與字體，不快取 API 或個資。新版本下載後啟用，下次開啟／重整載入，不強制重載操作中的頁面。IndexedDB 支援已保存資料離線讀取；首次開啟仍需連線。
 

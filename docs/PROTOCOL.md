@@ -28,6 +28,12 @@
 
 成功 `{data, requestId}`；失敗 `{error: {code, message}, requestId}`。API 全部 no-store。瀏覽器使用 credentials include。登入有來源、JSON、大小與 IP／帳號限流檢查。
 
+Node 的 HTTP 工作或本機 OCR 飽和時，回 `503 SERVICE_BUSY` 與 `Retry-After: 5`，保留 requestId／no-store；這不代表帳密錯誤，也不能自動重送登入。IP／帳號嘗試額度耗盡仍是 `429 RATE_LIMITED`，與正在處理工作的容量上限分開。Node 預算見 [NODE-CAPACITY](NODE-CAPACITY.md)，Cloudflare adapter 的額度未變。
+
+成功登入的 data 包含 `authenticated: true`、`profileId`（本次驗證帳號的 SHA-256）及 `expiresIn`。Client 驗證登入／session 回應；登入接管必須先核對本次登入與後續 session 的 profileId 相同，才讀取目標工作區、合併訪客內容、保存帳密及同步。身份缺失或不符即停止，不把跨分頁切換後的帳號當成本次登入。此為 API v1 新增欄位，API 先於 Web 更新；新版 Web 對缺少登入身份的舊 API 回應會拒絕接管。
+
+正式與暫存成績的數值都須為 0–100 的有限數字；未公布可用 null 並保留狀態文字。此規則由 contracts 共用於 HTTP client、本機工作區及備份驗證。概況與分析共用有效正式成績選擇，只以正學分且有效的正式分數計算平均；暫存分數不計入。
+
 HTTP client 在回應交給同步協調前驗證 DTO：courses 必須有 term／courses、grades 必須有 gradeTerms、calendar 必須有 term／calendarEvents，指定學期需吻合請求；存在的可選欄位也必須符合巢狀格式。舊回應省略可選 metadata 可讀，錯誤回應以 API_RESPONSE_INVALID 與原 requestId 拒絕，不保存或發布。同步採用各 section 的欄位白名單，成績回應不能覆寫課表或參考日期。
 
 成績 no_records_returned／unavailable（以及未提供狀態的空集合）不證明歷史資料應刪除：保留最後已知 gradeTerms，保存本次未取得狀態並提示。首次無資料則保持空白狀態；正常 available 回應完整取代集合，可反映校方更正，不以舊資料聯集掩蓋修正。

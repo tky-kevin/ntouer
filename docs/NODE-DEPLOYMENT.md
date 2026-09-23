@@ -67,7 +67,7 @@ UMask=0077
 WantedBy=multi-user.target
 ```
 
-部署前建立 `/opt/ntouer/data` 並授權專屬使用者；不要用 PM2 cluster、多個 systemd instances 或 `compose --scale api=...`。Node 不信任 forwarded headers，所以反向代理後每分鐘五次登入上限由代理 IP 共用，應依實際人數驗收；OCR 同時只處理一張圖片，忙碌／逾時回報失敗並由使用者重試。
+部署前建立 `/opt/ntouer/data` 並授權專屬使用者；不要用 PM2 cluster、多個 systemd instances 或 `compose --scale api=...`。Node 不信任 forwarded headers。代理 IP 的 NODE_LOGIN_IP_LIMIT 預設 300 次／分鐘，帳號仍固定 5 次／分鐘；NODE_MAX_IN_FLIGHT 預設 64，OCR_WORKERS 預設 2。OCR 每個 worker 一次處理一張圖片，工作池或 HTTP 准入飽和回 503 SERVICE_BUSY／Retry-After: 5，不自動重送登入。調整前依 [容量門檻](NODE-CAPACITY.md) 在目標硬體驗收，不能把上限當作已證明的吞吐量。
 
 ## 備份、升級、回復
 
@@ -80,7 +80,7 @@ docker compose --env-file deploy/node/.env -f deploy/node/compose.yaml exec api 
   node backend/runtime/node/backup.ts backup /app/data/ntouer.sqlite /app/data/backup-2026-09-22.sqlite
 ```
 
-備份另存到受保護的離機位置，記錄映像 digest、commit 與 key 的秘密管理版本，不在紀錄中寫 key。定期刪除過期備份須按部署者的保留政策；本工具不擅自刪資料。升級先備份、記錄上一組 API／Web 映像，再建置並依 API → Web 更新。schema v1 啟動可重複執行，未知較新版本拒絕啟動；後續格式變更必須加遷移與舊版回歸。Node 首版沒有既存持久化格式需要搬移，D1 與瀏覽器資料格式未變。
+備份另存到受保護的離機位置，記錄映像 digest、commit 與 key 的秘密管理版本，不在紀錄中寫 key。定期刪除過期備份須按部署者的保留政策；本工具不擅自刪資料。升級先備份、記錄上一組 API／Web 映像，再建置並依 API → Web 更新。schema v1 啟動可重複執行，未知較新版本拒絕啟動；正式發布後的格式變更須加遷移與舊版回歸；未公開測試格式不要求逐次 migration。Node 首版沒有既存持久化格式需要搬移，D1 與瀏覽器資料格式未變。
 
 資料回復先停止 API。使用 `prepare-restore` 從備份產生**新的**資料庫，再將停機中的 database 路徑指向新檔（容器可切換 `/app/data` 中新檔的 NODE_DATABASE_PATH）。不要直接覆蓋仍運行的 database 或手動拼接 WAL：
 

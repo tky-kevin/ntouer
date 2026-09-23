@@ -1,6 +1,6 @@
 # 海大人 NTOUer：第一版範圍與驗收
 
-讓國立臺灣海洋大學學生在同一處讀取課表、成績、校曆及管理本機內容。第一版為 Cloudflare PWA，後續 Android／iOS 以 Capacitor 共用 UI；不更改校方選課或資料。
+讓國立臺灣海洋大學學生在同一處讀取課表、成績、校曆及管理本機內容。主部署改為單台 Linux server 的 Node 自架，以全校學生可穩定使用為容量目標，伺服器規格尚未決定。支援 iOS／Android PWA，並以 Capacitor 共用 UI 交付 Android／iOS App；先完成 PWA 與後端驗收，再依序交付兩個 App，不更改校方選課或資料。Cloudflare 專屬驗收暫緩；容量與客戶端門檻見 [NODE-CAPACITY](docs/NODE-CAPACITY.md)、[CLIENTS](docs/CLIENTS.md)。
 
 下表是候選驗收要求，不是已通過清單。每項結果記錄候選 SHA、環境與證據；未驗證列入 [QUALITY.md](docs/QUALITY.md)，發布依 [RELEASES.md](docs/RELEASES.md)。
 
