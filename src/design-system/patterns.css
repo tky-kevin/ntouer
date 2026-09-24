@@ -292,7 +292,6 @@
   min-height: var(--control-height);
   height: var(--control-height);
   width: var(--control-height);
-  border-left: var(--border-fine) solid var(--line);
 }
 .nav-settings[aria-busy='true'] {
   color: var(--accent-text);
