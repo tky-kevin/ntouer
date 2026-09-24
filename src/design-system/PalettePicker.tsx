@@ -1,6 +1,7 @@
 import { useId, useState, type CSSProperties } from 'react';
 import { Check } from 'lucide-react';
 import { Panel } from './Surfaces';
+import { ColorInput } from './ColorInput';
 import { customTokens, isHex, themes, type Theme, type CustomPalette } from './palette';
 
 export function PalettePicker({
@@ -76,8 +77,7 @@ export function PalettePicker({
               <div key={key} className="field">
                 <label htmlFor={`${fieldId}-${key}`}>{label}</label>
                 <div className="color-control">
-                  <input
-                    type="color"
+                  <ColorInput
                     aria-label={`選擇${label}`}
                     value={isHex(draft[key]) ? draft[key] : custom[key]}
                     onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}

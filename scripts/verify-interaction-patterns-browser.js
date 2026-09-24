@@ -50,10 +50,34 @@ async function verify(page) {
     )
       throw Error('Segment choice is not exposed');
     const chip = page.getByRole('checkbox', { name: '個人活動示例' });
+    const selectionBounds = () =>
+      page.getByRole('group', { name: '檢視示例' }).evaluate((el) => {
+        const parent = el.parentElement.getBoundingClientRect();
+        return Array.from(el.querySelectorAll('button'), (button) => {
+          const box = button.getBoundingClientRect();
+          return { top: box.top - parent.top, height: box.height };
+        });
+      });
+    await page.evaluate(() => document.fonts.ready);
+    const checkedBounds = await selectionBounds();
     await chip.uncheck();
+    const uncheckedBounds = await selectionBounds();
+    if (JSON.stringify(checkedBounds) !== JSON.stringify(uncheckedBounds))
+      throw Error('Filter selection shifts neighboring segment controls');
     await chip.focus();
     await page.keyboard.press('Space');
     if (!(await chip.isChecked())) throw Error('Filter is not operable from the keyboard');
+    await page
+      .getByRole('group', { name: '檢視示例' })
+      .locator('..')
+      .screenshot({ path: `output/playwright/selection-controls-${width}.png` });
+    const colorTarget = await page.getByLabel('課程顏色示例', { exact: true }).boundingBox();
+    if (colorTarget.width !== 64 || colorTarget.height !== 44)
+      throw Error('Color picker target changes size in a column layout');
+    await page
+      .locator('.field')
+      .filter({ has: page.getByLabel('課程顏色示例', { exact: true }) })
+      .screenshot({ path: `output/playwright/color-input-${width}.png` });
     await page.getByText('表單與錯誤提示', { exact: true }).click();
     await page.getByRole('button', { name: '檢查示例', exact: true }).click();
     const field = page.getByRole('textbox', { name: '活動名稱示例' });

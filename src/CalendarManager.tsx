@@ -1,5 +1,6 @@
 import { SignalProgress } from './design-system/Surfaces';
 import { CourseColor } from './design-system/CourseColor';
+import { ColorInput } from './design-system/ColorInput';
 import { useState } from 'react';
 import { calendars, defaultCalendars } from './lib/calendar-categories';
 import type { Workspace } from './platform/workspace-model';
@@ -59,9 +60,8 @@ export function CalendarManager({
                 }
               />
             ) : (
-              <input
+              <ColorInput
                 aria-label={`${c.name}顏色`}
-                type="color"
                 value={c.color}
                 onChange={(e) =>
                   setDraft((v) =>
