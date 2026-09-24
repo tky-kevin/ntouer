@@ -8,6 +8,7 @@ import {
   emptyWorkspace,
   parseBackup,
   visibleSnapshot,
+  validateWorkspace,
 } from './workspace-model.ts';
 const snapshot: AcademicSnapshot = {
   source: 'ntou',
@@ -34,6 +35,68 @@ const snapshot: AcademicSnapshot = {
   sessionExpiresAt: '2026-09-15T01:00:00Z',
 };
 const make = () => ({ ...emptyWorkspace('account-a'), snapshot });
+test('oversized collections are rejected by both reads and backup imports', () => {
+  const w = emptyWorkspace();
+  w.events = Array.from({ length: 2001 }, (_, i) => ({
+    id: `old-${i}`,
+    title: 'Synthetic',
+    date: '2026-09-24',
+    start: '',
+    end: '',
+    room: '',
+    description: '',
+    category: '個人' as const,
+  }));
+  w.calendarCategories = Array.from({ length: 60 }, (_, i) => ({
+    id: `category-${i}`,
+    name: `分類 ${i}`,
+    color: '#123456',
+  }));
+  assert.throws(() => validateWorkspace(w), /上限/);
+  assert.throws(() => parseBackup(backupJSON(w, null)), /上限/);
+});
+
+test('large valid v1 backup preserves multibyte data beyond the old fixed file limit', () => {
+  const w = emptyWorkspace();
+  w.events = Array.from({ length: 2000 }, (_, i) => ({
+    id: `event-${i}`,
+    title: '活動',
+    date: '2026-09-24',
+    start: '',
+    end: '',
+    room: '',
+    description: '學'.repeat(2000),
+    category: '個人' as const,
+  }));
+  w.courses = Array.from({ length: 500 }, (_, i) => ({
+    ...snapshot.courses[0],
+    id: `115-1:course-${i}`,
+    note: '筆'.repeat(2000),
+  }));
+  const text = backupJSON(w, null);
+  assert.ok(text.length > 5 * 1024 * 1024);
+  assert.ok(new TextEncoder().encode(text).length > 5 * 1024 * 1024);
+  const restored = parseBackup(text).workspace;
+  assert.deepEqual(restored.events, w.events);
+  assert.deepEqual(restored.courses, w.courses);
+});
+test('backup rejects out-of-range official and temporary scores without normalizing them', () => {
+  for (const field of ['score', 'temporaryScore']) {
+    for (const score of [-1, 100.01, 150]) {
+      const backup = JSON.parse(backupJSON(make(), null));
+      backup.workspace.snapshot.gradeTerms['114-1'][0][field] = score;
+      assert.throws(() => parseBackup(JSON.stringify(backup)), `${field}=${score}`);
+    }
+  }
+  for (const score of [0, 100, null]) {
+    const backup = JSON.parse(backupJSON(make(), null));
+    Object.assign(backup.workspace.snapshot.gradeTerms['114-1'][0], {
+      score,
+      temporaryScore: score,
+    });
+    assert.doesNotThrow(() => parseBackup(JSON.stringify(backup)));
+  }
+});
 test('optional nested backup fields reject false, null and malformed records before storage', () => {
   for (const [key, value] of [
     ['calendar', { status: 'available', excludedDates: false }],

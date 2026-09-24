@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { analyzeGrades, gradePoint, gradeTrend } from './grades.ts';
+import { gradeSummary } from './model.ts';
 const grade = (score: number | null, credits = 2) => ({
   title: 'synthetic',
   type: '選修',
@@ -35,4 +36,13 @@ test('trend preserves unpublished gaps and numeric year/semester ordering', () =
     ['114-2', '114-4', '115-1'],
   );
   assert.equal(rows[2].average, null);
+});
+
+test('overview and analysis share valid numeric grades while total credits include pending courses', () => {
+  const rows = [grade(80, 3), grade(null, 2), grade(150, 4), grade(-1, 1), grade(90, 0)];
+  assert.equal(gradeSummary(rows).average, analyzeGrades(rows).average?.toFixed(1));
+  assert.equal(gradeSummary(rows).average, '80.0');
+  assert.equal(gradeSummary(rows).credits, 10);
+  assert.equal(gradeSummary(rows).earned, 3);
+  assert.equal(gradeSummary([grade(150)]).average, '—');
 });

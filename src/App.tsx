@@ -173,8 +173,8 @@ export function App({
               <button
                 className="icon-button"
                 aria-label="更新資料"
-                title="更新資料"
-                disabled={syncing && (authenticated || operation === 'login')}
+                title={authenticated ? '更新資料' : '更新公開校曆；已儲存帳密時自動登入同步'}
+                disabled={syncing}
                 onClick={onRefresh}
               >
                 <RefreshCw className={syncing ? 'loading-spinner' : ''} size={21} />

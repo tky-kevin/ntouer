@@ -3,8 +3,17 @@ import type {
   TimetableData,
   ApiResult,
   AcademicPart,
+  LoginResult,
+  SessionState,
 } from '../contracts/index.ts';
-import { isPart, isSnapshot, isTimetable, selectPart } from '../contracts/validation.ts';
+import {
+  isPart,
+  isSnapshot,
+  isTimetable,
+  selectPart,
+  isLoginResult,
+  isSessionState,
+} from '../contracts/validation.ts';
 export class ApiClientError extends Error {
   readonly code: string;
   readonly requestId?: string;
@@ -137,10 +146,7 @@ export function createApiClient(baseUrl = '', transport: typeof fetch = fetch) {
     });
   }
   return {
-    session: () =>
-      request<{ authenticated: boolean; profileId?: string; sessionExpiresAt?: string }>(
-        '/api/v1/auth/session',
-      ),
+    session: () => request<SessionState>('/api/v1/auth/session', {}, 120000, isSessionState),
     getPart: (section: 'courses' | 'grades', signal?: AbortSignal) =>
       schoolRequest<AcademicPart>('/api/v1/sync?section=' + section, signal, (v) =>
         isPart(v, section),
@@ -167,11 +173,16 @@ export function createApiClient(baseUrl = '', transport: typeof fetch = fetch) {
       return data;
     },
     login: (username: string, password: string) =>
-      request<{ authenticated: boolean }>('/api/v1/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
-      }),
+      request<LoginResult>(
+        '/api/v1/auth/login',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+        },
+        120000,
+        isLoginResult,
+      ),
     logout: () =>
       request(
         '/api/v1/auth/logout',

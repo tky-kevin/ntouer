@@ -4,11 +4,12 @@
 
 ## 本機與設定
 
-- Node.js 24，`npm ci`；首次複製 `.dev.vars.example` 為 `.dev.vars`，不覆蓋已有值。授權 smoke 帳密只留本機，不上傳 production。
-- 分別執行 `npm run dev:api`、`npm run dev`；Vite proxy 連本機 API，`PUBLIC_WEB_ORIGIN=http://127.0.0.1:5173`。Workers AI 是遠端 binding，辨識會使用額度。
-- `npm run dev:full` 使用已建置 assets 及 service binding。Node 單機自架使用 SQLite 與本機 OCR，操作見 [NODE-DEPLOYMENT.md](NODE-DEPLOYMENT.md)，責任與限制見 [RUNTIMES.md](RUNTIMES.md)。
+- Node.js 24，`npm ci`；Node 環境設定與機密保存見 [NODE-DEPLOYMENT.md](NODE-DEPLOYMENT.md)。授權 smoke 帳密只留本機，不上傳 production。
+- 輕量開發分別執行 `npm run dev:node`、`npm run dev`；完整 HTTPS、SQLite、本機 OCR 與熱更新使用 `npm run dev:full`，操作與停止方式見 [NODE-DEVELOPMENT.md](NODE-DEVELOPMENT.md)。責任與限制見 [RUNTIMES.md](RUNTIMES.md)。
 
 ## Cloudflare
+
+此路線暫緩。明確測試 Workers 時才複製 `.dev.vars.example` 為 `.dev.vars`（不覆蓋已有值），分別執行 `npm run dev:api`、`npm run dev`，`PUBLIC_WEB_ORIGIN=http://127.0.0.1:5173`。`npm run dev:cloudflare` 使用已建置 assets 及 service binding；Workers AI 是遠端 binding，辨識會使用額度。
 
 API 設定為 `wrangler.jsonc`（D1、KV、AI、限流、Cron）；Web 為 `edge/wrangler.jsonc`（assets、API binding）。遠端操作明確指定 `--env staging` 或已核准的 `--env production`，不依根層開發設定猜測環境。
 

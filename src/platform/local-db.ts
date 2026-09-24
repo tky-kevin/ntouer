@@ -1,10 +1,12 @@
 import { clearViewState } from './view-state.ts';
 import { createLocalStore } from './local-store.ts';
+import { createWorkspaceWriter } from './workspace-write.ts';
 const store = createLocalStore(() => indexedDB);
+const writer = createWorkspaceWriter(store);
 export const readLocal = store.read;
-export const writeLocalEntries = store.write;
+export const writeLocalEntries = writer.write;
 export const removeLocal = store.remove;
-export const writeLocal = (key: string, value: unknown) => store.write([[key, value]]);
+export const writeLocal = (key: string, value: unknown) => writer.write([[key, value]]);
 
 const LOGOUT_PENDING = 'ntouer.logout-pending';
 export const pendingLocalLogout = () => localStorage.getItem(LOGOUT_PENDING) === '1';

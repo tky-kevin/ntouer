@@ -1,9 +1,13 @@
 import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(({ mode }) => ({
-  server: { proxy: { '/api': 'http://127.0.0.1:8787' } },
+  server: {
+    proxy: { '/api': process.env.DEV_API_TARGET || 'http://127.0.0.1:8787' },
+  },
   plugins: [
+    react(),
     VitePWA({
       // Activate downloaded updates silently; the next navigation uses the new shell.
       // No virtual register import: do not force-reload a page during login or editing.

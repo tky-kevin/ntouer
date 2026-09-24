@@ -71,6 +71,7 @@ export type ApiErrorCode =
   | 'FORBIDDEN'
   | 'INVALID_REQUEST'
   | 'RATE_LIMITED'
+  | 'SERVICE_BUSY'
   | 'LOGIN_REJECTED'
   | 'CAPTCHA_FAILED'
   | 'UPSTREAM_UNAVAILABLE';
@@ -102,3 +103,10 @@ export const GPA_SOURCE = 'https://academic.ntou.edu.tw/p/405-1005-19661,c3442.p
 
 export type SyncSection = 'courses' | 'grades' | 'calendar';
 export type AcademicPart = Partial<AcademicSnapshot> & { section: SyncSection };
+
+export type LoginResult = { authenticated: boolean; profileId: string };
+export type SessionState = {
+  authenticated: boolean;
+  profileId?: string;
+  sessionExpiresAt?: string;
+};

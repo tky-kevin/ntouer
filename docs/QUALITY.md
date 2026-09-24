@@ -1,20 +1,42 @@
 # 第一版品質待辦
 
-2026-09-21 起的文件與程式核對結果，更新至 2026-09-22；跨層盤點見 [軟體工程稽核](ENGINEERING-AUDIT-2026-09-22.md)，後續日期／學期專項見 [跨日與跨學期稽核](DATE-TERM-AUDIT-2026-09-22.md)。盤點包含關鍵資料流、工具鏈及指定情境重現，不是所有模組的窮盡驗證，也不是發布通過報告。分級與延期規則見 [DEVELOPMENT.md](DEVELOPMENT.md)，未解與已修項目分列如下。
+2026-09-21 起的文件與程式核對結果，更新至 2026-09-24；最新盤點見 [品質與架構覆核](QUALITY-AUDIT-2026-09-24.md)，先前跨層盤點見 [軟體工程稽核](ENGINEERING-AUDIT-2026-09-22.md)，日期／學期專項見 [跨日與跨學期稽核](DATE-TERM-AUDIT-2026-09-22.md)。盤點包含關鍵資料流、工具鏈及指定情境重現，不是所有模組的窮盡驗證，也不是發布通過報告。分級與延期規則見 [DEVELOPMENT.md](DEVELOPMENT.md)，未解與已修項目分列如下。
 
 ## 候選前處理
 
-| ID／等級 | 證據與影響 | 負責角色／期限 | 關閉條件 |
-| --- | --- | --- | --- |
-| — | 目前已登錄的 Q-001–Q-025 均已關閉；候選整版驗收與跨學期其餘範圍見下方 R 項目 | 發布維護者／第一版候選前 | 不代表全專案無缺陷或已獲正式發布核准 |
+2026-09-24 後續決策：Node 單台 server 自架為主線，量能以全校學生使用為目標；支援 iOS／Android PWA、Android／iOS App。Cloudflare 專屬容量與發布驗收依使用者指示暫緩，恢復該目標時再執行，保留既有共用回歸。新的門檻見 [NODE-CAPACITY](NODE-CAPACITY.md)、[CLIENTS](CLIENTS.md)。伺服器規格、公開域名及實機未定，不能宣稱全校容量或四端交付已完成。
 
-上述沒有已接受的延期。承接問題的 PR 必須指明實作者、ID、測試與關閉證據；未承接仍由列出的維護角色負責候選檢視。
+本輪 Q-032／Q-033 已處理，另於壓測發現並修復 Q-034，證據見下方。
+
+Q-031 的 Node 容量控制已在本機實作，驗證紀錄見下方；它只解除硬編碼限制，不能代替 R-002 全校負載驗收。四端仍需原生 transport／安全儲存／簽署等交付，見 R-005，不把尚未實作的平台標為成功。
+
+Q-026–Q-030 已在本機完成修復與回歸，沒有已接受的延期；行為、責任與證據見 [2026-09-24 修復紀錄](QUALITY-FIXES-2026-09-24.md)。Q-001–Q-025 仍按原範圍關閉。第一版尚未發布，依使用者明確範圍，本輪不新增測試格式 migration 或舊超限資料恢復機制；原 Q-027 的此項擴充要求撤除，讀取／寫入／匯入維持同一上限。
+
+本機修復不代表候選驗收或發布完成。下方 R-001–R-005 仍待完成；本輪修復已提交至 [PR #15](https://github.com/tky-kevin/ntouer/pull/15)，各候選 SHA 的 CI 結果以該 PR checks 為準，尚未合併、部署或用真實帳號驗證。先前基準 `3b0452514758edc902f01afda58b14be23dde576` 的 271 項測試、16 份瀏覽器情境仍漏掉上述缺口，因此保留稽核與重現紀錄，不以既有綠燈推定所有缺陷已消除。
 
 2026-09-22 責任邊界覆核：Q-002 的頁面／偏好、Q-003 的一次同步與 Q-012 的登入接管已依其範圍完成。另核對 `Bootstrap` 的操作互斥／世代、`runSync` 的帳號與保存邊界、`local-store` 的原子版本核對，以及 API／session／教務 adapter 的相依分工；本輪未確認其他需列管的責任交纏，不代表全專案逐模組稽核或候選整版驗收已完成。
 
 上段是先前覆核範圍；後續跨層稽核新增 Q-013–Q-017，不撤銷既有修復，但不能沿用先前敘述推定目前已無問題。
 
 ## 已修復
+
+**Q-032／P2（2026-09-24）**：依使用者決策，同步按鈕更新當下可取得的資料；未登入且未存帳密時只查公開校曆，保留原 owner／個人資料，忙碌時阻止重複操作。已存帳密時自動解鎖、登入並同步；過期只在已存帳密時恢復一次，失敗／取消不開啟登入表單、不降級保存。手動登入由設定進入。[公開同步瀏覽器回歸](../scripts/verify-public-sync-browser.js) 驗證桌面／手機載入、重複、失敗／離線與帳號保留；[session 回歸](../scripts/verify-session-browser.js) 驗證儲存帳密、自動重登、限流及裝置取消。
+
+**Q-033／P3（2026-09-24）**：checkout／setup-node／upload-artifact／cache 更新至明確使用 Node 24 的固定 SHA，runner 固定 Ubuntu 24.04；CI 不保存 Git token，setup-node 只在指定 npm cache 的 job 使用快取。共用檢查及 Node 容器驗證仍是必要門檻；精確候選結果見 [PR #15 checks](https://github.com/tky-kevin/ntouer/pull/15/checks)。未執行外部通知。
+
+**Q-034／P1（2026-09-24）**：Node 維護者在 4 CPU／8 GiB Linux 容器、每秒 5 次登入的真 OCR 完整同步壓測重現 ONNX 預設多執行緒競爭，50 流程中 2 次 SERVICE_BUSY，event-loop p99 約 986 ms。OCR runtime adapter 固定每模型單執行緒並停用 spinning，由既有有限 pool 擁有併發；同條件 50 流程全部成功、event-loop p99 約 32 ms。smoke 驗證實際模型執行緒設定、合成圖片與無效圖片；長測與限制見 [本機壓測紀錄](NODE-LOAD-2026-09-24.md)。只修復已重現的競爭，不把它當作全校容量驗收。
+
+**Q-031／P1（2026-09-24，Node 主線）**：原 Node 反向代理後全站共用 5 次／分鐘登入及單一 OCR，無法達到新指定的校園量能目標，且 HTTP 工作數無應用層准入上限。Node 維護者已分開可設定 socket IP 與固定帳號限流、加入有限 OCR pool、HTTP 進行中工作上限及 SERVICE_BUSY／Retry-After；保留不信任代理 header、session 鎖與無帳密排隊。關閉的是程式控制缺口，不是全校吞吐驗收。證據見 [Node 本輪紀錄](NODE-READINESS-2026-09-24.md)、[OCR pool](../backend/runtime/node/ocr-pool.test.ts)、[HTTP](../backend/runtime/node/runtime.test.ts)、[持久限流](../backend/runtime/node/sqlite.test.ts)。
+
+**Q-026–Q-030（2026-09-24）**：2 項 P1、3 項 P2 在本機修復；[本輪修復紀錄](QUALITY-FIXES-2026-09-24.md) 列出測試、狀態所有權與發布順序。
+
+| ID／原等級 | 修復與可觀察結果 |
+| --- | --- |
+| Q-026／P1 | 成功登入回傳本次 profileId，client 驗證並與 session 比對；不符時不接管、不合併、不保存帳密、不啟動同步 |
+| Q-027／P1 | 所有工作區提交前共用格式／帳號／集合驗證；超限保留草稿與原紀錄，登入合併整筆拒絕，同步停止；原子版本核對保留 |
+| Q-028／P2 | 移除本機檔案及 parser 的不一致 5 MiB 門檻，合法大型中文備份可預覽、匯入及重載，巢狀資料與集合上限仍驗證 |
+| Q-029／P2 | 候選精確 SHA 的 check／node-selfhost 均須完成成功；監測布林欄位、HTTP／JSON 失敗及缺失證據均阻擋 |
+| Q-030／P2 | 正式／暫存分數共用 0–100 驗證，概況與分析共用有效正式成績規則，null／零學分不計平均 |
 
 **Q-024／P2（2026-09-22）**：Node 後端維護者在單機自架補齊時確認，舊入口只有啟用公開監測才會 prune session；預設關閉監測會讓過期密文持續留在程序記憶體。已將維護生命週期獨立，每分鐘清理，與監測開關分離。第一版候選前關閉；[生命週期回歸](../backend/runtime/node/lifecycle.test.ts) 覆蓋關閉監測仍清理、停止後不再執行、工作不重疊及等待進行中工作。
 
@@ -90,12 +112,15 @@ Wrangler 4.129.0 → 4.136.1、Miniflare → 5.20260921.0-alpha，間接 sharp �
 
 ## 發布證據待補
 
+本機開發補充（2026-09-24）：新增 Node 完整熱更新模式及隔離的 `test:node-dev`。Windows／Docker Compose 5.4.0／Edge 實測 HTTPS React state 保留、CSS 更新、Node 與 OCR Python 存檔後正常重啟、合成 session 保留、本機 OCR 5/5，以及開發 worker 退役後 IndexedDB／偏好保留。`npm run check` 299 項及 18 份既有瀏覽器回歸通過。流程與限制見 [NODE-DEVELOPMENT.md](NODE-DEVELOPMENT.md)；不代替下列發布證據。
+
 這些是候選驗收工作，不等同已發現程式缺陷；缺證據時仍不能宣稱通過。
 
-- **R-001**：發布維護者在候選前依 [PRODUCT.md](../PRODUCT.md) 逐項記錄成功、失敗、離線與相容性證據；[RELEASES.md](RELEASES.md) 的 SHA、smoke、Cron、migration、回復與核准條件全部對齊候選。
-- **R-002**：維運維護者在候選前依 [CAPACITY.md](CAPACITY.md) 核對實際方案與全帳號餘額，設定預期流量及 CPU／OCR／儲存預算，提供對應線上量測；超出預算則先修正或調整發布範圍。既有估算不能當成容量驗收。
-- **R-003**：前端維護者在候選前完成 [LOCAL-DATA.md](LOCAL-DATA.md) 的實際支援裝置驗收；fake PRF 測試不代表真實 WebAuthn 驗收。未支援裝置必須走已定義的能力回報／加密備援，取消不得降級。
-- **R-004**：新學期本機提示與按學年度發現校曆來源已實作，PRODUCT／PROTOCOL／OPERATIONS 已記錄責任；見[更新紀錄](SEMESTER-REFRESH-2026-09-22.md)。第一版學期清單仍以目前／回傳／本機資料為準，不提供完整校方目錄，且不啟用背景登入。產品／前後端維護者於第一版候選前仍須驗收跨期使用，明列跨學期行事曆查閱、未知日期界線及公開校曆未登入入口的支援範圍。維運維護者須於下一學年公告後、進入 116 學年前完成真實來源／fixture／副本核對；動態發現已自動化，尚未公布的新年度內容與備援副本不因此自動獲得驗收。
+- **R-001**：發布維護者在 Node 候選前依 [PRODUCT.md](../PRODUCT.md) 記錄各功能、失敗、離線證據；精確 SHA／API 與 Web 映像 digest、必要 CI、目標機 TLS／監測／唯讀 smoke／備份及回復演練依 [RELEASES.md](RELEASES.md) 對齊候選。既有 Cloudflare release:prepare 不能取代 Node 取證；Cloudflare 專屬 Cron、binding 及部署證據暫緩。
+- **R-002**：維運維護者於 Node 候選前依 [NODE-CAPACITY.md](NODE-CAPACITY.md) 完成目標硬體的完整合成登入／同步、真 OCR 長跑及授權的小樣本上游量測；預設 10,000 使用者規劃、300 登入／分鐘尖峰，包含忙碌／限流失敗率。本機完整同步／真 OCR 工具與結果見 [壓測紀錄](NODE-LOAD-2026-09-24.md)；硬體、頻寬與上游限制尚未取得，本機結果不能關閉此項。Cloudflare 帳號配額驗收暫緩。
+- **R-003**：前端維護者依 [CLIENTS.md](CLIENTS.md) 在各客戶端交付前完成支援 OS／瀏覽器實機驗收；fake PRF 及桌面 viewport 不代表手機 WebAuthn／PWA 安裝驗收。未支援裝置必須回報能力／已定義備援，取消不得降級。
+- **R-004**：新學期本機提示與按學年度發現校曆來源已實作，PRODUCT／PROTOCOL／OPERATIONS 已記錄責任；見[更新紀錄](SEMESTER-REFRESH-2026-09-22.md)。第一版學期清單仍以目前／回傳／本機資料為準，不提供完整校方目錄，且不啟用背景登入。產品／前後端維護者於第一版候選前仍須驗收跨期使用，明列跨學期行事曆查閱及未知日期界線的支援範圍；公開校曆未登入入口已依 Q-032 完成。維運維護者須於下一學年公告後、進入 116 學年前完成真實來源／fixture／副本核對；動態發現已自動化，尚未公布的新年度內容與備援副本不因此自動獲得驗收。
+- **R-005**：平台維護者依 PWA → Android App → iOS App 順序交付。Capacitor 原生 project、Cookie／HTTP transport、Keychain／Keystore、檔案匯入匯出、SW build 分離、簽署與更新均未完成；不能僅以 Web 共用或能建置 APK 關閉。iOS 需 macOS／Xcode／iPhone，兩平台均需簽署資訊與 [CLIENTS.md](CLIENTS.md) 實機證據；不以降低 CORS／帳密保存保護換取登入成功。
 
 ## 本輪文件修正
 

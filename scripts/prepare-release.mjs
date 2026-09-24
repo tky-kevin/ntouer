@@ -1,7 +1,7 @@
 // Read-only release preparation. This command never deploys, tags, or migrates production.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
-import { isValidSmokeReport } from './release-evidence.mjs';
+import { isValidSmokeReport, successfulCandidateChecks } from './release-evidence.mjs';
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const sha = git('rev-parse', 'HEAD');
 const blockers = [];
@@ -11,22 +11,27 @@ git('fetch', 'origin', 'main');
 if (git('rev-parse', 'origin/main') !== sha) blockers.push('Candidate differs from origin/main');
 const origin = JSON.parse(readFileSync('wrangler.jsonc', 'utf8')).env.staging.vars
   .PUBLIC_WEB_ORIGIN;
-const health = await fetch(origin + '/api/v1/health').then((r) => r.json());
-const status = await fetch(origin + '/api/v1/status').then((r) => r.json());
-let web;
-try {
-  web = await fetch(origin + '/release.json?candidate=' + sha).then((r) => r.json());
-} catch {
-  /* missing marker remains a blocker */
+async function evidence(url) {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!response.ok || !response.headers.get('content-type')?.includes('application/json'))
+      return undefined;
+    return await response.json();
+  } catch {
+    return undefined; // Missing, failed or malformed evidence is never success.
+  }
 }
-if (health.data?.release !== sha) blockers.push('Staging does not run candidate SHA');
+const health = await evidence(origin + '/api/v1/health');
+const status = await evidence(origin + '/api/v1/status');
+const web = await evidence(origin + '/release.json?candidate=' + sha);
+if (health?.data?.release !== sha) blockers.push('Staging does not run candidate SHA');
 if (web?.sha !== sha || web?.channel !== 'staging')
   blockers.push('Staging Web does not run candidate SHA');
 if (
-  status.data?.stale ||
-  status.data?.protocol?.status !== 'healthy' ||
-  status.data?.incident ||
-  status.data?.lastRun?.trigger !== 'cloudflare-cron'
+  status?.data?.stale !== false ||
+  status?.data?.protocol?.status !== 'healthy' ||
+  status?.data?.incident !== false ||
+  status?.data?.lastRun?.trigger !== 'cloudflare-cron'
 )
   blockers.push('Staging Cron is not fresh and healthy');
 try {
@@ -38,12 +43,21 @@ try {
 }
 try {
   const checks = JSON.parse(
-    execFileSync('gh', ['api', `repos/tky-kevin/ntouer/commits/${sha}/check-runs`], {
-      encoding: 'utf8',
-    }),
+    execFileSync(
+      'gh',
+      [
+        'api',
+        '--paginate',
+        '--slurp',
+        `repos/tky-kevin/ntouer/commits/${sha}/check-runs?per_page=100&filter=latest`,
+      ],
+      {
+        encoding: 'utf8',
+      },
+    ),
   );
-  if (!checks.check_runs.some((check) => check.name === 'check' && check.conclusion === 'success'))
-    blockers.push('GitHub check has not passed for candidate');
+  if (!successfulCandidateChecks(checks, sha))
+    blockers.push('Required GitHub checks have not passed for candidate');
 } catch {
   blockers.push('Could not verify GitHub check');
 }
@@ -78,7 +92,7 @@ const plan = {
   stagingApi: 'https://api-staging.ntouer.workers.dev',
   blockers,
   requiredBeforeApproval: [
-    'Green GitHub check for this SHA',
+    'Green check and node-selfhost GitHub jobs for this SHA',
     'Review migration impact and rollback in docs/RELEASES.md',
     'Verify approved ntouer account subdomain and app/api workers.dev targets',
   ],

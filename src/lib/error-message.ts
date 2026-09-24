@@ -1,8 +1,10 @@
 import { ApiClientError } from '../../packages/api-client/index.ts';
 import { LocalDataConflictError } from '../platform/local-conflict.ts';
 import { BackupImportRecoveryError } from './import-backup.ts';
+import { WorkspaceWriteError } from '../platform/workspace-write.ts';
 export type ErrorMessage = { message: string; code: string; requestId?: string; status?: number };
 const guidance: Record<string, string> = {
+  SERVICE_BUSY: '服務忙碌中，請稍後重試。已保存的本機資料仍可使用。',
   LOGIN_IP_RATE_LIMIT: '登入次數較多，請等候一分鐘後再試。',
   LOGIN_ACCOUNT_RATE_LIMIT: '登入次數較多，請等候一分鐘後再試。',
   SYNC_ALREADY_RUNNING: '這個帳號有資料正在同步，請等候同步結束後再試。',
@@ -16,6 +18,8 @@ const guidance: Record<string, string> = {
   REQUEST_TIMEOUT: '等待回應逾時，請稍後重試；不需要刪除本機資料。',
 };
 export function errorMessage(error: unknown): ErrorMessage {
+  if (error instanceof WorkspaceWriteError)
+    return { message: error.message, code: 'WORKSPACE_WRITE_REJECTED' };
   if (error instanceof BackupImportRecoveryError)
     return { message: error.message, code: 'BACKUP_IMPORT_RECOVERY_FAILED' };
   if (error instanceof LocalDataConflictError)

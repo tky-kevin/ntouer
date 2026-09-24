@@ -4,6 +4,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { emptyWorkspace, type Workspace } from '../platform/workspace-model.ts';
 import { createLocalStore } from '../platform/local-store.ts';
 import { runLogin } from './login-run.ts';
+import { createWorkspaceWriter, WorkspaceWriteError } from '../platform/workspace-write.ts';
 
 const input = { username: 'synthetic', password: 'synthetic', remember: false, fromSaved: false };
 function harness(current = emptyWorkspace()) {
@@ -18,7 +19,7 @@ function harness(current = emptyWorkspace()) {
     api: {
       async login() {
         calls.push('login');
-        return { authenticated: true };
+        return { authenticated: true, profileId: 'account-a' };
       },
       async session() {
         calls.push('session');
@@ -74,8 +75,8 @@ test('login confirms identity, commits activation, handles credential choice, th
   await runLogin(input, h.ports);
   assert.deepEqual(h.calls, [
     'login',
-    'clear-pending',
     'session',
+    'clear-pending',
     'load',
     'commit',
     'forget-credentials',
@@ -87,6 +88,61 @@ test('login confirms identity, commits activation, handles credential choice, th
   assert.equal(h.result().published?.credentialsChanged, true);
 });
 
+test('another tab changing session after login cannot adopt or merge into its account', async () => {
+  const guest = emptyWorkspace();
+  guest.edits.private = { note: 'guest-only', color: '', hidden: false };
+  const h = harness(guest);
+  h.ports.api.session = async () => {
+    h.calls.push('session');
+    return { authenticated: true, profileId: 'account-b' };
+  };
+  // A changed session must be rejected before even loading that account.
+  h.ports.loadWorkspace = async (owner) => {
+    h.calls.push('load');
+    return emptyWorkspace(owner);
+  };
+  await assert.rejects(runLogin({ ...input, remember: true }, h.ports), /帳號.*變更/);
+  assert.deepEqual(h.calls, ['login', 'session']);
+  assert.equal(h.result().committed, undefined);
+  assert.equal(h.result().published, undefined);
+});
+
+test('oversized guest merge preserves both records and never publishes or saves credentials', async () => {
+  const factory = new IDBFactory(),
+    store = createLocalStore(() => factory);
+  const writer = createWorkspaceWriter(store);
+  const category = (prefix: string) =>
+    Array.from({ length: 30 }, (_, i) => ({
+      id: `${prefix}-${i}`,
+      name: `${prefix}-${i}`,
+      color: '#123456',
+    }));
+  const guest = { ...emptyWorkspace(), calendarCategories: category('guest') };
+  const account = { ...emptyWorkspace('account-a'), calendarCategories: category('account') };
+  await writer.write([
+    ['workspace:local', guest],
+    ['workspace:account-a', account],
+    ['active-owner', 'local'],
+  ]);
+  const h = harness(guest);
+  h.ports.loadWorkspace = (owner) => store.read<Workspace>(`workspace:${owner}`);
+  h.ports.activateWorkspace = (w) =>
+    writer.write([
+      [`workspace:${w.owner}`, w],
+      ['active-owner', w.owner],
+    ]);
+  await assert.rejects(runLogin({ ...input, remember: true }, h.ports), WorkspaceWriteError);
+  assert.equal(await store.read('active-owner'), 'local');
+  assert.equal(
+    (await store.read<Workspace>('workspace:account-a'))?.calendarCategories?.length,
+    30,
+  );
+  assert.equal((await store.read<Workspace>('workspace:local'))?.calendarCategories?.length, 30);
+  assert.equal(h.result().published, undefined);
+  assert.ok(!h.calls.includes('save-credentials'));
+  assert.ok(!h.calls.includes('sync'));
+});
+
 test('invalid or missing authenticated owner cannot load, save credentials or synchronize', async () => {
   for (const session of [
     { authenticated: false },
@@ -96,7 +152,7 @@ test('invalid or missing authenticated owner cannot load, save credentials or sy
     const h = harness();
     h.ports.api.session = async () => session;
     await assert.rejects(runLogin(input, h.ports), /登入狀態無法確認/);
-    assert.deepEqual(h.calls, ['login', 'clear-pending']);
+    assert.deepEqual(h.calls, ['login']);
   }
 });
 

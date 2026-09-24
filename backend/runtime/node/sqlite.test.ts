@@ -90,3 +90,22 @@ test('future SQLite schema is rejected without modifying its data', () => {
     rmSync(dir, { recursive: true });
   }
 });
+
+test('shared proxy budget is configurable without relaxing account limits or resetting windows', async () => {
+  let now = 1000;
+  const storage = openNodeStorage(':memory:', () => now, 12);
+  try {
+    for (let i = 0; i < 12; i++)
+      assert.equal((await storage.LOGIN_LIMITER.limit({ key: 'ip:proxy' })).success, true);
+    assert.equal((await storage.LOGIN_LIMITER.limit({ key: 'ip:proxy' })).success, false);
+    for (let i = 0; i < 5; i++)
+      assert.equal((await storage.LOGIN_LIMITER.limit({ key: 'account:a' })).success, true);
+    assert.equal((await storage.LOGIN_LIMITER.limit({ key: 'account:a' })).success, false);
+    assert.equal((await storage.LOGIN_LIMITER.limit({ key: 'account:b' })).success, true);
+    now += 60000;
+    assert.equal((await storage.LOGIN_LIMITER.limit({ key: 'ip:proxy' })).success, true);
+    assert.equal((await storage.LOGIN_LIMITER.limit({ key: 'account:a' })).success, true);
+  } finally {
+    storage.close();
+  }
+});

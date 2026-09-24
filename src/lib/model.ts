@@ -1,4 +1,5 @@
 import type { CampusEvent, Course } from '../../packages/contracts/index.ts';
+import { completedGrades } from './grades.ts';
 export type AgendaItem = {
   code?: string;
   calendarId?: string;
@@ -104,16 +105,13 @@ export function shiftMonth(month: string, amount: number) {
 }
 export function gradeSummary(rows: { score: number | null; credits: number }[]) {
   const credits = rows.reduce((sum, r) => sum + r.credits, 0);
+  const completed = completedGrades(rows);
+  const completedCredits = completed.reduce((sum, r) => sum + r.credits, 0);
   return {
     credits,
-    earned: rows
-      .filter((r) => r.score !== null && r.score >= 60)
-      .reduce((sum, r) => sum + r.credits, 0),
-    average: rows.some((r) => r.score !== null && r.credits > 0)
-      ? (
-          rows.reduce((sum, r) => sum + (r.score ?? 0) * r.credits, 0) /
-          rows.filter((r) => r.score !== null).reduce((sum, r) => sum + r.credits, 0)
-        ).toFixed(1)
+    earned: completed.filter((r) => r.score! >= 60).reduce((sum, r) => sum + r.credits, 0),
+    average: completedCredits
+      ? (completed.reduce((sum, r) => sum + r.score! * r.credits, 0) / completedCredits).toFixed(1)
       : '—',
   };
 }

@@ -1,5 +1,7 @@
 # Cloudflare 用量估算（2026-09-15）
 
+2026-09-24：使用者已決定 Node 自架優先，本文件保留歷史估算，Cloudflare 專屬驗收暫緩。現在的容量目標與驗收以 [NODE-CAPACITY.md](NODE-CAPACITY.md) 為準；恢復 Cloudflare 部署前重新核對方案、額度與價格。
+
 結論：五分鐘 staging Cron 可消除本專案監測必然超出免費 KV 寫入額度的問題；不代表登入／同步 CPU、OCR 或整個帳號一定不超限。以下是依程式與官方額度計算，不是實測帳單。account-settings 只回傳 default_usage_model=standard，不能據此判定訂閱 Free/Paid；未取得全帳號每日總用量及 CPU 分位數。
 
 ## 固定監測成本

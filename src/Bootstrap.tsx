@@ -119,8 +119,8 @@ function WorkspaceApp() {
   }
   async function refresh(
     allowAuth = auth.current,
-    recoverLogin = false,
     initialErrors: unknown[] = [],
+    recoverSaved = false,
   ) {
     if (running.current) return;
     running.current = true;
@@ -154,16 +154,19 @@ function WorkspaceApp() {
       });
       if (run !== generation.current) return;
       if (result.expired || result.accountChanged) setAuth(false);
+      const retrySaved = result.expired && recoverSaved && Boolean(saved);
       const errors = [
         ...initialErrors,
         ...result.errors.filter(
-          (e) => !(recoverLogin && e instanceof ApiClientError && e.code === 'UNAUTHORIZED'),
+          (error) =>
+            !(retrySaved && error instanceof ApiClientError && error.code === 'UNAUTHORIZED'),
         ),
       ];
       if (errors.length) report(errors);
-      // Release the operation before the single explicit recovery attempt.
-      running.current = false;
-      if (result.expired && recoverLogin) void requestLogin();
+      if (retrySaved) {
+        running.current = false;
+        await unlock(false);
+      }
     } finally {
       if (run === generation.current) {
         running.current = false;
@@ -262,7 +265,7 @@ function WorkspaceApp() {
             // Transfer operation ownership to refresh; this login never requests another login.
             running.current = false;
             setBusy(false);
-            await refresh(true, false, issues);
+            await refresh(true, issues);
           },
         },
       );
@@ -280,11 +283,11 @@ function WorkspaceApp() {
     const f = new FormData(event.currentTarget);
     await signIn(String(f.get('username')).trim(), String(f.get('password')));
   }
-  async function unlock() {
+  async function unlock(showForm = true) {
     if (running.current || unlocking.current) return;
     unlocking.current = true;
     generation.current++;
-    setLogin(true);
+    if (showForm) setLogin(true);
     setBusy(true);
     setOperation('login');
     try {
@@ -292,7 +295,13 @@ function WorkspaceApp() {
       if (c) {
         setSaved(await credentialMode());
         await signIn(c.username, c.password, true);
-      } else setSaved(undefined);
+      } else {
+        setSaved(undefined);
+        if (!showForm) {
+          unlocking.current = false;
+          await refresh(false);
+        }
+      }
     } catch (e) {
       report(
         e instanceof DOMException && e.name === 'NotAllowedError'
@@ -384,7 +393,11 @@ function WorkspaceApp() {
             onImportWorkspace={(workspace) => changeWorkspace(workspace, false)}
             onLogout={signOut}
             onDeleteLocal={deleteLocal}
-            onRefresh={() => (auth.current ? void refresh(true, true) : requestLogin())}
+            onRefresh={() => {
+              if (running.current || unlocking.current) return;
+              if (!auth.current && saved) void unlock(false);
+              else void refresh(auth.current, [], true);
+            }}
             syncing={busy}
             syncError=""
             operation={operation}

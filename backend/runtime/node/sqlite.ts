@@ -5,7 +5,9 @@ import type { Runtime, SessionStore } from '../ports.ts';
 import type { MonitorState } from '../../monitoring/health.ts';
 
 // Node owns its schema version. Workers/D1 migrations remain independent.
-export function openNodeStorage(filename: string, clock = Date.now) {
+export function openNodeStorage(filename: string, clock = Date.now, ipLimit = 5) {
+  if (!Number.isInteger(ipLimit) || ipLimit < 1 || ipLimit > 6000)
+    throw Error('INVALID_NODE_LOGIN_IP_LIMIT');
   const path = filename === ':memory:' ? filename : resolve(filename);
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(path);
@@ -132,7 +134,7 @@ export function openNodeStorage(filename: string, clock = Date.now) {
           db.prepare('INSERT INTO limits VALUES (?,1,?)').run(key, now + 60000);
           return { success: true };
         }
-        if (Number(row.count) >= 5) return { success: false };
+        if (Number(row.count) >= (key.startsWith('ip:') ? ipLimit : 5)) return { success: false };
         db.prepare('UPDATE limits SET count = count + 1 WHERE key = ?').run(key);
         return { success: true };
       });

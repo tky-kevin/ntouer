@@ -19,6 +19,9 @@ for text in samples:
     lines.append(json.dumps({'image': base64.b64encode(buffer.getvalue()).decode('ascii')}))
 lines.append(json.dumps({'image': base64.b64encode(b'not an image').decode('ascii')}))
 started = time.monotonic()
+config = subprocess.run([sys.executable, '-I', '-u', str(Path(__file__).with_name('worker.py')), '--check-config'],
+                        text=True, capture_output=True, timeout=45)
+assert config.returncode == 0 and json.loads(config.stdout) == {'intra': 1, 'inter': 1, 'spinning': '0'}
 process = subprocess.run([sys.executable, '-I', '-u', str(Path(__file__).with_name('worker.py'))],
                          input='\n'.join(lines) + '\n', text=True, capture_output=True, timeout=45)
 try:
@@ -28,7 +31,8 @@ try:
     matched = sum(result['code'] == expected for result, expected in zip(results[1:], samples))
     assert results[-1] == {'code': ''}
     print(json.dumps({'event': 'local_ocr_smoke', 'matched': matched, 'samples': len(samples),
-                      'invalidImageRejected': True, 'seconds': round(time.monotonic() - started, 2)}))
+                      'invalidImageRejected': True, 'boundedThreads': True,
+                      'seconds': round(time.monotonic() - started, 2)}))
     sys.exit(0 if matched == len(samples) else 1)
 except Exception:
     print('{"event":"local_ocr_smoke_failed"}')

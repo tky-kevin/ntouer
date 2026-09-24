@@ -3,7 +3,7 @@
 開發流程、文件分工、問題分級與完成條件以 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) 為準；待處理問題記錄於 [docs/QUALITY.md](docs/QUALITY.md)。
 
 ## 產品與平台
-- 第一版是 PWA，部署 Cloudflare。Android／iOS 後續以 Capacitor 共用 Web UI；不得把原生 SDK 混入頁面。
+- 主部署目標為單台 Linux server 的 Node 自架；Cloudflare 專屬部署／容量驗收暫緩，保留既有 adapter。支援目標為 iOS／Android PWA 與 Capacitor Android／iOS App；交付順序先 PWA，再 Android App、iOS App，不得把原生 SDK 混入頁面。決策與驗收見 docs/NODE-CAPACITY.md、docs/CLIENTS.md。
 - PRODUCT.md 是產品範圍，DESIGN.md 是現有視覺規範。避免為架構修改重做視覺。
 - 真實登入／課表由後端提供，示範資料只用獨立 demo API。不得將尚未回傳的成績、校曆或健康檢查標成成功。
 

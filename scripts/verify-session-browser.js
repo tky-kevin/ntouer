@@ -38,7 +38,7 @@ async function verify(page) {
           429,
         );
       signed = true;
-      return respond(route, { data: { authenticated: true } });
+      return respond(route, { data: { authenticated: true, profileId: 'qa-session' } });
     }
     if (path.startsWith('sync?')) {
       if (mode === 'expire' && !expired) {
@@ -146,6 +146,9 @@ async function verify(page) {
     el.click();
     el.click();
   });
+  await page.waitForTimeout(50);
+  if (await page.getByRole('dialog', { name: '登入教務帳號' }).count())
+    throw Error('Saved synchronization opened login form');
   await page.waitForTimeout(800);
   await page.locator('.sync-percent').waitFor({ state: 'hidden' });
   await dismissMissingGrades();
@@ -211,11 +214,8 @@ async function verify(page) {
     throw Error('Login limit retried ' + calls);
   await page.getByRole('button', { name: '知道了' }).click();
   await page.getByRole('dialog', { name: '無法完成操作' }).waitFor({ state: 'hidden' });
-  await page
-    .getByRole('dialog', { name: '登入教務帳號' })
-    .getByRole('button', { name: '關閉' })
-    .click();
-  await page.locator('dialog').waitFor({ state: 'hidden' });
+  if (await page.getByRole('dialog', { name: '登入教務帳號' }).count())
+    throw Error('Saved login failure opened form');
   // Manual form submissions are also single-flight before authentication.
   await page.evaluate(async () => {
     const db = await new Promise((resolve) => {
@@ -232,7 +232,8 @@ async function verify(page) {
   await page.reload();
   await page.waitForTimeout(350);
   calls.length = 0;
-  await page.getByRole('button', { name: '更新資料', exact: true }).click();
+  await page.getByRole('button', { name: '開啟設定', exact: true }).click();
+  await page.getByRole('button', { name: '登入教務帳號', exact: true }).click();
   await page.getByLabel('學號', { exact: true }).fill('synthetic');
   await page.getByLabel('密碼', { exact: true }).fill('synthetic');
   await page.locator('dialog form').evaluate((el) => {
@@ -270,6 +271,8 @@ async function verify(page) {
       tx.oncomplete = resolve;
     });
     db.close();
+  });
+  await page.addInitScript(() => {
     Object.defineProperty(navigator.credentials, 'get', {
       value: async () => {
         throw new DOMException('cancel', 'NotAllowedError');
@@ -277,6 +280,8 @@ async function verify(page) {
       configurable: true,
     });
   });
+  await page.reload();
+  await page.waitForTimeout(350);
   calls.length = 0;
   await page.getByRole('button', { name: '更新資料', exact: true }).click();
   await page.getByRole('dialog', { name: '無法完成操作' }).waitFor();
