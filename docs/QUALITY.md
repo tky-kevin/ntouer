@@ -4,6 +4,15 @@
 
 ## 候選前處理
 
+2026-09-24 責任分層專項審查（基準 `2aa20934fa1da88536346c69cee129307fe37a8e`）新增下列兩項 P2，均待修復、未接受延期；詳細相依證據、重現與最小修正見 [責任分層審查](ARCHITECTURE-REVIEW-2026-09-24.md)。既有 Q-001–Q-034 的關閉範圍不變；Capacitor 平台接線沿用 R-005。
+
+| ID／等級 | 證據與影響 | 狀態／負責角色／期限 | 可觀察關閉條件 |
+| --- | --- | --- | --- |
+| Q-035／P2 | API 登入／同步／校曆與監測流程固定使用全域網路依賴，runtime 未貫通底層 transport 注入；核心測試需修改全域 fetch 或 AisSession prototype，增加隔離與移植負擔 | 待修復；後端維護者；第一版候選前 | runtime 注入 fake transport 覆蓋登入、同步、校曆與監測／通知，兩實例不互相干擾，目標測試不改全域／prototype；session 與協定回歸通過 |
+| Q-036／P2 | checkSource 實測漏擋 backend → src、client／UI 引入 parser、client 引入 Cookie 套件及 window.fetch；現有綠燈不能防止這些禁止相依回流 | 待修復；工具鏈維護者；第一版候選前 | 五個已重現負例遭拒，合法平台 transport／contracts／gateway 正例保留，完整 check 通過 |
+
+處理前由人工審查上述相依與副作用接線；這是暫時緩解，不是發布延期核准。延後會持續累積測試對全域／內部實作的耦合與跨平台重複修改風險，須依 DEVELOPMENT 的延期規則另行處理。
+
 2026-09-24 後續決策：Node 單台 server 自架為主線，量能以全校學生使用為目標；支援 iOS／Android PWA、Android／iOS App。Cloudflare 專屬容量與發布驗收依使用者指示暫緩，恢復該目標時再執行，保留既有共用回歸。新的門檻見 [NODE-CAPACITY](NODE-CAPACITY.md)、[CLIENTS](CLIENTS.md)。伺服器規格、公開域名及實機未定，不能宣稱全校容量或四端交付已完成。
 
 本輪 Q-032／Q-033 已處理，另於壓測發現並修復 Q-034，證據見下方。
