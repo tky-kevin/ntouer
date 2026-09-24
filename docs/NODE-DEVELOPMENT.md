@@ -4,7 +4,7 @@
 
 ## 啟動與停止
 
-需要 Docker Desktop／Engine、Docker Compose 2.32.0 以上及 Node.js 24。先依 [部署指南](NODE-DEPLOYMENT.md) 建立未追蹤的 `deploy/node/.env`，填妥 SESSION_ENCRYPTION_KEY；沿用現有本機環境時保留原 key。從 repository 根目錄執行：
+需要 Docker Desktop／Engine、Docker Compose 2.38.2 以上及 Node.js 24。先依 [部署指南](NODE-DEPLOYMENT.md) 建立未追蹤的 `deploy/node/.env`，填妥 SESSION_ENCRYPTION_KEY；沿用現有本機環境時保留原 key。從 repository 根目錄執行：
 
 ```sh
 npm run dev:full

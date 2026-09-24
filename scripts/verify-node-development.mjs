@@ -13,6 +13,7 @@ import { chromium } from 'playwright';
 const execute = promisify(execFile);
 const root = await mkdtemp(join(tmpdir(), 'ntouer-dev-test-'));
 const project = `ntouer-dev-test-${randomBytes(5).toString('hex')}`;
+const sessionKey = randomBytes(32).toString('base64');
 let watcher, browser;
 let watchOutput = '';
 const args = [
@@ -37,7 +38,11 @@ async function docker(...command) {
         maxBuffer: 2 * 1024 * 1024,
       })
     ).stdout.trim();
-  } catch {
+  } catch (error) {
+    // Startup diagnostics contain only this test project's generated config.
+    // Never print exec output, which can include the synthetic session token.
+    if (command.includes('up'))
+      console.error(String(error.stderr || '').replaceAll(sessionKey, '[redacted]'));
     // An exec result can contain a synthetic session token; never dump it.
     throw Error(`Docker ${command[0]} failed`);
   }
@@ -76,7 +81,7 @@ try {
   }
   await writeFile(
     join(root, 'test.env'),
-    `SITE_ADDRESS=https://localhost\nAPI_ORIGIN=https://localhost\nSESSION_ENCRYPTION_KEY=${randomBytes(32).toString('base64')}\n`,
+    `SITE_ADDRESS=https://localhost\nAPI_ORIGIN=https://localhost\nSESSION_ENCRYPTION_KEY=${sessionKey}\n`,
     { mode: 0o600 },
   );
   // The only published endpoint is an ephemeral loopback port; API cannot egress.
@@ -103,6 +108,22 @@ try {
     "import {createRoot} from 'react-dom/client'; import Probe from './DevProbe'; import './dev-probe.css'; createRoot(document.getElementById('root')!).render(<Probe/>);",
   );
   await compose('up', '-d', '--no-build', '--wait', '--wait-timeout', '90');
+  // Images contain the real app. Seed only the three synthetic UI fixtures as
+  // the service user before watching, without relying on newer initial_sync.
+  const fixtures = {};
+  for (const file of ['DevProbe.tsx', 'dev-probe.css', 'main.tsx'])
+    fixtures[file] = await readFile(join(root, 'src', file), 'utf8');
+  await compose(
+    'exec',
+    '-T',
+    'vite',
+    'node',
+    '--input-type=module',
+    '-e',
+    `import {writeFileSync} from 'node:fs';
+     for (const [file, content] of Object.entries(${JSON.stringify(fixtures)}))
+       writeFileSync('/app/src/' + file, content);`,
+  );
   watcher = spawn('docker', [...args, 'watch', '--no-up'], {
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,

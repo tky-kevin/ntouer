@@ -22,7 +22,7 @@ npm run dev:full     # https://localhost：Node／OCR／SQLite + 前端熱更新
 npm run dev:full:stop # 停止完整本機服務，保留資料
 ```
 
-完整熱更新模式需要 Docker Compose 2.32.0 以上及 `deploy/node/.env`；首次設定、PWA 快取切換與還原建置模式見 [本機開發指南](docs/NODE-DEVELOPMENT.md)。原本兩個 Workers 的靜態開發命令改名為 `npm run dev:cloudflare`。
+完整熱更新模式需要 Docker Compose 2.38.2 以上及 `deploy/node/.env`；首次設定、PWA 快取切換與還原建置模式見 [本機開發指南](docs/NODE-DEVELOPMENT.md)。原本兩個 Workers 的靜態開發命令改名為 `npm run dev:cloudflare`。
 
 瀏覽器回歸只用合成教務回應與隔離的本機資料，不需帳密或啟動 API：
 

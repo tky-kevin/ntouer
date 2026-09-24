@@ -16,12 +16,10 @@ services:
         - action: sync+restart
           path: ../../backend
           target: /app/backend
-          initial_sync: true
           ignore: [runtime/node/ocr/requirements.txt]
         - action: sync+restart
           path: ../../packages
           target: /app/packages
-          initial_sync: true
         - action: rebuild
           path: ../../package.json
         - action: rebuild
@@ -46,27 +44,21 @@ services:
         - action: sync
           path: ../../src
           target: /app/src
-          initial_sync: true
         - action: sync
           path: ../../packages
           target: /app/packages
-          initial_sync: true
         - action: sync
           path: ../../public
           target: /app/public
-          initial_sync: true
         - action: sync
           path: ../../index.html
           target: /app/index.html
-          initial_sync: true
         - action: sync+restart
           path: ../../vite.config.ts
           target: /app/vite.config.ts
-          initial_sync: true
         - action: sync+restart
           path: ../../tsconfig.json
           target: /app/tsconfig.json
-          initial_sync: true
         - action: rebuild
           path: ../../package.json
         - action: rebuild
