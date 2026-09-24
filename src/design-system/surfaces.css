@@ -144,6 +144,22 @@ progress::-moz-progress-bar,
 meter::-moz-meter-bar {
   background: var(--signal-fill);
 }
+/* Repeat whole parallelograms across the actual value width, including both ends. */
+progress {
+  --signal-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 14' preserveAspectRatio='none'%3E%3Cpath d='M5 0H17L12 14H0Z'/%3E%3C/svg%3E");
+}
+progress::-webkit-progress-value {
+  background: var(--accent);
+  mask-image: var(--signal-mask);
+  mask-size: var(--signal-pitch) 100%;
+  mask-repeat: round no-repeat;
+}
+progress::-moz-progress-bar {
+  background: var(--accent);
+  mask-image: var(--signal-mask);
+  mask-size: var(--signal-pitch) 100%;
+  mask-repeat: round no-repeat;
+}
 progress:not([value]) {
   background: var(--signal-fill);
   background-size: var(--signal-travel) 100%;

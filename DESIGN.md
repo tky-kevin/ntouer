@@ -206,6 +206,8 @@ components:
 
 `src/design-system/tokens.css` 集中配色、字級、間距與形狀／深度 token；`surfaces.css` 擁有卡片、標籤、進度條，`controls.css` 擁有控件狀態，`motion.css` 擁有動態。頁面只組合元件與配置內容，不各自建立陰影或載入紋理。
 
+確定進度的填色寬度保留真實比例；內部分段以完整平行四邊形排列，頭尾保留斜邊，不以垂直邊界截斷末格。
+
 | Token／元件 | 用途 |
 | --- | --- |
 | `--slant-cut`、`--shape-slant` | 導覽的 12px 斜切選取面；文字與完整矩形點擊區不裁切 |
