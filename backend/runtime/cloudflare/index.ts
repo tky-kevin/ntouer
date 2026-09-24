@@ -55,12 +55,15 @@ export function d1Sessions(db: D1Database): SessionStore {
     },
   };
 }
-export function cloudflareRuntime(env: ApiEnv): Runtime {
-  return { ...env, sessions: d1Sessions(env.DB), solveCaptcha: cloudflareOcr(env.AI) };
+export function cloudflareRuntime(
+  env: ApiEnv,
+  transport: typeof fetch = (input, init) => fetch(input, init),
+): Runtime {
+  return { ...env, transport, sessions: d1Sessions(env.DB), solveCaptcha: cloudflareOcr(env.AI) };
 }
 
-export async function scheduledRuntime(env: ApiEnv): Promise<Runtime> {
-  const runtime = cloudflareRuntime(env);
+export async function scheduledRuntime(env: ApiEnv, transport?: typeof fetch): Promise<Runtime> {
+  const runtime = cloudflareRuntime(env, transport);
   if (env.RELEASE_CHANNEL !== 'staging') return runtime;
   let drill: { id: string; expiresAt: number } | null;
   try {

@@ -111,6 +111,7 @@ export type MonitorState = {
 };
 // Narrow the storage port to the operations used here; the runtime KV binding satisfies it.
 export type MonitorEnvironment = {
+  transport: typeof fetch;
   NTOU_ENTRY_URL: string;
   NTOU_EXPECTED_MARKERS: string;
   DISCORD_WEBHOOK_URL: string;
@@ -169,7 +170,7 @@ export async function runMonitor(
   } catch (error) {
     return storageError('get', error);
   }
-  const check = await checkProtocol(env.NTOU_ENTRY_URL, env.NTOU_EXPECTED_MARKERS);
+  const check = await checkProtocol(env.NTOU_ENTRY_URL, env.NTOU_EXPECTED_MARKERS, env.transport);
   const { state, alert } = transition(previous, check);
   let messageId: string | undefined;
   state.lastNotification = previous?.lastNotification;
@@ -184,6 +185,7 @@ export async function runMonitor(
         messageId = await sendDiscord(
           env.DISCORD_WEBHOOK_URL,
           `NTOUer [${env.RELEASE_CHANNEL || 'local'}]${env.DRILL_ID ? ` [監測演練 ${env.DRILL_ID}]` : ''} 教務入口${alert === 'incident' ? '異常' : '恢復'}：${check.code}（${check.checkedAt}）。檢查範圍：公開入口，非登入後課表／成績。`,
+          env.transport,
         );
         state.delivery = 'sent';
         state.notifiedAt = check.checkedAt;

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { scheduledRuntime } from './index.ts';
+import { runMonitor, type MonitorState } from '../../monitoring/health.ts';
 
 test('drill storage failure rejects with sanitized error before monitoring', async () => {
   const env = {
@@ -39,4 +40,23 @@ test('fault injection is staging-only, bounded, and leaves original bindings unc
   record.expiresAt = Date.now() + 60_000;
   env.NTOU_EXPECTED_MARKERS = 'invalid-json';
   assert.equal((await scheduledRuntime(env)).NTOU_EXPECTED_MARKERS, 'invalid-json');
+
+  let probes = 0;
+  const runtime = await scheduledRuntime(env, async (input) => {
+    assert.equal(String(input), 'https://example.ntou.edu.tw/');
+    probes++;
+    return new Response('<form>', { headers: { 'Content-Type': 'text/html' } });
+  });
+  runtime.NTOU_ENTRY_URL = 'https://example.ntou.edu.tw';
+  runtime.NTOU_EXPECTED_MARKERS = '["form"]';
+  let saved: MonitorState | undefined;
+  runtime.MONITOR = {
+    get: async () => null,
+    put: async (_key, value) => {
+      saved = JSON.parse(value);
+    },
+  };
+  assert.deepEqual(await runMonitor(runtime), { persisted: true });
+  assert.equal(saved?.check.status, 'healthy');
+  assert.equal(probes, 1);
 });

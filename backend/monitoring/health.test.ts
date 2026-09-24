@@ -7,34 +7,30 @@ import { runScheduled } from '../scheduled.ts';
 import { nodeRuntime } from '../runtime/node/index.ts';
 
 test('scheduled storage failures reject after session cleanup; success resolves', async () => {
-  const original = globalThis.fetch;
-  globalThis.fetch = async () =>
+  const transport: typeof fetch = async () =>
     new Response('<form>', { headers: { 'Content-Type': 'text/html' } });
-  try {
-    for (const failure of ['get', 'put', 'none']) {
-      const runtime = nodeRuntime({
-        NTOU_ENTRY_URL: 'https://example.ntou.edu.tw',
-        NTOU_EXPECTED_MARKERS: '["form"]',
-      });
-      let pruned = false;
-      runtime.sessions!.prune = async () => {
-        pruned = true;
-      };
-      runtime.MONITOR = {
-        get: async () => {
-          if (failure === 'get') throw new Error('private provider detail');
-          return null;
-        },
-        put: async () => {
-          if (failure === 'put') throw new Error('private provider detail');
-        },
-      };
-      if (failure === 'none') await runScheduled(runtime);
-      else await assert.rejects(runScheduled(runtime), /^Error: SCHEDULED_MONITOR_FAILED$/);
-      assert.equal(pruned, true);
-    }
-  } finally {
-    globalThis.fetch = original;
+  for (const failure of ['get', 'put', 'none']) {
+    const runtime = nodeRuntime({
+      transport,
+      NTOU_ENTRY_URL: 'https://example.ntou.edu.tw',
+      NTOU_EXPECTED_MARKERS: '["form"]',
+    });
+    let pruned = false;
+    runtime.sessions!.prune = async () => {
+      pruned = true;
+    };
+    runtime.MONITOR = {
+      get: async () => {
+        if (failure === 'get') throw new Error('private provider detail');
+        return null;
+      },
+      put: async () => {
+        if (failure === 'put') throw new Error('private provider detail');
+      },
+    };
+    if (failure === 'none') await runScheduled(runtime);
+    else await assert.rejects(runScheduled(runtime), /^Error: SCHEDULED_MONITOR_FAILED$/);
+    assert.equal(pruned, true);
   }
 });
 
@@ -152,30 +148,26 @@ test('Discord failure persists pending incident and retries recovery', async () 
       },
     },
   };
-  const original = globalThis.fetch;
   let attempts = 0;
-  globalThis.fetch = async (url) => {
+  const transport: typeof fetch = async (url) => {
     if (String(url).includes('discord.com')) {
       attempts++;
       return attempts === 1 ? new Response(null, { status: 500 }) : Response.json({ id: '123456' });
     }
     return new Response('<form>', { headers: { 'Content-Type': 'text/html' } });
   };
-  try {
-    await runMonitor(env);
-    assert.equal(state?.delivery, 'pending');
-    assert.equal(state?.incident, true);
-    await runMonitor(env);
-    assert.equal(state?.incident, false);
-    assert.equal(state?.delivery, 'sent');
-    assert.equal(attempts, 2);
-  } finally {
-    globalThis.fetch = original;
-  }
+  await runMonitor({ ...env, transport });
+  assert.equal(state?.delivery, 'pending');
+  assert.equal(state?.incident, true);
+  await runMonitor({ ...env, transport });
+  assert.equal(state?.incident, false);
+  assert.equal(state?.delivery, 'sent');
+  assert.equal(attempts, 2);
 });
 
 test('monitor storage failures are returned without throwing from the monitor core', async () => {
   const base = {
+    transport: async () => new Response('<form>', { headers: { 'Content-Type': 'text/html' } }),
     NTOU_ENTRY_URL: 'https://example.ntou.edu.tw',
     NTOU_EXPECTED_MARKERS: '["form"]',
     DISCORD_WEBHOOK_URL: '',
@@ -191,31 +183,23 @@ test('monitor storage failures are returned without throwing from the monitor co
   });
   assert.deepEqual(getFailure, { persisted: false, operation: 'get', errorType: 'Error' });
 
-  const original = globalThis.fetch;
-  globalThis.fetch = async () =>
-    new Response('<form>', { headers: { 'Content-Type': 'text/html' } });
-  try {
-    const putFailure = await runMonitor({
-      ...base,
-      MONITOR: {
-        get: async () => null,
-        put: async () => {
-          throw new Error('KV unavailable');
-        },
+  const putFailure = await runMonitor({
+    ...base,
+    MONITOR: {
+      get: async () => null,
+      put: async () => {
+        throw new Error('KV unavailable');
       },
-    });
-    assert.deepEqual(putFailure, { persisted: false, operation: 'put', errorType: 'Error' });
-  } finally {
-    globalThis.fetch = original;
-  }
+    },
+  });
+  assert.deepEqual(putFailure, { persisted: false, operation: 'put', errorType: 'Error' });
 });
 
 test('Cron state records real receipt and suppresses repeat incident and recovery with fake providers', async () => {
   let saved: MonitorState | null = null;
   let healthy = false,
     messages = 0;
-  const original = globalThis.fetch;
-  globalThis.fetch = async (url, init) => {
+  const transport: typeof fetch = async (url, init) => {
     if (String(url).includes('discord.com')) {
       messages++;
       assert.deepEqual(JSON.parse(String(init?.body)).allowed_mentions, { parse: [] });
@@ -238,30 +222,29 @@ test('Cron state records real receipt and suppresses repeat incident and recover
     },
   };
   const run = () =>
-    runMonitor(env, {
-      trigger: 'cloudflare-cron',
-      cron: '* * * * *',
-      scheduledAt: new Date().toISOString(),
-    });
+    runMonitor(
+      { ...env, transport },
+      {
+        trigger: 'cloudflare-cron',
+        cron: '* * * * *',
+        scheduledAt: new Date().toISOString(),
+      },
+    );
   const state = () => saved as unknown as MonitorState;
-  try {
-    await run();
-    assert.equal(messages, 0);
-    await run();
-    assert.equal(messages, 1);
-    assert.equal(state().lastNotification?.messageId, '1');
-    await run();
-    assert.equal(messages, 1);
-    healthy = true;
-    await run();
-    assert.equal(messages, 2);
-    assert.equal(state().lastNotification?.kind, 'recovery');
-    await run();
-    assert.equal(messages, 2);
-    assert.equal(state().run?.trigger, 'cloudflare-cron');
-    assert.equal(state().history?.length, 5);
-    assert.equal(new Set(state().history?.map((item) => item.runId)).size, 5);
-  } finally {
-    globalThis.fetch = original;
-  }
+  await run();
+  assert.equal(messages, 0);
+  await run();
+  assert.equal(messages, 1);
+  assert.equal(state().lastNotification?.messageId, '1');
+  await run();
+  assert.equal(messages, 1);
+  healthy = true;
+  await run();
+  assert.equal(messages, 2);
+  assert.equal(state().lastNotification?.kind, 'recovery');
+  await run();
+  assert.equal(messages, 2);
+  assert.equal(state().run?.trigger, 'cloudflare-cron');
+  assert.equal(state().history?.length, 5);
+  assert.equal(new Set(state().history?.map((item) => item.runId)).size, 5);
 });

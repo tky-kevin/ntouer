@@ -7,17 +7,19 @@ import { join } from 'node:path';
 import { openNodeStorage } from './sqlite.ts';
 import { nodeRuntime } from './index.ts';
 import { createNodeServer } from './server.ts';
-import { AisSession } from '../../adapters/ntou/http.ts';
 
-test('Node HTTP login, restart, identity, CSRF, logout and revocation use the persistent shared contract', async (t) => {
+test('Node HTTP login, restart, identity, CSRF, logout and revocation use the persistent shared contract', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ntouer-http-'));
   const file = join(dir, 'api.sqlite');
   const secret = Buffer.alloc(32, 7).toString('base64');
   const fixture = readFileSync(new URL('../../fixtures/ntou-login.html', import.meta.url), 'utf8');
   let posts = 0,
     ocrCalls = 0;
-  t.mock.method(AisSession.prototype, 'page', async (path: string, fields?: URLSearchParams) => {
-    const url = new URL(path, 'https://ais.ntou.edu.tw');
+  const transport: typeof fetch = async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname.includes('Captcha'))
+      return new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'image/png' } });
+    const fields = init?.body ? new URLSearchParams(String(init.body)) : undefined;
     let html: string;
     if (url.pathname === '/DefaultQ.aspx') html = "location.href='Default.aspx';";
     else if (url.pathname === '/MainFrame.aspx')
@@ -29,17 +31,13 @@ test('Node HTTP login, restart, identity, CSRF, logout and revocation use the pe
       assert.equal(fields.get('M_PW2'), 'AB12');
       html = "<script>location.href='MainFrame.aspx';</script>";
     } else html = fixture;
-    return { url: url.href, html };
-  });
-  t.mock.method(AisSession.prototype, 'request', async () => ({
-    url: 'https://ais.ntou.edu.tw/Temp/Captcha/synthetic.png',
-    type: 'image/png',
-    bytes: new Uint8Array([1, 2, 3]),
-  }));
+    return new Response(html, { headers: { 'Content-Type': 'text/html' } });
+  };
   let storage = openNodeStorage(file);
   const runtime = () =>
     nodeRuntime({
       ...storage,
+      transport,
       SESSION_ENCRYPTION_KEY: secret,
       solveCaptcha: async (bytes, type) => {
         ocrCalls++;
