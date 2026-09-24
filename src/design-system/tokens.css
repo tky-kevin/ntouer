@@ -43,8 +43,9 @@
   --shadow-step-panel: 4px;
   --shadow-step-dialog: 8px;
   --shadow-control: var(--shadow-step-control) var(--shadow-step-control) 0 var(--line);
-  --shadow-panel: var(--shadow-step-panel) var(--shadow-step-panel) 0 var(--accent);
-  --shadow-dialog: var(--shadow-step-dialog) var(--shadow-step-dialog) 0 var(--accent);
+  --shadow-color: color-mix(in srgb, var(--accent) 60%, #000);
+  --shadow-panel: var(--shadow-step-panel) var(--shadow-step-panel) 0 var(--shadow-color);
+  --shadow-dialog: var(--shadow-step-dialog) var(--shadow-step-dialog) 0 var(--shadow-color);
   --panel-padding: var(--space-5);
   --dialog-padding: var(--space-6);
   --dialog-width: 480px;
