@@ -107,7 +107,6 @@
   clip-path: var(--shape-slant);
 }
 /* Resolve the fill locally so custom palette previews inherit their own colors. */
-progress,
 meter {
   --signal-fill: repeating-linear-gradient(
     var(--signal-angle),
@@ -135,12 +134,10 @@ meter::-webkit-meter-bar {
   border-radius: var(--radius-control);
   height: var(--signal-height);
 }
-progress::-webkit-progress-value,
 meter::-webkit-meter-optimum-value {
   background: var(--signal-fill);
   border-radius: 0;
 }
-progress::-moz-progress-bar,
 meter::-moz-meter-bar {
   background: var(--signal-fill);
 }
@@ -148,8 +145,10 @@ meter::-moz-meter-bar {
 progress {
   --signal-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 14' preserveAspectRatio='none'%3E%3Cpath d='M5 0H17L12 14H0Z'/%3E%3C/svg%3E");
 }
-progress::-webkit-progress-value {
+progress::-webkit-progress-value,
+progress:not([value])::-webkit-progress-bar {
   background: var(--accent);
+  border-radius: 0;
   mask-image: var(--signal-mask);
   mask-size: var(--signal-pitch) 100%;
   mask-repeat: round no-repeat;
@@ -160,16 +159,23 @@ progress::-moz-progress-bar {
   mask-size: var(--signal-pitch) 100%;
   mask-repeat: round no-repeat;
 }
-progress:not([value]) {
-  background: var(--signal-fill);
-  background-size: var(--signal-travel) 100%;
-  animation: signal-scan var(--signal-duration) linear infinite;
-}
 progress:not([value])::-webkit-progress-bar {
-  background: transparent;
+  animation: signal-wait var(--signal-duration) ease-in-out infinite alternate;
 }
-@keyframes signal-scan {
+progress:not([value])::-moz-progress-bar {
+  width: 100%;
+  animation: signal-wait var(--signal-duration) ease-in-out infinite alternate;
+}
+@keyframes signal-wait {
   to {
-    background-position: var(--signal-travel) 0;
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  progress:not([value])::-webkit-progress-bar {
+    animation: none;
+  }
+  progress:not([value])::-moz-progress-bar {
+    animation: none;
   }
 }

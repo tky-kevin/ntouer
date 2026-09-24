@@ -207,11 +207,12 @@ components:
 `src/design-system/tokens.css` 集中配色、字級、間距與形狀／深度 token；`surfaces.css` 擁有卡片、標籤、進度條，`controls.css` 擁有控件狀態，`motion.css` 擁有動態。頁面只組合元件與配置內容，不各自建立陰影或載入紋理。
 
 確定進度的填色寬度保留真實比例；內部分段以完整平行四邊形排列，頭尾保留斜邊，不以垂直邊界截斷末格。
+等候回應沿用同一形狀、間距與底色，以整列平行四邊形的明暗變化表示等待，不提供百分比；減少動態模式下保持靜止。
 
 | Token／元件 | 用途 |
 | --- | --- |
 | `--slant-cut`、`--shape-slant` | 導覽的 12px 斜切選取面；文字與完整矩形點擊區不裁切 |
-| `--signal-*` | 14px 高、110 度斜紋的分段大小、間隔與移動速度；成績 meter 共用外觀，保留量測語意 |
+| `--signal-*` | 14px 高的斜紋分段、間距與等待明暗週期；成績 meter 保留 110 度斜紋及量測語意 |
 | `--border-fine`、`--border-strong`、`--edge-strong` | 1px 分隔、2px 結構邊界與跟隨主題的正文色 |
 | `--shadow-control`、`--shadow-panel`、`--shadow-dialog` | 3／4／8px 硬影；`--shadow-step-*` 提供位移尺度 |
 | `--control-height`、`--focus-*` | 至少 44px 點擊區與可讀焦點；彩色標題內使用 on-accent 焦點色 |
