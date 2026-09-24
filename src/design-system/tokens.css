@@ -28,6 +28,32 @@
   --space-12: 48px;
   --radius-control: 2px;
   --radius-dialog: var(--radius-control);
+  /* Shared geometry: slanted selection planes, straight readable content. */
+  --slant-cut: 12px;
+  --shape-slant: polygon(var(--slant-cut) 0, 100% 0, calc(100% - var(--slant-cut)) 100%, 0 100%);
+  --signal-angle: 110deg;
+  --signal-height: 14px;
+  --signal-segment: 14px;
+  --signal-pitch: 17px;
+  --signal-duration: 900ms;
+  --border-fine: 1px;
+  --border-strong: 2px;
+  --edge-strong: var(--text);
+  --shadow-step-control: 3px;
+  --shadow-step-panel: 4px;
+  --shadow-step-dialog: 8px;
+  --shadow-control: var(--shadow-step-control) var(--shadow-step-control) 0 var(--line);
+  --shadow-color: color-mix(in srgb, var(--accent) 60%, #000);
+  --shadow-panel: var(--shadow-step-panel) var(--shadow-step-panel) 0 var(--shadow-color);
+  --shadow-dialog: var(--shadow-step-dialog) var(--shadow-step-dialog) 0 var(--shadow-color);
+  --panel-padding: var(--space-5);
+  --dialog-padding: var(--space-6);
+  --dialog-width: 480px;
+  --dialog-gutter: 24px;
+  --control-height: 44px;
+  --focus-width: 2px;
+  --focus-offset: 3px;
+  --page-gutter: 40px;
   --duration-press: 120ms;
   --duration-enter: 220ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -36,11 +62,17 @@
   --duration-modal-exit: 170ms;
   --content-width: 1120px;
   --nav-height: 64px;
-  --header-height: 77px;
 }
 @media (max-width: 760px) {
   :root {
-    --header-height: 69px;
+    --page-gutter: 22px;
+    --dialog-padding: var(--space-5);
+  }
+}
+@media (max-width: 359px) {
+  :root {
+    --page-gutter: 16px;
+    --dialog-padding: var(--space-4);
   }
 }
 :root[data-theme='coral'] {

@@ -1,14 +1,9 @@
+import { ActionToast } from './design-system/Feedback';
+import { PageLoading } from './design-system/ResourceView';
+import { hasTimetableContent } from './lib/resource-state';
+import { restoreEvent, type DeletedEvent } from './lib/event-undo';
 import { useEffect, useState } from 'react';
-import {
-  ArrowLeft,
-  BookOpen,
-  CalendarDays,
-  Check,
-  Home,
-  LayoutGrid,
-  RefreshCw,
-  Settings2,
-} from 'lucide-react';
+import { RefreshCw, Settings2 } from 'lucide-react';
 import type { AcademicSnapshot, CampusEvent, SyncSection } from '../packages/contracts';
 import { EventEditor } from './EventEditor';
 import { CalendarManager } from './CalendarManager';
@@ -31,26 +26,21 @@ import { useTheme } from './design-system/use-theme';
 import type { CustomPalette } from './design-system/palette';
 import { usePageState, usePageScroll, validDate, useRelativeDate } from './lib/page-state';
 import { useCurrentDate } from './lib/use-current-date';
-import { sectionForView } from './lib/sync';
 import type { AgendaItem } from './lib/model';
-import { ErrorNotice } from './design-system/Errors';
+import { ErrorNotice, useErrorDialog } from './design-system/Errors';
 import type { Operation } from './design-system/AsyncStatus';
-import { AuthRequired, Modal, ModalPresence } from './design-system/components';
+import { Modal, ModalPresence } from './design-system/components';
+import { Navigation, navigation } from './design-system/Navigation';
+import { SlantBadge } from './design-system/Surfaces';
 
 type View = 'home' | 'grades' | 'timetable' | 'calendar' | 'system';
-const navigation = [
-  { id: 'home', label: '首頁', icon: Home },
-  { id: 'grades', label: '成績', icon: BookOpen },
-  { id: 'timetable', label: '課表', icon: LayoutGrid },
-  { id: 'calendar', label: '行事曆', icon: CalendarDays },
-] as const;
 export function App({
   onDeleteLocal,
   onLogin,
   onViewChange,
   syncProgress = 0,
   pendingSections = [],
-  initializing = false,
+  pendingTimetableTerms = [],
   snapshot,
   onLogout,
   onRefresh,
@@ -68,7 +58,7 @@ export function App({
   onViewChange: (view: string) => void;
   syncProgress?: number;
   pendingSections?: SyncSection[];
-  initializing?: boolean;
+  pendingTimetableTerms?: string[];
   rawSnapshot: AcademicSnapshot;
   workspace: Workspace;
   onWorkspaceChange: (workspace: Workspace) => Promise<void>;
@@ -98,7 +88,7 @@ export function App({
   useTheme(theme, custom);
   function saveCustom(palette: CustomPalette) {
     persistCustom(palette);
-    setNotice('已套用自訂配色');
+    showNotice('已套用自訂配色');
   }
   const [view, setView] = usePageState<View>('view', 'home', (v) =>
     ['home', 'grades', 'timetable', 'calendar', 'system'].includes(String(v)),
@@ -119,15 +109,35 @@ export function App({
   const [detail, setDetail] = useState<AgendaItem | null>(null);
   const [editingEvent, setEditingEvent] = useState<CampusEvent | undefined>();
   const [notice, setNotice] = useState('');
+  const [deletedEvent, setDeletedEvent] = useState<DeletedEvent | null>(null);
+  function showNotice(message: string) {
+    setDeletedEvent(null);
+    setNotice(message);
+  }
+  const [undoBusy, setUndoBusy] = useState(false);
+  const report = useErrorDialog();
+  async function undoDelete() {
+    if (!deletedEvent || undoBusy) return;
+    setUndoBusy(true);
+    try {
+      await onWorkspaceChange(restoreEvent(workspace, deletedEvent));
+      setDeletedEvent(null);
+      showNotice('活動已復原');
+    } catch (error) {
+      report(error);
+    } finally {
+      setUndoBusy(false);
+    }
+  }
   const upcoming = events
     .filter((e) => e.date >= today)
     .sort((a, b) => a.date.localeCompare(b.date));
   useEffect(() => {
-    if (!notice) return;
+    if (!notice || deletedEvent) return;
     const id = window.setTimeout(() => setNotice(''), 2600);
     return () => clearTimeout(id);
-  }, [notice]);
-  const captureScroll = usePageScroll(view, !initializing);
+  }, [notice, deletedEvent]);
+  const captureScroll = usePageScroll(view, true);
   useEffect(() => onViewChange(view), [view, onViewChange]);
   function go(next: View) {
     if (next !== view) captureScroll();
@@ -139,15 +149,25 @@ export function App({
   function chooseDay(day: string) {
     setSelectedDate(day);
   }
+  function openCourseEditor(snapshot: AcademicSnapshot) {
+    setEditingSnapshot(snapshot);
+    setDialog('courses');
+  }
   function changeDemoDate(day: string) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < '2026-01-01' || day > '2027-12-31') return;
     if (!demo) return;
     setDemoDate(day);
     chooseDay(day);
   }
+  const loadingHome =
+    pendingSections.includes('courses') &&
+    !hasTimetableContent(rawSnapshot, workspace, rawSnapshot.term.id) &&
+    !events.length;
+  const loadingCalendar =
+    pendingSections.includes('calendar') && !snapshot.calendar && !events.length;
   const pageTitle =
     view === 'home'
-      ? '海大人'
+      ? '首頁'
       : view === 'system'
         ? '設計系統'
         : navigation.find((n) => n.id === view)!.label;
@@ -157,46 +177,24 @@ export function App({
         跳至內容
       </a>
       <div className="app-shell">
-        <header className="app-header">
-          <div className="title-group">
-            {view === 'system' && (
-              <button className="icon-button" onClick={() => go('home')} aria-label="回首頁">
-                <ArrowLeft size={22} />
-              </button>
-            )}
-            <h1>{pageTitle}</h1>
-            {import.meta.env.MODE === 'staging' && <span className="demo-badge">測試版</span>}
-            {demo && <span className="demo-badge">模擬資料</span>}
-          </div>
-          <div className="header-actions">
-            {!demo && (
-              <button
-                className="icon-button"
-                aria-label="更新資料"
-                title={authenticated ? '更新資料' : '更新公開校曆；已儲存帳密時自動登入同步'}
-                disabled={syncing}
-                onClick={onRefresh}
-              >
-                <RefreshCw className={syncing ? 'loading-spinner' : ''} size={21} />
-                {syncing && operation === 'snapshot' && (
-                  <span className="sync-percent" aria-label={`同步完成 ${syncProgress}%`}>
-                    {syncProgress}%
-                  </span>
-                )}
-              </button>
-            )}
-            <button
-              className="icon-button"
-              aria-label="開啟設定"
-              onClick={() => setDialog('settings')}
-            >
-              <Settings2 size={22} strokeWidth={1.5} />
-            </button>
-          </div>
-        </header>
-        <main id="main" key={view} className={`page-content view-${view}`}>
+        <main
+          id="main"
+          key={view}
+          className={`page-content view-${view}`}
+          aria-labelledby="page-title"
+          tabIndex={-1}
+        >
+          <h1 id="page-title" className={view === 'system' ? 'system-title' : 'sr-only'}>
+            {pageTitle}
+          </h1>
+          {(demo || import.meta.env.MODE === 'staging') && (
+            <div className="environment-labels">
+              {import.meta.env.MODE === 'staging' && <SlantBadge>測試版</SlantBadge>}
+              {demo && <SlantBadge>模擬資料</SlantBadge>}
+            </div>
+          )}
           <ErrorNotice message={syncError} />
-          {!initializing && view !== 'system' && (
+          {view !== 'system' && (
             <SemesterNotice
               snapshot={rawSnapshot}
               today={today}
@@ -204,77 +202,68 @@ export function App({
               onRefresh={onRefresh}
             />
           )}
-          {(initializing ||
-            (pendingSections.includes(sectionForView(view)) &&
-              (view === 'grades'
-                ? !snapshot.gradesStatus
-                : view === 'calendar'
-                  ? !snapshot.calendar
-                  : !snapshot.timetable))) && (
-            <div className="primary-loading" role="status">
-              <RefreshCw className="loading-spinner" size={36} />
-              <p>
-                {initializing
-                  ? '讀取本機資料…'
-                  : `正在取得${view === 'grades' ? '成績' : view === 'calendar' ? '校曆' : '課表'}…`}
-              </p>
-              <progress aria-label="載入目前頁面資料" />
-            </div>
-          )}
-          {view === 'home' && (
-            <HomeView
-              snapshot={snapshot}
-              today={today}
-              preferences={preferences}
-              onCountdowns={() => setDialog('countdown')}
-              onShortcuts={() => setDialog('shortcuts')}
-              onShortcut={(id) => (id === 'settings' ? setDialog('settings') : go(id))}
-              onDay={(date) => {
-                chooseDay(date);
-                go('calendar');
-              }}
-              onSelect={setDetail}
-            />
-          )}
+          {view === 'home' &&
+            (loadingHome ? (
+              <PageLoading message="正在取得課表…" />
+            ) : (
+              <HomeView
+                snapshot={snapshot}
+                today={today}
+                preferences={preferences}
+                onCountdowns={() => setDialog('countdown')}
+                onShortcuts={() => setDialog('shortcuts')}
+                onShortcut={(id) => (id === 'settings' ? setDialog('settings') : go(id))}
+                onDay={(date) => {
+                  chooseDay(date);
+                  go('calendar');
+                }}
+                onSelect={setDetail}
+              />
+            ))}
           {view === 'grades' && (
-            <GradesView snapshot={snapshot} authenticated={authenticated} onLogin={onLogin} />
+            <GradesView
+              snapshot={snapshot}
+              authenticated={authenticated}
+              onLogin={onLogin}
+              pending={pendingSections.includes('grades')}
+            />
           )}
 
           {view === 'timetable' && (
-            <>
-              {!authenticated && !rawSnapshot.timetable && <AuthRequired onLogin={onLogin} />}
-              <TimetableView
-                snapshot={rawSnapshot}
-                workspace={workspace}
-                onEdit={(s) => {
-                  setEditingSnapshot(s);
-                  setDialog('courses');
-                }}
-                onSelect={setDetail}
-                today={today}
-                syncing={syncing}
-              />
-            </>
+            <TimetableView
+              snapshot={rawSnapshot}
+              workspace={workspace}
+              onEdit={openCourseEditor}
+              onSelect={setDetail}
+              today={today}
+              authenticated={authenticated}
+              onLogin={onLogin}
+              pending={pendingSections.includes('courses')}
+              pendingTerms={pendingTimetableTerms}
+            />
           )}
 
-          {view === 'calendar' && (
-            <>
-              <CalendarView
-                onAdd={() => {
-                  setEditingEvent(undefined);
-                  setDialog('new-event');
-                }}
-                workspace={workspace}
-                onManageCalendars={() => setDialog('calendars')}
-                snapshot={snapshot}
-                events={events}
-                today={today}
-                date={selectedDate}
-                onDate={chooseDay}
-                onSelect={setDetail}
-              />
-            </>
-          )}
+          {view === 'calendar' &&
+            (loadingCalendar ? (
+              <PageLoading message="正在取得校曆…" />
+            ) : (
+              <>
+                <CalendarView
+                  onAdd={() => {
+                    setEditingEvent(undefined);
+                    setDialog('new-event');
+                  }}
+                  workspace={workspace}
+                  onManageCalendars={() => setDialog('calendars')}
+                  snapshot={snapshot}
+                  events={events}
+                  today={today}
+                  date={selectedDate}
+                  onDate={chooseDay}
+                  onSelect={setDetail}
+                />
+              </>
+            ))}
           {view === 'system' && (
             <SystemView
               snapshot={snapshot}
@@ -283,32 +272,54 @@ export function App({
               custom={custom}
               onTheme={setTheme}
               onCustom={saveCustom}
-              onNotice={setNotice}
+              onNotice={showNotice}
               onSelect={setDetail}
             />
           )}
         </main>
-        <nav className="bottom-nav" data-active={view} aria-label="主要分頁">
-          {navigation.map((n) => (
+        <Navigation
+          value={view}
+          onChange={go}
+          actionActive={dialog === 'settings'}
+          action={
             <button
-              key={n.id}
-              className={`nav-tab ${view === n.id ? 'active' : ''}`}
-              aria-current={view === n.id ? 'page' : undefined}
-              onClick={() => go(n.id)}
+              className={`nav-tab nav-settings ${dialog === 'settings' ? 'active' : ''}`}
+              aria-label="開啟設定"
+              aria-haspopup="dialog"
+              aria-expanded={dialog === 'settings'}
+              aria-busy={syncing}
+              onClick={() => setDialog('settings')}
             >
-              <span>{n.label}</span>
+              {syncing ? (
+                <RefreshCw className="loading-spinner" size={20} />
+              ) : (
+                <Settings2 size={21} />
+              )}
+              {syncing && operation === 'snapshot' && (
+                <span className="sync-percent" aria-label={`同步完成 ${syncProgress}%`}>
+                  {syncProgress}%
+                </span>
+              )}
             </button>
-          ))}
-        </nav>
+          }
+        />
       </div>
-      <div className={`toast ${notice ? 'visible' : ''}`} role="status">
-        {notice && (
-          <>
-            <Check size={16} />
-            {notice}
-          </>
-        )}
-      </div>
+      <ActionToast
+        message={notice}
+        onDismiss={() => {
+          showNotice('');
+          setDeletedEvent(null);
+        }}
+        action={
+          deletedEvent
+            ? {
+                label: undoBusy ? '復原中…' : '復原',
+                onClick: () => void undoDelete(),
+                disabled: undoBusy || syncing,
+              }
+            : undefined
+        }
+      />
       <SettingsDialog
         open={dialog === 'settings'}
         onClose={() => setDialog(null)}
@@ -320,10 +331,13 @@ export function App({
         today={today}
         onDate={changeDemoDate}
         authenticated={authenticated}
-        calendarAvailable={snapshot.calendar?.status === 'available'}
         storageFailed={storageFailed}
         syncing={syncing}
         operation={operation}
+        onRefresh={() => {
+          setDialog(null);
+          onRefresh();
+        }}
         onLogout={onLogout}
         onDeleteLocal={onDeleteLocal}
         onLogin={() => {
@@ -331,6 +345,7 @@ export function App({
           onLogin();
         }}
         onLocalData={() => setDialog('local-data')}
+        onAddCourse={() => openCourseEditor(rawSnapshot)}
         onSystem={() => go('system')}
       />
       <ModalPresence>
@@ -341,7 +356,7 @@ export function App({
               onSave={(value) => {
                 saveShortcuts(value);
                 setDialog(null);
-                setNotice('常用功能已更新');
+                showNotice('常用功能已更新');
               }}
             />
           </Modal>
@@ -358,7 +373,7 @@ export function App({
               onSave={(value) => {
                 saveCountdowns(value);
                 setDialog(null);
-                setNotice('倒數已更新');
+                showNotice('倒數已更新');
               }}
             />
           </Modal>
@@ -370,6 +385,10 @@ export function App({
             <EventEditor
               key={editingEvent?.id || 'new'}
               event={editingEvent}
+              onRemoved={(event) => {
+                setDeletedEvent(event);
+                setNotice('活動已刪除');
+              }}
               date={selectedDate}
               workspace={workspace}
               onChange={onWorkspaceChange}

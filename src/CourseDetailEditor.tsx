@@ -1,3 +1,5 @@
+import { FormField } from './design-system/FormField';
+import { SignalProgress } from './design-system/Surfaces';
 import { CourseColor } from './design-system/CourseColor';
 import { useState } from 'react';
 import type { AgendaItem } from './lib/model';
@@ -54,10 +56,9 @@ export function CourseDetailEditor({
       }}
     >
       <fieldset className="editor-fields" disabled={busy}>
-        <label className="field">
-          課程備註
+        <FormField label="課程備註">
           <textarea name="note" defaultValue={edit.note} maxLength={2000} />
-        </label>
+        </FormField>
         <CourseColor name="color" value={color} onChange={setColor} />
         <div className="local-actions">
           <button className="button button-primary">儲存課程</button>
@@ -79,7 +80,7 @@ export function CourseDetailEditor({
         </div>
         <p className="footnote">僅修改本機課表，不會變更教務選課。</p>
       </fieldset>
-      {busy && <progress aria-label="正在保存課程" />}
+      {busy && <SignalProgress label="正在保存課程" />}
     </form>
   );
 }

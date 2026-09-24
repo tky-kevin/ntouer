@@ -61,7 +61,7 @@ async function verify(page) {
     signed = false;
     offline = false;
     await page.goto('http://127.0.0.1:4173');
-    await page.getByRole('button', { name: '更新資料', exact: true }).waitFor();
+    await page.getByRole('button', { name: '開啟設定', exact: true }).waitFor();
     await page.evaluate(async () => {
       const event = (id, title) => ({
         id,
@@ -179,7 +179,7 @@ async function verify(page) {
     )
       throw Error('Successful login did not continue one synchronization');
     await page.reload();
-    await page.getByRole('button', { name: '更新資料', exact: true }).waitFor();
+    await page.getByRole('button', { name: '開啟設定', exact: true }).waitFor();
     if ((await read())[2].events.length !== 2)
       throw Error('Merged workspace did not survive reload');
     await page.screenshot({ path: `output/playwright/login-workspace-success-${width}.png` });

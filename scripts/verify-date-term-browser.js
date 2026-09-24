@@ -81,7 +81,7 @@ async function verify(page) {
   });
   await page.clock.setFixedTime(new Date('2026-09-22T23:59:59+08:00'));
   await page.goto('http://127.0.0.1:4173');
-  await page.getByRole('heading', { name: '海大人', exact: true }).waitFor();
+  await page.getByRole('heading', { name: '首頁', exact: true }).waitFor();
   const save = async (value) =>
     page.evaluate(async (value) => {
       const db = await new Promise((resolve) => {
@@ -112,7 +112,7 @@ async function verify(page) {
     await page.setViewportSize({ width, height });
     await save(workspace);
     await page.reload();
-    await page.getByRole('heading', { name: '海大人', exact: true }).waitFor();
+    await page.getByRole('heading', { name: '首頁', exact: true }).waitFor();
     const callCount = calls.length;
     await nav('行事曆');
     await page.locator('.calendar-date-cell.is-today[aria-label^="2026-09-22"]').waitFor();
@@ -157,15 +157,15 @@ async function verify(page) {
     await page.locator('dialog').waitFor({ state: 'hidden' });
     await page.context().setOffline(false);
     await nav('成績');
-    await page.getByRole('button', { name: '更新資料', exact: true }).click();
+    await ui.refresh(page);
     await page.getByRole('dialog', { name: '無法完成操作' }).waitFor();
     await page.getByRole('button', { name: '知道了', exact: true }).click();
     await page.getByRole('rowheader', { name: /保留成績/ }).waitFor();
-    await page.getByText(/以下保留上次保存的資料/).waitFor();
+    await page.getByText(/顯示上次保存的資料/).waitFor();
     await page.reload();
     await page.getByRole('rowheader', { name: /保留成績/ }).waitFor();
     mode = 'invalid';
-    await page.getByRole('button', { name: '更新資料', exact: true }).click();
+    await ui.refresh(page);
     await page.getByRole('dialog', { name: '無法完成操作' }).waitFor();
     await page.getByText('錯誤資訊', { exact: true }).click();
     await page.getByText('qa-dto', { exact: false }).waitFor();
@@ -177,6 +177,7 @@ async function verify(page) {
       .locator('[data-calendar-status]')
       .filter({ hasText: '校曆使用已驗證副本' })
       .waitFor();
+    await page.locator('[data-calendar-status] summary').click();
     if (!(await page.locator('[data-calendar-status]').innerText()).includes('2026年9月1日'))
       throw Error('Original calendar check date lost');
     await page.locator('dialog').waitFor({ state: 'hidden' });
@@ -223,7 +224,7 @@ async function verify(page) {
       buffer: Buffer.from(JSON.stringify(backup)),
     });
     await page.getByRole('button', { name: '確認取代並重新載入' }).click();
-    await page.getByRole('heading', { name: '海大人', exact: true }).waitFor();
+    await page.getByRole('heading', { name: '首頁', exact: true }).waitFor();
     if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
       throw Error('Layout overflow');
     await page.clock.setFixedTime(new Date('2026-09-22T23:59:59+08:00'));

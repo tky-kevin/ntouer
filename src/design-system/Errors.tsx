@@ -1,3 +1,4 @@
+import { Disclosure } from './Disclosure';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { errorMessage, type ErrorMessage } from '../lib/error-message';
 import { Modal, ModalPresence } from './components';
@@ -28,8 +29,7 @@ export function ErrorDialogs({ children }: { children: ReactNode }) {
                 <p key={message}>{message}</p>
               ))}
             </div>
-            <details className="error-diagnostics">
-              <summary>錯誤資訊</summary>
+            <Disclosure className="error-diagnostics" title="錯誤資訊">
               {queue[0].map((error, i) => (
                 <div key={i}>
                   <p>
@@ -39,7 +39,7 @@ export function ErrorDialogs({ children }: { children: ReactNode }) {
                   {error.requestId && <p>查詢編號：{error.requestId}</p>}
                 </div>
               ))}
-            </details>
+            </Disclosure>
             <button className="button button-primary full-width" onClick={close}>
               知道了
             </button>

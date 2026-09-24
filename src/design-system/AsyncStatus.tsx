@@ -1,3 +1,4 @@
+import { SignalProgress } from './Surfaces';
 import { useEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 export type Operation = 'login' | 'snapshot' | 'logout' | 'demo';
@@ -32,7 +33,7 @@ export function AsyncStatus({
       </p>
       {long && (
         <>
-          <progress aria-label={label} />
+          <SignalProgress label={label} />
           <small>
             {operation === 'login'
               ? '1 / 2 · 完成登入後會自動同步資料'

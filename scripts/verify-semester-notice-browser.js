@@ -62,7 +62,7 @@ async function verify(page) {
   });
   await page.clock.setFixedTime(new Date('2027-02-01T00:01:00+08:00'));
   await page.goto('http://127.0.0.1:4173');
-  await page.getByRole('heading', { name: '海大人', exact: true }).waitFor();
+  await page.getByRole('heading', { name: '首頁', exact: true }).waitFor();
   for (const width of [1366, 399]) {
     await page.setViewportSize({ width, height: width === 399 ? 799 : 900 });
     await page.evaluate(async (snapshot) => {
@@ -118,7 +118,9 @@ async function verify(page) {
     if (!releaseCourses) throw Error('Courses request missing');
     releaseCourses();
     await notice.waitFor({ state: 'hidden' });
-    await page.waitForFunction(() => !document.querySelector('[aria-label="更新資料"]')?.disabled);
+    await page.waitForFunction(
+      () => document.querySelector('.nav-settings')?.getAttribute('aria-busy') === 'false',
+    );
     await page.reload();
     await page.getByRole('heading', { name: '課表', exact: true }).waitFor();
     if (await notice.count()) throw Error('Updated semester reminder survived reload');

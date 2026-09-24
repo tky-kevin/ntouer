@@ -1,3 +1,4 @@
+import { PageLoading } from './design-system/ResourceView';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createApiClient, ApiClientError } from '../packages/api-client';
 import type { AcademicSnapshot, SyncSection } from '../packages/contracts';
@@ -56,6 +57,7 @@ function WorkspaceApp() {
     generation = useRef(0);
   const [progress, setProgress] = useState(0),
     [waiting, setWaiting] = useState<SyncSection[]>([]),
+    [pendingTimetableTerms, setPendingTimetableTerms] = useState<string[]>([]),
     [remember, setRemember] = useState(false),
     [saved, setSaved] = useState<'device' | 'local'>();
   const setAuth = (value: boolean) => {
@@ -147,9 +149,10 @@ function WorkspaceApp() {
         },
         // Sync never changes the active account, including while a write is pending.
         save: (w) => writeLocalEntries([['workspace:' + w.owner, w]]),
-        progress: (percent, pending) => {
+        progress: (percent, pending, pendingTerms) => {
           setProgress(percent);
           setWaiting(pending);
+          setPendingTimetableTerms(pendingTerms);
         },
       });
       if (run !== generation.current) return;
@@ -172,6 +175,7 @@ function WorkspaceApp() {
         running.current = false;
         setBusy(false);
         setWaiting([]);
+        setPendingTimetableTerms([]);
       }
     }
   }
@@ -377,12 +381,7 @@ function WorkspaceApp() {
     );
   return (
     <>
-      {!ready && (
-        <div className="primary-loading" role="status">
-          <p>讀取本機資料…</p>
-          <progress aria-label="讀取本機資料" />
-        </div>
-      )}
+      {!ready && <PageLoading message="讀取本機資料…" label="讀取本機資料" />}
       {ready && (
         <PageStateScope key={workspace.owner} owner={workspace.owner}>
           <App
@@ -408,7 +407,7 @@ function WorkspaceApp() {
             }}
             syncProgress={progress}
             pendingSections={waiting}
-            initializing={!ready}
+            pendingTimetableTerms={pendingTimetableTerms}
           />
         </PageStateScope>
       )}

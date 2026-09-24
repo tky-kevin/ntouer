@@ -6,6 +6,16 @@ button {
   --control-pressed-bg: var(--accent);
   --control-pressed-text: var(--on-accent);
 }
+.button-primary {
+  border-width: var(--border-strong);
+  box-shadow: var(--shadow-control);
+}
+.modal-close {
+  --control-hover-bg: var(--on-accent);
+  --control-hover-text: var(--accent);
+  --control-pressed-bg: var(--on-accent);
+  --control-pressed-text: var(--accent);
+}
 :is(.button-primary, .shortcut-primary, .calendar-day.selected) {
   --control-hover-bg: var(--text);
   --control-hover-text: var(--canvas);
@@ -45,8 +55,11 @@ button:enabled:is(:active, [data-demo-state='pressed']):not(:disabled)
 }
 button:focus-visible,
 button[data-demo-state='focus'] {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
+  outline: var(--focus-width) solid var(--accent-text);
+  outline-offset: var(--focus-offset);
+}
+.modal-close:focus-visible {
+  outline-color: var(--on-accent);
 }
 button:enabled:is([aria-pressed='true'], [aria-current='page'], .selected) {
   font-weight: 700;

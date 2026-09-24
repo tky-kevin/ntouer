@@ -125,6 +125,7 @@ async function verify(page) {
     await countdownDialog.waitFor({ state: 'hidden' });
     await page.getByText('距離中秋節放假', { exact: true }).waitFor();
     await page.getByRole('button', { name: '開啟設定', exact: true }).click();
+    await ui.openPalette(page);
     await page.evaluate(() => {
       window.qaSetItem = Storage.prototype.setItem;
       Storage.prototype.setItem = function (key, value) {

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { ColorInput } from './ColorInput';
 
 // An empty value follows the theme; only an explicit choice persists a hex color.
 export function CourseColor({
@@ -30,9 +31,8 @@ export function CourseColor({
     <div ref={ref} className="field">
       <span>{label}</span>
       {name && <input type="hidden" name={name} value={value} />}
-      <input
+      <ColorInput
         aria-label={label}
-        type="color"
         value={value || accent}
         onChange={(e) => onChange(e.target.value)}
       />

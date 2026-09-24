@@ -4,11 +4,10 @@
   "title": "Design System: 海大人 NTOUer",
   "extensions": {
     "header": {
-      "position": "sticky",
-      "top": "0px",
-      "desktopHeight": "77px",
-      "mobileHeight": "69px",
-      "description": "不透明常駐標題列，保留標題與設定入口，以底部細線分隔內容。"
+      "position": "none",
+      "desktopHeight": "0px",
+      "mobileHeight": "0px",
+      "description": "不設獨立標題或工具列；四分頁旁保留設定入口，更新資料在設定內。"
     },
     "colorMeta": {
       "canvas": {
@@ -448,7 +447,20 @@
         "purpose": "時間與技術標記。"
       }
     },
-    "shadows": [],
+    "shadows": [
+      {
+        "name": "control",
+        "value": "3px 3px 0 var(--line)"
+      },
+      {
+        "name": "panel",
+        "value": "4px 4px 0 var(--accent)"
+      },
+      {
+        "name": "dialog",
+        "value": "8px 8px 0 var(--accent)"
+      }
+    ],
     "motion": [
       {
         "name": "duration-press",
@@ -507,8 +519,11 @@
       "behavior": "套用前預覽，派生語意色與明暗模式；強調色調整明暗時顯示实际色碼。"
     },
     "dialog": {
-      "radius": "0px",
-      "presence": "保留退場內容至動畫結束，還原焦點與捲動。"
+      "radius": "2px",
+      "presence": "保留退場內容至動畫結束，還原焦點與捲動。",
+      "border": "2px solid var(--text)",
+      "heading": "accent / on-accent",
+      "scrolling": "只捲動 modal-content；標題與關閉按鈕持續可見。"
     },
     "buttonStates": {
       "source": "src/design-system/controls.css",
@@ -522,12 +537,29 @@
       ],
       "borderPolicy": "無框保持無框；僅原有框線控制項改變框線色，保留鍵盤焦點提示。",
       "hover": "surface/text，主操作使用text/canvas；只套用於精準可懸停指標。",
-      "pressed": "accent/on-accent，主操作反相；位移1px。",
+      "pressed": "主操作按鈕右下位移 3px 並收起硬影；其他控件沿用既有短回饋。",
       "disabledOpacity": 0.45
     },
     "scrolling": {
       "scrollbar": "hidden",
       "behavior": "保留原生 overflow 捲動、觸控、滾輪與鍵盤操作。"
+    },
+    "runtimeCatalog": {
+      "entry": "src/SystemView.tsx",
+      "path": "設定 → 查看設計系統",
+      "sources": [
+        "src/design-system/tokens.css",
+        "src/design-system/surfaces.css",
+        "src/design-system/Surfaces.tsx",
+        "src/design-system/Navigation.tsx",
+        "src/design-system/components.tsx",
+        "src/design-system/SelectionControls.tsx",
+        "src/design-system/FormField.tsx",
+        "src/design-system/Feedback.tsx",
+        "src/design-system/ActionMenu.tsx",
+        "src/design-system/Disclosure.tsx",
+        "src/design-system/patterns.css"
+      ]
     }
   },
   "components": [
@@ -537,7 +569,7 @@
       "refersTo": "button-primary",
       "description": "強調色實心操作；保留懸停、焦點、按下與禁用狀態。",
       "html": "<button class=\"ds-btn ds-primary\">儲存變更 <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" aria-hidden=\"true\"><path d=\"M7 7h10v10M7 17 17 7\"/></svg></button>",
-      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;border:1px solid var(--line,#384650);padding:10px 18px;border-radius:var(--radius-control,2px);font-family:var(--font-body,\"Noto Sans TC\",sans-serif);font-size:13px;line-height:1.65;background:transparent;color:var(--text,#edf3f5);cursor:pointer}.ds-btn{transition:background-color var(--duration-press,120ms),color var(--duration-press,120ms),transform var(--duration-press,120ms) var(--ease-out,cubic-bezier(.16,1,.3,1))}.ds-btn:active:not(:disabled){transform:translateY(1px)}.ds-btn:disabled{opacity:.38;cursor:not-allowed}.ds-btn:focus-visible{outline:2px solid var(--accent,#80d8f7);outline-offset:4px}@media(prefers-reduced-motion:reduce){.ds-btn{transition:none}}.ds-primary{background:var(--accent,#80d8f7);color:var(--on-accent,#101820);border-color:var(--accent,#80d8f7);font-weight:700}.ds-primary:hover:not(:disabled){filter:brightness(1.07)}\n/* Shared states, loaded after page styles so every .ds-btn follows one hierarchy. */\n.ds-btn {\n  --control-hover-bg: var(--surface);\n  --control-hover-text: var(--text);\n  --control-hover-edge: var(--muted);\n  --control-pressed-bg: var(--accent);\n  --control-pressed-text: var(--on-accent);\n}\n:is(.ds-primary,.shortcut-primary,.calendar-day.selected) {\n  --control-hover-bg: var(--text);\n  --control-hover-text: var(--canvas);\n  --control-hover-edge: var(--text);\n  --control-pressed-bg: var(--on-accent);\n  --control-pressed-text: var(--accent);\n}\n/* Hover is deliberately pointer-only to avoid a sticky hover after touch taps. */\n@media (hover: hover) and (pointer: fine) {\n  .ds-btn:enabled:hover:not(:disabled) {\n    background: var(--control-hover-bg); color: var(--control-hover-text);\n    filter: none;\n  }\n  .ds-btn:enabled:hover:not(:disabled) :where(span,small,strong,svg,code) { color: inherit; }\n  :is(.ds-btn,.shortcut,.theme-option,.course-block):enabled:hover:not(:disabled) { border-color: var(--control-hover-edge); }\n}\n.ds-btn:enabled:is(:active,[data-demo-state='pressed']):not(:disabled) {\n  background: var(--control-pressed-bg); color: var(--control-pressed-text);\n  transform: translateY(1px); filter: none;\n}\n.ds-btn:enabled:is(:active,[data-demo-state='pressed']):not(:disabled) :where(span,small,strong,svg,code) { color: inherit; }\n:is(.ds-btn,.shortcut,.theme-option,.course-block):enabled:is(:active,[data-demo-state='pressed']):not(:disabled) { border-color: var(--control-pressed-text); }\n.ds-btn:focus-visible,.ds-btn[data-demo-state='focus'] {\n  outline: 2px solid var(--accent); outline-offset: 3px;\n}\n.ds-btn:enabled:is([aria-pressed='true'],[aria-current='page'],.selected) { font-weight: 700; }\n/* Palette selection keeps its checkmark; tabs keep their solid icon, never a line marker. */\n.theme-option.selected { border-color: var(--accent); }\n.countdown-choice .text-.ds-btn[aria-pressed='true'] { background: var(--surface); }\n.ds-btn:disabled {\n  background: var(--surface); color: var(--muted); border-color: var(--line);\n  cursor: not-allowed; opacity: .45; transform: none; box-shadow: none; filter: none;\n}\n.ds-btn:disabled :where(span,small,strong,svg,code) { color: inherit; }\n.ds-btn[data-demo-state='hover']:enabled {\n  background: var(--control-hover-bg); color: var(--control-hover-text);\n  border-color: var(--control-hover-edge);\n}\n.control-states { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 20px 12px; margin: 24px 0; }\n.control-state { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }\n.control-state > span { color: var(--muted); font-size: 12px; }\n.control-state .ds-btn { width: 100%; padding-inline: 8px; }\n@media (max-width: 480px) { .control-states { grid-template-columns: repeat(2,minmax(0,1fr)); } }\n\r\n"
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;border:1px solid var(--line,#384650);padding:10px 18px;border-radius:var(--radius-control,2px);font-family:var(--font-body,\"Noto Sans TC\",sans-serif);font-size:13px;line-height:1.65;background:transparent;color:var(--text,#edf3f5);cursor:pointer}.ds-btn{transition:background-color var(--duration-press,120ms),color var(--duration-press,120ms),transform var(--duration-press,120ms) var(--ease-out,cubic-bezier(.16,1,.3,1))}.ds-btn:active:not(:disabled){transform:translateY(1px)}.ds-btn:disabled{opacity:.38;cursor:not-allowed}.ds-btn:focus-visible{outline:2px solid var(--accent,#80d8f7);outline-offset:4px}@media(prefers-reduced-motion:reduce){.ds-btn{transition:none}}.ds-primary{background:var(--accent,#80d8f7);color:var(--on-accent,#101820);border-color:var(--accent,#80d8f7);font-weight:700}.ds-primary:hover:not(:disabled){filter:brightness(1.07)}\n/* Shared states, loaded after page styles so every .ds-btn follows one hierarchy. */\n.ds-btn {\n  --control-hover-bg: var(--surface);\n  --control-hover-text: var(--text);\n  --control-hover-edge: var(--muted);\n  --control-pressed-bg: var(--accent);\n  --control-pressed-text: var(--on-accent);\n}\n:is(.ds-primary,.shortcut-primary,.calendar-day.selected) {\n  --control-hover-bg: var(--text);\n  --control-hover-text: var(--canvas);\n  --control-hover-edge: var(--text);\n  --control-pressed-bg: var(--on-accent);\n  --control-pressed-text: var(--accent);\n}\n/* Hover is deliberately pointer-only to avoid a sticky hover after touch taps. */\n@media (hover: hover) and (pointer: fine) {\n  .ds-btn:enabled:hover:not(:disabled) {\n    background: var(--control-hover-bg); color: var(--control-hover-text);\n    filter: none;\n  }\n  .ds-btn:enabled:hover:not(:disabled) :where(span,small,strong,svg,code) { color: inherit; }\n  :is(.ds-btn,.shortcut,.theme-option,.course-block):enabled:hover:not(:disabled) { border-color: var(--control-hover-edge); }\n}\n.ds-btn:enabled:is(:active,[data-demo-state='pressed']):not(:disabled) {\n  background: var(--control-pressed-bg); color: var(--control-pressed-text);\n  transform: translateY(1px); filter: none;\n}\n.ds-btn:enabled:is(:active,[data-demo-state='pressed']):not(:disabled) :where(span,small,strong,svg,code) { color: inherit; }\n:is(.ds-btn,.shortcut,.theme-option,.course-block):enabled:is(:active,[data-demo-state='pressed']):not(:disabled) { border-color: var(--control-pressed-text); }\n.ds-btn:focus-visible,.ds-btn[data-demo-state='focus'] {\n  outline: 2px solid var(--accent); outline-offset: 3px;\n}\n.ds-btn:enabled:is([aria-pressed='true'],[aria-current='page'],.selected) { font-weight: 700; }\n/* Palette selection keeps its checkmark; tabs keep their solid icon, never a line marker. */\n.theme-option.selected { border-color: var(--accent); }\n.countdown-choice .text-.ds-btn[aria-pressed='true'] { background: var(--surface); }\n.ds-btn:disabled {\n  background: var(--surface); color: var(--muted); border-color: var(--line);\n  cursor: not-allowed; opacity: .45; transform: none; box-shadow: none; filter: none;\n}\n.ds-btn:disabled :where(span,small,strong,svg,code) { color: inherit; }\n.ds-btn[data-demo-state='hover']:enabled {\n  background: var(--control-hover-bg); color: var(--control-hover-text);\n  border-color: var(--control-hover-edge);\n}\n.control-states { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 20px 12px; margin: 24px 0; }\n.control-state { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }\n.control-state > span { color: var(--muted); font-size: 12px; }\n.control-state .ds-btn { width: 100%; padding-inline: 8px; }\n@media (max-width: 480px) { .control-states { grid-template-columns: repeat(2,minmax(0,1fr)); } }\n\r\n\n.ds-primary { border-width: 2px; box-shadow: 3px 3px 0 var(--line); }\n.ds-primary:enabled:active { transform: translate(3px,3px); box-shadow: none; }\n@media (prefers-reduced-motion: reduce) { .ds-primary:enabled:active { transform: none; } }\n"
     },
     {
       "name": "次要操作",
@@ -559,9 +591,9 @@
       "name": "貼底導覽",
       "kind": "nav",
       "refersTo": "navigation",
-      "description": "四項分頁；選中為實心圖標與強調色，不使用短線。預覽解除 fixed 定位。",
-      "html": "<nav class=\"ds-nav\" aria-label=\"主要分頁\"><button class=\"ds-btn ds-tab\" aria-current=\"page\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M2 10.5 12 2l10 8.5-1.6 1.9L20 12v9h-6v-7h-4v7H4v-9l-.4.4L2 10.5Z\"/></svg><span>首頁</span></button><button class=\"ds-btn ds-tab\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" aria-hidden=\"true\"><path d=\"M12 7v14M3 3h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5v16h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3Z\"/></svg><span>成績</span></button><button class=\"ds-btn ds-tab\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/></svg><span>課表</span></button><button class=\"ds-btn ds-tab\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M16 3v4M8 3v4M3 11h18M8 15h.01M12 15h.01M16 15h.01M8 18h.01M12 18h.01\"/></svg><span>行事曆</span></button></nav>",
-      "css": ".ds-btn{transition:background-color var(--duration-press,120ms),color var(--duration-press,120ms),transform var(--duration-press,120ms) var(--ease-out,cubic-bezier(.16,1,.3,1))}.ds-btn:active:not(:disabled){transform:translateY(1px)}.ds-btn:disabled{opacity:.38;cursor:not-allowed}.ds-btn:focus-visible{outline:2px solid var(--accent,#80d8f7);outline-offset:4px}@media(prefers-reduced-motion:reduce){.ds-btn{transition:none}}.ds-nav{display:grid;grid-template-columns:repeat(4,1fr);background:var(--canvas,#101820);border-top:1px solid var(--line,#384650);padding:0 10px}.ds-tab{position:relative;min-height:var(--nav-height,76px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:0;background:none;color:var(--muted,#a7b5bf);font:12px/1.65 var(--font-body,\"Noto Sans TC\",sans-serif);cursor:pointer}.ds-tab[aria-current]{color:var(--accent,#80d8f7);font-weight:700}.ds-tab:hover{color:var(--text,#edf3f5)}@media(min-width:900px){.ds-tab{flex-direction:row;gap:12px}}\n/* Shared states, loaded after page styles so every .ds-btn follows one hierarchy. */\n.ds-btn {\n  --control-hover-bg: var(--surface);\n  --control-hover-text: var(--text);\n  --control-hover-edge: var(--muted);\n  --control-pressed-bg: var(--accent);\n  --control-pressed-text: var(--on-accent);\n}\n:is(.ds-primary,.shortcut-primary,.calendar-day.selected) {\n  --control-hover-bg: var(--text);\n  --control-hover-text: var(--canvas);\n  --control-hover-edge: var(--text);\n  --control-pressed-bg: var(--on-accent);\n  --control-pressed-text: var(--accent);\n}\n/* Hover is deliberately pointer-only to avoid a sticky hover after touch taps. */\n@media (hover: hover) and (pointer: fine) {\n  .ds-btn:enabled:hover:not(:disabled) {\n    background: var(--control-hover-bg); color: var(--control-hover-text);\n    filter: none;\n  }\n  .ds-btn:enabled:hover:not(:disabled) :where(span,small,strong,svg,code) { color: inherit; }\n  :is(.ds-btn,.shortcut,.theme-option,.course-block):enabled:hover:not(:disabled) { border-color: var(--control-hover-edge); }\n}\n.ds-btn:enabled:is(:active,[data-demo-state='pressed']):not(:disabled) {\n  background: var(--control-pressed-bg); color: var(--control-pressed-text);\n  transform: translateY(1px); filter: none;\n}\n.ds-btn:enabled:is(:active,[data-demo-state='pressed']):not(:disabled) :where(span,small,strong,svg,code) { color: inherit; }\n:is(.ds-btn,.shortcut,.theme-option,.course-block):enabled:is(:active,[data-demo-state='pressed']):not(:disabled) { border-color: var(--control-pressed-text); }\n.ds-btn:focus-visible,.ds-btn[data-demo-state='focus'] {\n  outline: 2px solid var(--accent); outline-offset: 3px;\n}\n.ds-btn:enabled:is([aria-pressed='true'],[aria-current='page'],.selected) { font-weight: 700; }\n/* Palette selection keeps its checkmark; tabs keep their solid icon, never a line marker. */\n.theme-option.selected { border-color: var(--accent); }\n.countdown-choice .text-.ds-btn[aria-pressed='true'] { background: var(--surface); }\n.ds-btn:disabled {\n  background: var(--surface); color: var(--muted); border-color: var(--line);\n  cursor: not-allowed; opacity: .45; transform: none; box-shadow: none; filter: none;\n}\n.ds-btn:disabled :where(span,small,strong,svg,code) { color: inherit; }\n.ds-btn[data-demo-state='hover']:enabled {\n  background: var(--control-hover-bg); color: var(--control-hover-text);\n  border-color: var(--control-hover-edge);\n}\n.control-states { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 20px 12px; margin: 24px 0; }\n.control-state { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }\n.control-state > span { color: var(--muted); font-size: 12px; }\n.control-state .ds-btn { width: 100%; padding-inline: 8px; }\n@media (max-width: 480px) { .control-states { grid-template-columns: repeat(2,minmax(0,1fr)); } }\n\r\n"
+      "description": "四個等寬文字分頁，選取面為平行四邊形；執行元件見 Navigation.tsx。",
+      "html": "<nav class=\"ds-nav\" aria-label=\"主要分頁\"><button class=\"ds-tab\" aria-current=\"page\"><span>首頁</span></button><button class=\"ds-tab\"><span>成績</span></button><button class=\"ds-tab\"><span>課表</span></button><button class=\"ds-tab\"><span>行事曆</span></button></nav>",
+      "css": "\n.ds-nav {\n  display: grid;\n  grid-template-columns: repeat(4, 1fr);\n  background: var(--canvas);\n  padding: 0 10px;\n  border-top: 1px solid var(--line);\n}\n.ds-tab {\n  position: relative;\n  isolation: isolate;\n  min-height: 64px;\n  border: 0;\n  background: transparent;\n  color: var(--muted);\n  font: 700 16px/1.65 var(--font-body);\n}\n.ds-tab[aria-current] { color: var(--on-accent); }\n.ds-tab[aria-current]::before {\n  content: '';\n  position: absolute;\n  inset: 10px 0;\n  z-index: -1;\n  background: var(--accent);\n  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);\n}\n.ds-tab:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }\n"
     },
     {
       "name": "行程列",
@@ -588,7 +620,7 @@
   ],
   "narrative": {
     "northStar": "近黑校園編排",
-    "overview": "以近黑底、醒目的數字與細分隔線，建立偏技術編排的校園資訊介面。延續已確認的 Futuremode 式編排方向：中文字體保持清楚一致，大型數字承擔資訊強調，功能文字使用實心字。\n\n色彩由使用者選擇：提供四組現成調色盤與一組可保存的自訂調色盤，海港冰藍為預設。元件以平面、俐落、可掃讀為主，讓學生快速讀取課程、時間與操作。",
+    "overview": "近黑校園編排；以斜切選取、斜紋進度及純色硬影建立共用語言。一般資料保持平面，重點分組與彈窗才使用硬影。",
     "keyCharacteristics": [
       "近黑畫布、單一語意強調色與細線分區。",
       "固定中文標題層級，窄體大數字與等寬時間互補。",
@@ -602,7 +634,7 @@
     ],
     "donts": [
       "Don't 把裝飾性的描邊字用於操作名稱或內文。",
-      "Don't 用巨大品牌字取代目前精簡的頁面標題。",
+      "Don't 用常駐品牌或工具列，或重複顯示主要分頁頁名。",
       "Don't 把首頁的雙欄編排或單一頁面的構圖限制套用到所有頁面。",
       "Don't 讓自訂色彩犧牲文字可讀性；調整色碼時明示結果。"
     ]

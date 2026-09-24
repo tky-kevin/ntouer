@@ -101,6 +101,7 @@ async function verify(page) {
   await page.locator('dialog').waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: '新增活動', exact: true }).click();
   await page.getByLabel('活動名稱').fill('社團討論');
+  await page.getByText('分類、地點與備註', { exact: true }).click();
   await page
     .getByRole('dialog')
     .getByLabel('日曆分類', { exact: true })
@@ -109,8 +110,13 @@ async function verify(page) {
   await page.locator('dialog').waitFor({ state: 'hidden' });
   await page.locator('.calendar-bar').filter({ hasText: '社團討論' }).click();
   await page.getByRole('button', { name: '編輯活動', exact: true }).click();
+  await page.getByText('分類、地點與備註', { exact: true }).click();
   await page.getByLabel('活動名稱').fill('社團討論更新');
   await page.getByLabel('開始時間').fill('18:00');
+  await page.getByLabel('結束時間').fill('17:00');
+  await page.getByRole('button', { name: '儲存活動', exact: true }).click();
+  if ((await page.getByLabel('結束時間', { exact: true }).getAttribute('aria-invalid')) !== 'true')
+    throw Error('Invalid range is not attached to its field');
   await page.getByLabel('結束時間').fill('19:00');
   await page
     .getByRole('dialog')
@@ -155,12 +161,22 @@ async function verify(page) {
   await page.reload();
   await page.locator('.calendar-bar').filter({ hasText: '社團討論更新' }).click();
   await page.getByRole('button', { name: '編輯活動', exact: true }).click();
+  await page.getByText('分類、地點與備註', { exact: true }).click();
   if ((await page.getByLabel('活動備註').inputValue()) !== '帶筆記本')
     throw Error('Event edit lost on reload');
-  await page.getByRole('button', { name: '刪除活動', exact: true }).click();
+  await page.getByRole('button', { name: '更多操作', exact: true }).click();
+  await page.keyboard.press('Escape');
+  if (!(await page.getByRole('dialog', { name: '編輯活動', exact: true }).isVisible()))
+    throw Error('Menu Escape dismissed the editor');
+  await page.getByRole('button', { name: '更多操作', exact: true }).click();
+  await page.getByRole('menuitem', { name: '刪除活動', exact: true }).click();
   await page.locator('dialog').waitFor({ state: 'hidden' });
   if (await page.locator('.calendar-bar').filter({ hasText: '社團討論更新' }).count())
     throw Error('Event not deleted');
+  await page.getByRole('button', { name: '復原', exact: true }).click();
+  await page.locator('.calendar-bar').filter({ hasText: '社團討論更新' }).waitFor();
+  await page.reload();
+  await page.locator('.calendar-bar').filter({ hasText: '社團討論更新' }).waitFor();
   await page.locator('.calendar-bar').filter({ hasText: '中秋節放假' }).click();
   if (await page.getByRole('button', { name: '編輯活動', exact: true }).count())
     throw Error('School event exposed editable content');

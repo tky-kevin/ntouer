@@ -1,3 +1,4 @@
+import { SignalProgress } from './design-system/Surfaces';
 import { useState } from 'react';
 import { Modal, ModalPresence } from './design-system/components';
 import { useErrorDialog } from './design-system/Errors';
@@ -43,7 +44,7 @@ export function DeleteLocalData({
             >
               {deleting ? '正在刪除…' : '確認刪除本機資料'}
             </button>
-            {deleting && <progress aria-label="正在刪除本機資料" />}
+            {deleting && <SignalProgress label="正在刪除本機資料" />}
           </Modal>
         )}
       </ModalPresence>

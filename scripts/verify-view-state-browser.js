@@ -94,7 +94,10 @@ async function verify(page) {
   await page.getByRole('button', { name: '下一週', exact: true }).click();
   await nav('成績');
   await page.getByLabel('成績學期').selectOption('114-1');
-  await page.getByLabel('圖表指標').selectOption('gpa');
+  await page
+    .getByRole('group', { name: '圖表指標' })
+    .getByRole('button', { name: 'GPA', exact: true })
+    .click();
   await page.evaluate(() => window.scrollTo(0, 650));
   await page.waitForTimeout(150);
   const gradeScroll = await page.evaluate(() => window.scrollY);
@@ -106,7 +109,10 @@ async function verify(page) {
   await nav('成績');
   if (
     (await page.getByLabel('成績學期').inputValue()) !== '114-1' ||
-    (await page.getByLabel('圖表指標').inputValue()) !== 'gpa'
+    (await page
+      .getByRole('group', { name: '圖表指標' })
+      .getByRole('button', { name: 'GPA', exact: true })
+      .getAttribute('aria-pressed')) !== 'true'
   )
     throw Error('Grade state lost');
   if (Math.abs((await page.evaluate(() => window.scrollY)) - gradeScroll) > 2)
@@ -148,7 +154,7 @@ async function verify(page) {
   await page.getByRole('button', { name: '開啟設定' }).click();
   await page.getByRole('button', { name: '刪除本機資料', exact: true }).click();
   await page.getByRole('button', { name: '確認刪除本機資料', exact: true }).click();
-  await page.getByRole('heading', { name: '海大人', exact: true }).waitFor();
+  await page.getByRole('heading', { name: '首頁', exact: true }).waitFor();
   await page.waitForTimeout(200);
   const restored = await page.evaluate(() => ({
     view: sessionStorage.getItem('ntouer.views.v1:local:view'),

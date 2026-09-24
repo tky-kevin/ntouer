@@ -1,3 +1,5 @@
+import { Disclosure } from './design-system/Disclosure';
+import { RefreshCw } from 'lucide-react';
 import { ArrowUpRight, Palette } from 'lucide-react';
 import { PalettePicker } from './design-system/PalettePicker';
 import type { Theme, CustomPalette } from './design-system/palette';
@@ -45,14 +47,15 @@ function SettingsPanel({
   today,
   onDate,
   authenticated,
-  calendarAvailable,
   storageFailed,
   syncing,
   operation,
   onLogin,
   onLogout,
+  onRefresh,
   onRequestDelete,
   onLocalData,
+  onAddCourse,
   onSystem,
 }: {
   theme: Theme;
@@ -63,24 +66,39 @@ function SettingsPanel({
   today: string;
   onDate: (date: string) => void;
   authenticated: boolean;
-  calendarAvailable: boolean;
   storageFailed: boolean;
   syncing: boolean;
   operation: Operation;
   onLogin: () => void;
   onLogout: () => Promise<void>;
+  onRefresh: () => void;
   onRequestDelete: () => void;
   onLocalData: () => void;
+  onAddCourse: () => void;
   onSystem: () => void;
 }) {
   return (
     <>
-      <p className="secondary">外觀與預覽</p>
+      {!demo && (
+        <button
+          className="button button-primary full-width"
+          aria-label="更新資料"
+          disabled={syncing}
+          onClick={onRefresh}
+        >
+          <RefreshCw size={18} className={syncing ? 'loading-spinner' : ''} />
+          {syncing ? '更新中…' : '更新資料'}
+        </button>
+      )}
       <button className="button full-width" onClick={onLocalData}>
         本機資料與匯入／匯出
       </button>
-      <h3 className="modal-subheading">調色盤</h3>
-      <PalettePicker theme={theme} custom={custom} onSelect={onTheme} onSave={onCustom} />
+      <button className="button full-width" onClick={onAddCourse}>
+        新增自訂課程
+      </button>
+      <Disclosure title="外觀配色">
+        <PalettePicker theme={theme} custom={custom} onSelect={onTheme} onSave={onCustom} />
+      </Disclosure>
       {demo && (
         <>
           <h3 className="modal-subheading">示範日期</h3>
@@ -97,16 +115,7 @@ function SettingsPanel({
           </label>
         </>
       )}
-      <p className="secondary">
-        {demo
-          ? '目前為模擬模式，未連接教務系統。'
-          : authenticated
-            ? '已登入教務系統。'
-            : '未登入；本機功能仍可使用。'}{' '}
-        {calendarAvailable
-          ? '已套用校方上課週次與公告停課日；臨時異動請依通知。'
-          : '課程依週次重複，尚未套用校曆。'}
-      </p>
+      <p className="secondary">{demo ? '模擬資料' : authenticated ? '已登入教務系統' : '未登入'}</p>
       <button className="button full-width" onClick={onSystem}>
         <Palette size={18} />
         查看設計系統
@@ -133,9 +142,9 @@ function SettingsPanel({
       >
         刪除本機資料
       </button>
-      <p className="footnote">
-        外觀、倒數選擇及常用入口儲存於此瀏覽器；個人活動與課表自訂內容儲存在本機。
-      </p>
+      <Disclosure title="資料保存說明">
+        <p className="secondary">資料保存在此瀏覽器；清除前可先匯出備份。</p>
+      </Disclosure>
     </>
   );
 }

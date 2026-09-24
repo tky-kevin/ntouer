@@ -15,7 +15,7 @@ type SyncPorts = {
   read: () => { workspace: Workspace; snapshot: AcademicSnapshot };
   publish: (workspace: Workspace, snapshot: AcademicSnapshot) => void;
   save: (workspace: Workspace) => Promise<void>;
-  progress: (percent: number, pending: SyncSection[]) => void;
+  progress: (percent: number, pending: SyncSection[], pendingTerms: string[]) => void;
 };
 
 // Owns one synchronization run. React owns presentation; storage and HTTP are injected.
@@ -60,7 +60,13 @@ export async function runSync(ports: SyncPorts) {
     }
     if (active()) ports.publish(workspace, snapshot);
   }
-  ports.progress(0, [...pending]);
+  const queuedTerms = () => {
+    const { snapshot, workspace } = ports.read();
+    return ports.authenticated && !stopped
+      ? historicalTerms(snapshot, Object.keys(workspace.timetables || {}))
+      : [];
+  };
+  ports.progress(0, [...pending], queuedTerms());
   while (pending.length && active() && !stopped) {
     const preferred = sectionForView(ports.view());
     const section = pending.includes(preferred) ? preferred : pending[0];
@@ -102,9 +108,11 @@ export async function runSync(ports: SyncPorts) {
     }
     pending.splice(pending.indexOf(section), 1);
     if (active())
-      ports.progress(Math.round((completed / total) * (ports.authenticated ? 60 : 100)), [
-        ...pending,
-      ]);
+      ports.progress(
+        Math.round((completed / total) * (ports.authenticated ? 60 : 100)),
+        [...pending],
+        queuedTerms(),
+      );
   }
   if (ports.authenticated && !stopped && active()) {
     const { workspace, snapshot } = ports.read();
@@ -125,9 +133,14 @@ export async function runSync(ports: SyncPorts) {
         if (!active()) break;
         failed(error);
       }
-      if (active()) ports.progress(60 + Math.round(((index + 1) / terms.length) * 40), []);
+      if (active())
+        ports.progress(
+          60 + Math.round(((index + 1) / terms.length) * 40),
+          [],
+          stopped ? [] : terms.slice(index + 1),
+        );
     }
-    if (!stopped && active()) ports.progress(100, []);
+    if (!stopped && active()) ports.progress(100, [], []);
   }
   return { errors, expired, accountChanged };
 }

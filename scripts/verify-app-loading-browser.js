@@ -39,10 +39,28 @@ async function verify(page) {
       await tab.keyboard.press('Escape');
       await tab.locator('dialog').waitFor({ state: 'hidden' });
       await tab.getByRole('navigation').getByRole('button', { name: '課表', exact: true }).click();
-      await tab.getByRole('button', { name: '更新資料', exact: true }).click();
+      await ui.refresh(tab);
       await tab.getByRole('progressbar', { name: '載入目前頁面資料', exact: true }).waitFor();
-      if (!(await tab.getByRole('button', { name: '更新資料', exact: true }).isDisabled()))
-        throw Error('Duplicate refresh allowed');
+      for (const view of ['成績', '課表']) {
+        await tab.getByRole('navigation').getByRole('button', { name: view, exact: true }).click();
+        await tab.getByRole('progressbar', { name: '載入目前頁面資料', exact: true }).waitFor();
+        if (
+          await tab
+            .locator(
+              'main .empty-state, main .auth-required, main .timetable, main .timetable-controls',
+            )
+            .count()
+        )
+          throw Error('Loading is combined with a competing empty, sign-in or timetable state');
+        await tab.waitForFunction(() =>
+          document
+            .querySelector('main')
+            ?.getAnimations()
+            .every((animation) => animation.playState === 'finished'),
+        );
+        await tab.screenshot({ path: `output/playwright/loading-exclusive-${view}-${width}.png` });
+      }
+      if (!!(await ui.refreshEnabled(tab))) throw Error('Duplicate refresh allowed');
       await tab.screenshot({ path: `output/playwright/app-loading-${width}.png` });
       release();
       await tab.getByRole('dialog', { name: '無法完成操作', exact: true }).waitFor();
@@ -51,8 +69,7 @@ async function verify(page) {
       await tab
         .getByRole('progressbar', { name: '載入目前頁面資料', exact: true })
         .waitFor({ state: 'hidden' });
-      if (!(await tab.getByRole('button', { name: '更新資料', exact: true }).isEnabled()))
-        throw Error('Refresh remained busy');
+      if (!(await ui.refreshEnabled(tab))) throw Error('Refresh remained busy');
       await tab.getByRole('navigation').getByRole('button', { name: '成績', exact: true }).click();
       await tab.getByText('尚未取得成績', { exact: true }).waitFor();
       if (await tab.evaluate(() => document.documentElement.scrollWidth > innerWidth))
