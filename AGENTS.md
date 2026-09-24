@@ -2,6 +2,8 @@
 
 開發流程、文件分工、問題分級與完成條件以 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) 為準；待處理問題記錄於 [docs/QUALITY.md](docs/QUALITY.md)。
 
+日常讀本文件、DEVELOPMENT 及受影響模組的現行契約；QUALITY 只核對相關未解項。歷史報告按需追查，不要求每次通讀、新增報告或重複抄錄驗證證據。
+
 ## 產品與平台
 - 主部署目標為單台 Linux server 的 Node 自架；Cloudflare 專屬部署／容量驗收暫緩，保留既有 adapter。支援目標為 iOS／Android PWA 與 Capacitor Android／iOS App；交付順序先 PWA，再 Android App、iOS App，不得把原生 SDK 混入頁面。決策與驗收見 docs/NODE-CAPACITY.md、docs/CLIENTS.md。
 - PRODUCT.md 是產品範圍，DESIGN.md 是現有視覺規範。避免為架構修改重做視覺。
@@ -33,7 +35,7 @@
 ## 工作與驗證
 - Node.js 24；使用 npm lockfile。小步提交：`feat:`、`fix:`、`docs:`、`chore:`。
 - 主分支 `main`，功能分支 `feat/...`、修正 `fix/...`，以 PR 合併。禁止 force push、提交機密或未驗證產物。
-- 修改後執行 `npm run check`；Workers config 改動依 DEVELOPMENT 的驗證表執行 types、staging build 與四組 deploy dry-run。
+- 程式／設定每批交付前執行一次 `npm run check`，迭代時跑相關測試；純文件用 `npm run check:docs` 並核對內容。驗證後只補文件不用重跑整套；Workers config 另依 DEVELOPMENT 執行 types、staging build 與四組 deploy dry-run。
 - 手寫 TS／TSX／JS／CSS 使用固定版本 Prettier，執行 `npm run format`；生成檔與上游 fixture 排除。禁止壓行、無理由 ignore 或用行數規避責任檢視。
 - 協定、告警、授權、cache 邊界必須有行為測試。UI 變更驗證桌面／手機、載入／失敗／離線。
 - 保留 requestId 與結構化事件，不記錄原始 request／response body 或 credential。
@@ -48,6 +50,6 @@
 
 ## 架構檢視
 - 新增功能前說明受影響責任。該處已有或將形成責任交纏、重複規則、散落副作用或核心難以獨立測試時，先補行為回歸並處理邊界，再增加功能；按 DEVELOPMENT 驗收，不只搬檔或包 hook。
-- 發現既有問題必須按 P0–P3 分級處理；不相關問題另列 QUALITY，不可只以成本或範圍為由忽略。評估須包含延後造成的缺陷、遷移與長期維護負擔。
+- 發現既有問題按 P0–P3 分級處理；需延後或跨 PR 追蹤的問題列 QUALITY，同批修好的局部 P3 在 PR 說明即可。不可只以成本或範圍忽略實際缺陷；評估須包含延後造成的缺陷、遷移與長期維護負擔。
 - 抽取最小有效邊界，不為假想需求建框架；核心測試用 fake adapter／transport，真實整合另行授權驗證。責任與相依方向見 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 - PR 說明行為與驗證；新增 provider／runtime、重構或改變資料流時，另說明責任、狀態所有權及實際移植影響。
