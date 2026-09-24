@@ -1,6 +1,6 @@
 import { memorySessions } from './runtime/node/index.ts';
 import { createSession, getSession, hash } from './auth/session.ts';
-import { AisSession, ProtocolError } from './adapters/ntou/http.ts';
+import { ProtocolError } from './adapters/ntou/http.ts';
 import { CookieJar } from 'tough-cookie';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -20,6 +20,9 @@ type MonitorStatusResponse = {
 };
 
 const env = {
+  transport: async () => {
+    throw Error('Unexpected test traffic');
+  },
   DATA_SOURCE: 'demo',
   ALLOWED_ORIGINS: 'capacitor://localhost',
   NTOU_ENTRY_URL: '',
@@ -30,7 +33,7 @@ const env = {
   MONITOR: { get: async () => null, put: async () => {} },
 };
 
-test('successful login returns the identity of that credential submission for later session comparison', async (t) => {
+test('successful login returns the identity of that credential submission for later session comparison', async () => {
   const pages = [
     { url: 'https://ais.ntou.edu.tw/DefaultQ.aspx', html: "location.href='Default.aspx';" },
     {
@@ -40,16 +43,14 @@ test('successful login returns the identity of that credential submission for la
     { url: 'https://ais.ntou.edu.tw/Default.aspx', html: '<script>doLogin();</script>' },
     { url: 'https://ais.ntou.edu.tw/MainFrame.aspx', html: '<iframe src="menu.aspx"></iframe>' },
   ];
-  t.mock.method(AisSession.prototype, 'page', async () => {
+  const transport: typeof fetch = async (input) => {
+    if (String(input).includes('Captcha'))
+      return new Response(new Uint8Array([1]), { headers: { 'Content-Type': 'image/png' } });
     const page = pages.shift();
     assert.ok(page);
-    return page;
-  });
-  t.mock.method(AisSession.prototype, 'request', async () => ({
-    url: 'https://ais.ntou.edu.tw/captcha',
-    bytes: new Uint8Array([1]),
-    type: 'image/png',
-  }));
+    assert.equal(String(input), page.url);
+    return new Response(page.html, { headers: { 'Content-Type': 'text/html' } });
+  };
   const response = await handleRequest(
     new Request('https://api.example/api/v1/auth/login', {
       method: 'POST',
@@ -58,6 +59,7 @@ test('successful login returns the identity of that credential submission for la
     }),
     {
       ...env,
+      transport,
       sessions: memorySessions(),
       SESSION_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
       solveCaptcha: async () => 'AB12',
@@ -72,7 +74,7 @@ test('successful login returns the identity of that credential submission for la
 });
 
 for (const revoke of [false, true]) {
-  test(`sync ${revoke ? 'rejects revocation at commit' : 'returns the authenticated identity'}`, async (t) => {
+  test(`sync ${revoke ? 'rejects revocation at commit' : 'returns the authenticated identity'}`, async () => {
     const sessions = memorySessions();
     const secret = Buffer.alloc(32, 7).toString('base64');
     const session = await createSession(sessions, secret, {
@@ -86,11 +88,11 @@ for (const revoke of [false, true]) {
       '<form><span id="M_STNO">SYNTHETIC</span><a id="ReQuery">Query</a></form>',
       readFileSync('backend/fixtures/ntou-grades.html', 'utf8'),
     ];
-    t.mock.method(AisSession.prototype, 'page', async () => {
+    const transport: typeof fetch = async () => {
       const html = pages.shift();
       assert.ok(html, 'unexpected upstream request');
-      return { html, url: 'https://ais.ntou.edu.tw/grades.aspx' };
-    });
+      return new Response(html, { headers: { 'Content-Type': 'text/html' } });
+    };
     const commit = sessions.update;
     let commits = 0;
     sessions.update = async (...args) => {
@@ -103,7 +105,7 @@ for (const revoke of [false, true]) {
       new Request('https://api.example/api/v1/sync?section=grades', {
         headers: { Cookie: `__Host-ntouer-session=${session.token}` },
       }),
-      { ...env, sessions, SESSION_ENCRYPTION_KEY: secret },
+      { ...env, transport, sessions, SESSION_ENCRYPTION_KEY: secret },
     );
     const result = (await response.json()) as {
       data?: { profileId: string };
@@ -125,21 +127,23 @@ for (const revoke of [false, true]) {
   });
 }
 
-test('a late upstream expiry cannot clear or revoke a replacement login', async (t) => {
+test('a late upstream expiry cannot clear or revoke a replacement login', async () => {
   const sessions = memorySessions();
   const secret = Buffer.alloc(32, 7).toString('base64');
   const payload = { username: 'SYNTHETIC', cookies: await new CookieJar().serialize() };
   const old = await createSession(sessions, secret, payload);
   let replacement: Awaited<ReturnType<typeof createSession>> | undefined;
-  t.mock.method(AisSession.prototype, 'page', async () => {
+  const transport: typeof fetch = async () => {
     replacement = await createSession(sessions, secret, payload);
-    throw new ProtocolError('SESSION_EXPIRED');
-  });
+    return new Response(readFileSync('backend/fixtures/ntou-session-expired.html', 'utf8'), {
+      headers: { 'Content-Type': 'text/html' },
+    });
+  };
   const request = () =>
     new Request('https://api.example/api/v1/sync?section=grades', {
       headers: { Cookie: `__Host-ntouer-session=${old.token}` },
     });
-  const runtime = { ...env, sessions, SESSION_ENCRYPTION_KEY: secret };
+  const runtime = { ...env, transport, sessions, SESSION_ENCRYPTION_KEY: secret };
   for (const response of [
     await handleRequest(request(), runtime),
     await handleRequest(request(), runtime),
@@ -341,7 +345,7 @@ test('anonymous session discovery is public while school sections require login'
   );
 });
 
-test('invalid login cannot revoke an existing account session', async (t) => {
+test('invalid login cannot revoke an existing account session', async () => {
   const sessions = memorySessions(),
     secret = Buffer.alloc(32, 7).toString('base64');
   const previous = await createSession(sessions, secret, {
@@ -349,7 +353,7 @@ test('invalid login cannot revoke an existing account session', async (t) => {
     cookies: await new CookieJar().serialize(),
   });
   const fixture = readFileSync('backend/fixtures/ntou-login.html', 'utf8');
-  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+  const transport: typeof fetch = async (input, init) => {
     const path = new URL(String(input)).pathname;
     if (path === '/DefaultQ.aspx')
       return new Response("location.href='Default.aspx';", {
@@ -361,7 +365,7 @@ test('invalid login cannot revoke an existing account session', async (t) => {
       init?.method === 'POST' ? '<script>alert("Invalid login");</script>' : fixture,
       { headers: { 'Content-Type': 'text/html' } },
     );
-  });
+  };
   const response = await handleRequest(
     new Request('https://api.example/api/v1/auth/login', {
       method: 'POST',
@@ -371,6 +375,7 @@ test('invalid login cannot revoke an existing account session', async (t) => {
     {
       ...env,
       DATA_SOURCE: 'ntou',
+      transport,
       sessions,
       SESSION_ENCRYPTION_KEY: secret,
       solveCaptcha: async () => 'AB12',
@@ -381,10 +386,10 @@ test('invalid login cannot revoke an existing account session', async (t) => {
   assert.ok(await getSession(sessions, secret, previous.token));
 });
 
-test('school transport failure exposes a fixed diagnostic code without response internals', async (t) => {
-  t.mock.method(globalThis, 'fetch', async () => {
+test('school transport failure exposes a fixed diagnostic code without response internals', async () => {
+  const transport: typeof fetch = async () => {
     throw Error('sensitive upstream internals');
-  });
+  };
   const response = await handleRequest(
     new Request('https://api.example/api/v1/auth/login', {
       method: 'POST',
@@ -394,6 +399,7 @@ test('school transport failure exposes a fixed diagnostic code without response 
     {
       ...env,
       DATA_SOURCE: 'ntou',
+      transport,
       sessions: memorySessions(),
       SESSION_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
       solveCaptcha: async () => 'AB12',
@@ -411,10 +417,10 @@ test('school transport failure exposes a fixed diagnostic code without response 
   assert.equal(JSON.stringify(result).includes('sensitive'), false);
 });
 
-test('IP and account login limits stop before school traffic with distinct safe diagnostics', async (t) => {
-  t.mock.method(globalThis, 'fetch', async () => {
+test('IP and account login limits stop before school traffic with distinct safe diagnostics', async () => {
+  const transport: typeof fetch = async () => {
     assert.fail('limited login must not reach school');
-  });
+  };
   for (const scope of ['ip', 'account']) {
     const calls: string[] = [];
     const response = await handleRequest(
@@ -426,6 +432,7 @@ test('IP and account login limits stop before school traffic with distinct safe 
       {
         ...env,
         DATA_SOURCE: 'ntou',
+        transport,
         sessions: memorySessions(),
         SESSION_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
         solveCaptcha: async () => 'AB12',
@@ -471,21 +478,20 @@ test('sync lock collision is distinguished from login throttling', async () => {
   assert.equal(result.error.diagnosticCode, 'SYNC_ALREADY_RUNNING');
 });
 
-test('OCR saturation is retryable busy service, not wrong credentials or automatic retry', async (t) => {
+test('OCR saturation is retryable busy service, not wrong credentials or automatic retry', async () => {
   let calls = 0;
   const fixture = readFileSync('backend/fixtures/ntou-login.html', 'utf8');
-  t.mock.method(AisSession.prototype, 'page', async (path: string, fields?: URLSearchParams) => {
-    assert.equal(fields, undefined, 'busy OCR must never submit credentials');
-    return {
-      url: 'https://ais.ntou.edu.tw' + path,
-      html: path === '/DefaultQ.aspx' ? "location.href='Default.aspx';" : fixture,
-    };
-  });
-  t.mock.method(AisSession.prototype, 'request', async () => ({
-    url: 'https://ais.ntou.edu.tw/captcha',
-    type: 'image/png',
-    bytes: new Uint8Array([1]),
-  }));
+  const transport: typeof fetch = async (input, init) => {
+    assert.equal(init?.method, 'GET', 'busy OCR must never submit credentials');
+    if (String(input).includes('Captcha'))
+      return new Response(new Uint8Array([1]), { headers: { 'Content-Type': 'image/png' } });
+    return new Response(
+      new URL(String(input)).pathname === '/DefaultQ.aspx'
+        ? "location.href='Default.aspx';"
+        : fixture,
+      { headers: { 'Content-Type': 'text/html' } },
+    );
+  };
   const response = await handleRequest(
     new Request('https://api.example/api/v1/auth/login', {
       method: 'POST',
@@ -495,6 +501,7 @@ test('OCR saturation is retryable busy service, not wrong credentials or automat
     {
       ...env,
       DATA_SOURCE: 'ntou',
+      transport,
       sessions: memorySessions(),
       SESSION_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
       LOGIN_LIMITER: { limit: async () => ({ success: true }) },

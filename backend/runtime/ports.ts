@@ -13,6 +13,8 @@ export interface SessionStore {
   release(hash: string, until: number): Promise<void>;
   prune(now: number): Promise<void>;
 }
+// MonitorEnvironment supplies the same outbound transport used by API and school flows.
+// Each composition root owns its transport; protocol policies stay in shared adapters.
 export type Runtime = MonitorEnvironment & {
   RELEASE_SHA?: string;
   DATA_SOURCE: string;

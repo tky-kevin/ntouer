@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from '@babel/parser';
+import { isBuiltin } from 'node:module';
 
 const referenceLinks = new Set([
   'https://academic.ntou.edu.tw/p/405-1005-19661,c3442.php?Lang=zh-tw',
@@ -13,6 +14,7 @@ export function checkSource(file, source) {
   const edge = file.startsWith('edge/');
   const contracts = file.startsWith('packages/contracts/');
   const client = file.startsWith('packages/api-client/');
+  const backend = file.startsWith('backend/');
   const sharedBackend =
     file.startsWith('backend/') &&
     !file.startsWith('backend/runtime/') &&
@@ -27,6 +29,10 @@ export function checkSource(file, source) {
       : value;
     if ((frontend || client || contracts) && /^(backend|edge)\//.test(resolved))
       report('server import ' + value);
+    if (backend && /^(src|edge|packages\/api-client)(\/|$)/.test(resolved))
+      report('backend cannot import client or presentation logic ' + value);
+    if ((frontend || client) && /^(cheerio|tough-cookie)(\/|$)/.test(value))
+      report('school parser and cookie dependencies belong in backend adapters ' + value);
     if (edge && /^(backend|src|packages)\//.test(resolved))
       report('gateway cannot import application logic ' + value);
     if (contracts && !resolved.startsWith('packages/contracts/'))
@@ -34,14 +40,18 @@ export function checkSource(file, source) {
     if (
       client &&
       (/^(src|edge|backend)\//.test(resolved) ||
-        /^(react|node:|@cloudflare\/|cloudflare:|@capacitor\/|@ionic-native\/)/.test(value))
+        isBuiltin(value) ||
+        /^(react(?:-dom)?(?:\/|$)|@cloudflare\/|cloudflare:|@capacitor\/|@ionic-native\/)/.test(
+          value,
+        ))
     )
       report('HTTP client platform dependency ' + value);
     if (/^(?:@capacitor\/|@ionic-native\/)/.test(value) && !file.startsWith('src/platform/'))
       report('native plugin outside platform adapter');
     if (
       sharedBackend &&
-      /runtime\/(?:cloudflare|node)|^cloudflare:|^node:|^@cloudflare\//.test(resolved)
+      (isBuiltin(value) ||
+        /runtime\/(?:cloudflare|node)|^cloudflare:|^@cloudflare\//.test(resolved))
     )
       report('deployment-specific dependency outside runtime');
   }
@@ -68,8 +78,10 @@ export function checkSource(file, source) {
       const directFetch = node.callee.type === 'Identifier' && node.callee.name === 'fetch';
       const globalFetch =
         node.callee.type === 'MemberExpression' &&
-        node.callee.object.name === 'globalThis' &&
-        node.callee.property.name === 'fetch';
+        ['globalThis', 'window', 'self'].includes(node.callee.object.name) &&
+        (node.callee.computed
+          ? node.callee.property.value === 'fetch'
+          : node.callee.property.name === 'fetch');
       if (
         (edge || contracts || (frontend && !file.startsWith('src/platform/'))) &&
         (directFetch || globalFetch)

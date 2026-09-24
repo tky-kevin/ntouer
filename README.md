@@ -16,7 +16,8 @@ npm run dev     # 終端二；http://127.0.0.1:5173
 
 ```sh
 npm run format       # 手寫 TS／TSX／JS／CSS 格式化
-npm run check        # 格式、邊界、migration 基線、測試、型別與建置
+npm run check:docs   # 純文件：本機 Markdown 連結；另人工核對內容
+npm run check        # 程式每批交付：連結、格式、邊界、migration、測試、型別與建置
 npm run build        # 型別檢查與正式模式資產建置，不部署
 npm run dev:full     # https://localhost：Node／OCR／SQLite + 前端熱更新、後端自動重啟
 npm run dev:full:stop # 停止完整本機服務，保留資料
@@ -29,10 +30,11 @@ npm run dev:full:stop # 停止完整本機服務，保留資料
 ```sh
 npx playwright install chromium  # 首次安裝；Linux CI 加 --with-deps
 npm run test:browser             # 建置、啟停 preview、逐份執行全部情境
+npm run test:browser:built       # 同批 check 已建置且程式未變時，重用 dist
 npm run test:browser -- date-term # 只執行名稱符合的情境
 ```
 
-執行前釋放 4173 port。runner 使用 lockfile 固定的 Playwright、每份情境建立新 context，結束關閉瀏覽器及 preview；任一失敗回傳非零並保存 `output/playwright/results.json` 與截圖。離線重載情境啟用實際 PWA service worker，其餘封鎖 service worker；外部請求與未提供合成回應的 API 不會送到校方。若無法下載 Chromium，可指定已安裝的瀏覽器，例如 PowerShell `$env:PLAYWRIGHT_CHANNEL='msedge'`，驗證紀錄須註明此差異。CI 執行同一命令，失敗上傳 `output/`。
+執行前釋放 4173 port。runner 使用 lockfile 固定的 Playwright、每份情境建立新 context，結束關閉瀏覽器及 preview；任一失敗回傳非零並保存 `output/playwright/results.json` 與截圖。離線重載情境啟用實際 PWA service worker，其餘封鎖 service worker；外部請求與未提供合成回應的 API 不會送到校方。若無法下載 Chromium，可指定已安裝的瀏覽器，例如 PowerShell `$env:PLAYWRIGHT_CHANNEL='msedge'`，驗證紀錄須註明此差異。CI 依 [變更範圍](docs/DEVELOPMENT.md#ci-分流) 執行同一 runner 並重用 check 的建置，失敗上傳 `output/`。
 
 ## 資料與發布
 
@@ -51,4 +53,4 @@ Node 部署使用 [Compose 程序](docs/NODE-DEPLOYMENT.md)，沒有預設 `npm 
 | 部署、監測、容量及正式發布 | [OPERATIONS.md](docs/OPERATIONS.md)、[MONITORING.md](docs/MONITORING.md)、[CAPACITY.md](docs/CAPACITY.md)、[RELEASES.md](docs/RELEASES.md) |
 | 檢視第一版未解問題與驗收缺口 | [QUALITY.md](docs/QUALITY.md) |
 
-日期命名的測試／發布紀錄是歷史證據，不代表當前版本已通過。文件分工與更新規則見 DEVELOPMENT。
+日常按任務閱讀上表對應契約；[已修問題](docs/QUALITY-HISTORY.md) 與日期報告按需追查，不要求通讀或每次新增報告。歷史證據不代表當前版本已通過；文件分工與更新規則見 DEVELOPMENT。

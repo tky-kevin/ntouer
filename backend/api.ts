@@ -109,7 +109,7 @@ export async function handleRequest(
         const term = url.searchParams.get('term');
         if (!term || !/^\d{3}-[1-4]$/.test(term))
           return error('INVALID_REQUEST', '請選擇有效學期', 400);
-        const calendar = await loadCalendar(term);
+        const calendar = await loadCalendar(term, env.transport);
         if (!calendar) return error('UPSTREAM_UNAVAILABLE', '目前無法取得這個學期的校曆', 503);
         return json({
           section: 'calendar',
@@ -177,7 +177,7 @@ export async function handleRequest(
             'LOGIN_ACCOUNT_RATE_LIMIT',
           );
         }
-        const ais = new AisSession();
+        const ais = new AisSession(env.transport);
         await login(ais, username, body.password, env.solveCaptcha);
         body.password = ''; // Never persist credentials.
         const previous = readToken(request);
@@ -231,7 +231,7 @@ export async function handleRequest(
           // Re-read under the lease: another sync may have committed fresh cookies.
           const active = await getSession(env.sessions, env.SESSION_ENCRYPTION_KEY, token);
           if (!active) return error('UNAUTHORIZED', '登入已過期，請重新登入', 401);
-          const ais = new AisSession(fetch, active.cookies);
+          const ais = new AisSession(env.transport, active.cookies);
           const snapshot = url.pathname.endsWith('/sync')
             ? {
                 ...(await academicPart(
@@ -243,8 +243,8 @@ export async function handleRequest(
                 section,
               }
             : url.pathname.endsWith('/timetable')
-              ? await academicTimetable(ais, term!, requestId)
-              : await academicSnapshot(ais, active.username, requestId);
+              ? await academicTimetable(ais, term!, requestId, true, env.transport)
+              : await academicSnapshot(ais, active.username, requestId, env.transport);
           const profileId = await hash(active.username.toUpperCase());
           const payload = await seal(
             { username: active.username, cookies: await ais.jar.serialize() },

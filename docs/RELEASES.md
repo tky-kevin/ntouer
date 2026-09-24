@@ -25,6 +25,8 @@ Node 候選須記錄精確 commit、API／Web 映像 digest、目標硬體、環
 
 CI 只驗證，不持有部署 token、不在 main push 或 tag 時發布正式版。npm run deploy:cloudflare 只部署測試版。未提交版本標記 -dirty，不能成為正式候選。正式候選必須是乾淨的 origin/main commit、GitHub check 成功、測試 Web/API 相同 SHA。
 
+PR 依變更範圍分流；main push 與手動 workflow_dispatch 固定全套，兩個必要 job 名稱維持 `check`、`node-selfhost`。正式候選須使用精確 SHA 的全套結果，不能沿用 PR 的文件分流結果；規則與回歸見 [DEVELOPMENT](DEVELOPMENT.md#ci-分流)。
+
 npm run release:prepare 只讀取檢查結果並產生 artifacts/release-plan.json，不部署、遷移或建立 tag。核准綁定精確 SHA、遷移及回復方案；內容改變要重新確認。核准發布後建立唯一 vX.Y.Z tag，不搬移或重用。
 
 工具要求候選精確 SHA 的 GitHub Actions `check` 與 `node-selfhost` 都為 completed／success，會讀取分頁結果；缺失、等待、失敗或其他 SHA 不通過。測試版 API／Web／監測證據須為成功 HTTP JSON 回應；監測必須明確回傳 `stale: false`、`incident: false`、healthy protocol 與 cloudflare-cron trigger。取證逾時、缺欄位或格式錯誤均列 blocker。必需工作清單與 CI job 名稱有回歸核對，新增 CI job 時須同步評估發布門檻。

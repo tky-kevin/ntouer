@@ -8,6 +8,8 @@ Node 自架是目前主部署目標，Cloudflare adapter 保留且專屬部署�
 - `backend/runtime/node/`：Node HTTP、設定檢查、SQLite session／監測／限流、本機 OCR 與程序生命週期；記憶體 adapter 保留給嵌入式測試。
 - `backend/scheduled.ts`：兩種 runtime 共用排程工作；session 清理在監測失敗時仍執行。
 
+`Runtime`／`MonitorEnvironment` 要求 `transport: typeof fetch`；Node 以 `nodeRuntime({ transport })`、Cloudflare 以 `cloudflareRuntime(env, transport)`／`scheduledRuntime(env, transport)` 注入。省略工廠參數時由 runtime 提供預設 fetch 包裝；直接組合 Runtime 的測試必須提供 transport。API 與監測流程沒有自己的全域 fetch 接線，校曆與通知亦沿用注入值；底層獨立 adapter 函式仍可使用其預設 transport。這只改變內部接線，不改公開 API、資料庫或憑證格式。
+
 SessionStore 接收 token hash 與密文；`acquire` 必須原子操作。`update(hash, payload, now, until)` 只有在 session 未撤銷、未到期且仍持有未過期的同一租約時才原子寫入並回傳 true；`release(hash, until)` 只能釋放該租約。memory、D1 與 Node SQLite 共用競爭情境回歸；Node SQLite 另驗證跨連線及重啟。Cookie、30 分鐘期限及加密演算法不因 runtime 改變。Node 不信任 Host、CF-Connecting-IP 或 X-Forwarded-For，來源由 API_ORIGIN 決定，限流使用 socket 位址。
 
 ## Node 單機實作
@@ -22,7 +24,7 @@ OCR 使用固定版本 ddddocr、CPU ONNX Runtime 與隨套件安裝的模型；
 
 ## 支援邊界
 
-部署限定單機單 API 程序；不支援多副本／NFS、叢集 scheduler 或代理 header 信任。經單一 Caddy 代理的使用者共用該 socket IP 的 NODE_LOGIN_IP_LIMIT（預設每分鐘 300 次），每帳號仍限每分鐘五次；不能透過傳入 header 繞過。NODE_MAX_IN_FLIGHT（預設 64）限制 HTTP 進行中工作，超限回 503 SERVICE_BUSY／Retry-After，health 仍可查。設定只是准入上限，全校使用仍須依 NODE-CAPACITY.md 在目標機驗收。Secure Cookie 不降級，瀏覽器使用 HTTPS 同源入口。
+部署限定單機單 API 程序；不支援多副本／NFS、叢集 scheduler 或代理 header 信任。經單一 Caddy 代理的使用者共用該 socket IP 的 NODE_LOGIN_IP_LIMIT，每帳號仍限每分鐘五次；不能透過傳入 header 繞過。NODE_MAX_IN_FLIGHT 限制 HTTP 進行中工作，超限回 503 SERVICE_BUSY／Retry-After，health 仍可查。可調參數的預設值與驗收集中於 [NODE-CAPACITY.md](NODE-CAPACITY.md)，實作以 [config.ts](../backend/runtime/node/config.ts) 為準；不在本文件重複維護數字。設定只是准入上限，仍須在目標機驗收。Secure Cookie 不降級，瀏覽器使用 HTTPS 同源入口。
 
 Caddy 只服務建置好的 PWA 及轉送 API，沒有教務邏輯；Node API 不服務工作目錄或資料庫。`/health` 僅代表 API 存活；`/status` 區分監測未設定、失敗與過期。Node 不會將未登入、未抓到的資料改成 demo；production 禁止 DATA_SOURCE=demo，獨立 demo endpoint 保留。
 

@@ -33,7 +33,7 @@ flowchart LR
 | `backend/runtime/` | 平台 adapter 與依賴組合 | 複製共用業務規則 |
 | `edge/` | 靜態資產、同源 API gateway | 教務邏輯；繞過 service binding |
 
-`check:boundaries` 檢查部分相依違規，純 Node 型別檢查補上可移植性驗證；兩者不能證明單一職責。API 路由與協定細節見 [PROTOCOL.md](PROTOCOL.md)。
+`check:boundaries` 檢查部分相依違規，包括 backend 回流 UI／API client、UI／client 引入已知 parser／Cookie 套件、UI 常見全域 fetch 呼叫與部署平台相依；純 Node 型別檢查補上可移植性驗證。靜態檢查不涵蓋任意動態別名，也不能證明單一職責。API 路由與協定細節見 [PROTOCOL.md](PROTOCOL.md)。
 
 ## 同步與 session
 
@@ -66,6 +66,8 @@ flowchart LR
 ## 部署與平台能力
 
 第一版為 PWA，可使用 Cloudflare 或單機 Node 自架。Node runtime 擁有 SQLite session／監測／限流狀態及本機 OCR 程序；Caddy 擁有 TLS、靜態 PWA 與同源 API 轉送。共用核心使用標準 Request／Response，平台 adapter 注入 session、OCR、狀態儲存與限流；不複製登入／解析／監測規則。能力、單程序限制與部署驗收見 [RUNTIMES.md](RUNTIMES.md)。
+
+runtime 組合入口另提供標準 fetch 型別的 `transport`，API／監測流程明確向下傳遞；登入、分段同步、公開及課表附帶校曆、入口探測與通知均使用該實例依賴。AisSession 擁有每次操作的校方 Cookie jar，協定 adapter 保留 allowlist、redirect、期限、重試與回應上限；runtime 不持有共用 Cookie jar、不複製協定政策。核心測試直接注入 fake transport，不修改全域 fetch 或 class prototype。
 
 目前主部署為單台 server 的 Node，Cloudflare 專屬交付暫緩。Node HTTP 入口擁有進行中請求准入，SQLite limiter 分別維持 socket IP 與帳號預算，OCR pool 擁有固定數目的常駐 worker；共用 API 只接收 solver 介面及標準錯誤，不知道程序池。超限不排隊保存帳密，回傳明確 busy；預設值與全校量能驗收見 [NODE-CAPACITY](NODE-CAPACITY.md)。原生客戶端的交付與仍缺的平台接線見 [CLIENTS](CLIENTS.md)。
 

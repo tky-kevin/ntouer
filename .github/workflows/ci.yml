@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -12,44 +13,72 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '24'
           package-manager-cache: false
-      - run: docker build -f deploy/node/Dockerfile --target api -t ntouer-node-api:local .
-      - run: docker build -f deploy/node/Dockerfile --target web -t ntouer-node-web:local .
-      - run: node scripts/verify-node-deployment.mjs
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: docker build -f deploy/node/Dockerfile --target api-dev -t ntouer-node-api-dev:local .
-      - run: docker build -f deploy/node/Dockerfile --target vite-dev -t ntouer-node-vite-dev:local .
-      - run: docker build -f deploy/node/Dockerfile --target web-dev -t ntouer-node-web-dev:local .
-      - run: npm run test:node-dev
+      - id: scope
+        run: node scripts/ci-scope.mjs
+      - if: steps.scope.outputs.node == 'true'
+        run: docker build -f deploy/node/Dockerfile --target api -t ntouer-node-api:local .
+      - if: steps.scope.outputs.node == 'true'
+        run: docker build -f deploy/node/Dockerfile --target web -t ntouer-node-web:local .
+      - if: steps.scope.outputs.node == 'true'
+        run: node scripts/verify-node-deployment.mjs
+      - if: steps.scope.outputs.nodeDev == 'true'
+        run: npm ci
+      - if: steps.scope.outputs.nodeDev == 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.scope.outputs.nodeDev == 'true'
+        run: docker build -f deploy/node/Dockerfile --target api-dev -t ntouer-node-api-dev:local .
+      - if: steps.scope.outputs.nodeDev == 'true'
+        run: docker build -f deploy/node/Dockerfile --target vite-dev -t ntouer-node-vite-dev:local .
+      - if: steps.scope.outputs.nodeDev == 'true'
+        run: docker build -f deploy/node/Dockerfile --target web-dev -t ntouer-node-web-dev:local .
+      - if: steps.scope.outputs.nodeDev == 'true'
+        run: npm run test:node-dev
   check:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '24'
           package-manager-cache: false
           cache: npm
-      - run: npm ci
-      - run: cp .dev.vars.example .dev.vars
-      - run: npm run types
-      - run: npm run check
-      - run: npm run measure:node:sync
+      - id: scope
+        run: node scripts/ci-scope.mjs
+      - if: steps.scope.outputs.core == 'false'
+        run: npm run check:docs
+      - if: steps.scope.outputs.core == 'false'
+        run: node --test scripts/ci-scope.test.mjs scripts/check-docs.test.mjs
+      - if: steps.scope.outputs.core == 'true'
+        run: npm ci
+      - if: steps.scope.outputs.cloudflare == 'true'
+        run: cp .dev.vars.example .dev.vars
+      - if: steps.scope.outputs.cloudflare == 'true'
+        run: npm run types
+      - if: steps.scope.outputs.core == 'true'
+        run: npm run check
+      - if: steps.scope.outputs.node == 'true'
+        run: npm run measure:node:sync
         env:
           LOAD_SECONDS: '1'
           LOAD_LOGINS_PER_SECOND: '1'
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - if: steps.scope.outputs.browser == 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.scope.outputs.browser == 'true'
+        run: npm run test:browser:built
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: failure()
         with:
           name: browser-failure-evidence
           path: output/
-      - run: npm run build:staging
-      - run: npm run dry-run
+      - if: steps.scope.outputs.cloudflare == 'true'
+        run: npm run build:staging
+      - if: steps.scope.outputs.cloudflare == 'true'
+        run: npm run dry-run

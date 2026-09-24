@@ -61,6 +61,7 @@ export function nodeRuntime(config: Partial<Runtime> = {}): Runtime {
   const monitor = new Map<string, string>();
   return {
     DATA_SOURCE: 'ntou',
+    transport: (input, init) => fetch(input, init),
     ALLOWED_ORIGINS: '',
     NTOU_ENTRY_URL: '',
     NTOU_EXPECTED_MARKERS: '[]',

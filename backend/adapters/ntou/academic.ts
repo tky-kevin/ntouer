@@ -14,6 +14,7 @@ export async function academicTimetable(
   term?: string,
   requestId?: string,
   includeCalendar = true,
+  calendarTransport: typeof fetch = fetch,
 ): Promise<TimetableData> {
   // Sequential requests: the upstream stores query/view state in the same ASP.NET session.
   const timetable = await openMenu(session, ['教務系統', '選課系統', '學生個人選課清單課表列印']);
@@ -34,7 +35,9 @@ export async function academicTimetable(
   const schedulePage = await session.page(timetable.url, scheduleFields);
   requireAuthenticated(schedulePage);
   const schedule = await resolveSchedule(session, schedulePage.html, list, Date.now, requestId);
-  const calendar = includeCalendar ? await loadCalendar(`${year}-${semester}`) : null;
+  const calendar = includeCalendar
+    ? await loadCalendar(`${year}-${semester}`, calendarTransport)
+    : null;
   return {
     calendarEvents: calendar?.events ?? [],
     term: { id: `${year}-${semester}`, start: calendar?.start ?? null, end: calendar?.end ?? null },
@@ -62,8 +65,9 @@ export async function academicSnapshot(
   session: AisSession,
   username: string,
   requestId?: string,
+  calendarTransport: typeof fetch = fetch,
 ): Promise<AcademicSnapshot> {
-  const schedule = await academicTimetable(session, undefined, requestId);
+  const schedule = await academicTimetable(session, undefined, requestId, true, calendarTransport);
   let grades: ReturnType<typeof parseGrades> = { terms: {}, status: 'unavailable' };
   try {
     grades = await queryGrades(session, username);

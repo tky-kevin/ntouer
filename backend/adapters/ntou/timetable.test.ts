@@ -175,8 +175,10 @@ test('detail reconciliation has count and time budgets so grades retain time to 
 });
 test('an unmatched timetable does not prevent grades and calendar from synchronizing', async () => {
   let menus = 0;
-  const original = globalThis.fetch;
-  globalThis.fetch = async () => html(fixture('ntou-calendar.html'));
+  const calendarTransport: typeof fetch = async (input) =>
+    html(
+      fixture(String(input).includes('412-') ? 'ntou-calendar-index.html' : 'ntou-calendar.html'),
+    );
   const session = new AisSession(async (url, init) => {
     const path = new URL(String(url)).pathname;
     const body = new URLSearchParams(String(init?.body || ''));
@@ -197,14 +199,10 @@ test('an unmatched timetable does not prevent grades and calendar from synchroni
       return html('<form><span id="M_STNO">SYNTHETIC</span><button id="ReQuery"></button></form>');
     throw new Error('Unexpected test path');
   });
-  try {
-    const result = await academicSnapshot(session, 'SYNTHETIC');
-    assert.equal(result.enrolledCourses?.length, 2);
-    assert.equal(result.timetable?.status, 'partial');
-    assert.equal(result.timetable?.ignoredCells, 2);
-    assert.equal(result.gradesStatus, 'available');
-    assert.equal(result.calendar?.status, 'available');
-  } finally {
-    globalThis.fetch = original;
-  }
+  const result = await academicSnapshot(session, 'SYNTHETIC', undefined, calendarTransport);
+  assert.equal(result.enrolledCourses?.length, 2);
+  assert.equal(result.timetable?.status, 'partial');
+  assert.equal(result.timetable?.ignoredCells, 2);
+  assert.equal(result.gradesStatus, 'available');
+  assert.equal(result.calendar?.status, 'available');
 });
