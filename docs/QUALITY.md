@@ -4,14 +4,7 @@
 
 ## 候選前處理
 
-2026-09-24 責任分層專項審查（基準 `2aa20934fa1da88536346c69cee129307fe37a8e`）新增下列兩項 P2，均待修復、未接受延期；詳細相依證據、重現與最小修正見 [責任分層審查](ARCHITECTURE-REVIEW-2026-09-24.md)。既有 Q-001–Q-034 的關閉範圍不變；Capacitor 平台接線沿用 R-005。
-
-| ID／等級 | 證據與影響 | 狀態／負責角色／期限 | 可觀察關閉條件 |
-| --- | --- | --- | --- |
-| Q-035／P2 | API 登入／同步／校曆與監測流程固定使用全域網路依賴，runtime 未貫通底層 transport 注入；核心測試需修改全域 fetch 或 AisSession prototype，增加隔離與移植負擔 | 待修復；後端維護者；第一版候選前 | runtime 注入 fake transport 覆蓋登入、同步、校曆與監測／通知，兩實例不互相干擾，目標測試不改全域／prototype；session 與協定回歸通過 |
-| Q-036／P2 | checkSource 實測漏擋 backend → src、client／UI 引入 parser、client 引入 Cookie 套件及 window.fetch；現有綠燈不能防止這些禁止相依回流 | 待修復；工具鏈維護者；第一版候選前 | 五個已重現負例遭拒，合法平台 transport／contracts／gateway 正例保留，完整 check 通過 |
-
-處理前由人工審查上述相依與副作用接線；這是暫時緩解，不是發布延期核准。延後會持續累積測試對全域／內部實作的耦合與跨平台重複修改風險，須依 DEVELOPMENT 的延期規則另行處理。
+2026-09-24 責任分層專項審查新增的 Q-035／Q-036 已在本機修復並完成回歸，無接受延期；見下方關閉證據與 [責任分層審查後續修復](ARCHITECTURE-REVIEW-2026-09-24.md#後續修復)。既有 Q-001–Q-034 的關閉範圍不變；Capacitor 平台接線沿用 R-005。本次未推送、部署或進行原生實機驗收。
 
 2026-09-24 後續決策：Node 單台 server 自架為主線，量能以全校學生使用為目標；支援 iOS／Android PWA、Android／iOS App。Cloudflare 專屬容量與發布驗收依使用者指示暫緩，恢復該目標時再執行，保留既有共用回歸。新的門檻見 [NODE-CAPACITY](NODE-CAPACITY.md)、[CLIENTS](CLIENTS.md)。伺服器規格、公開域名及實機未定，不能宣稱全校容量或四端交付已完成。
 
@@ -28,6 +21,12 @@ Q-026–Q-030 已在本機完成修復與回歸，沒有已接受的延期；行
 上段是先前覆核範圍；後續跨層稽核新增 Q-013–Q-017，不撤銷既有修復，但不能沿用先前敘述推定目前已無問題。
 
 ## 已修復
+
+**Q-035／P2（2026-09-24）**：後端維護者於第一版候選前在 `76444db` 補齊 runtime transport。Node／Cloudflare 組合入口提供標準 fetch 介面，API 登入、分段同步、snapshot／timetable 附帶校曆、公開校曆及定時探測／通知沿用同一實例依賴；Cookie、allowlist、redirect、timeout、重試及解析仍由共用協定管理。既有 API、Node HTTP、監測與課表測試已移除全域 fetch／AisSession prototype 修改。[雙 runtime 回歸](../backend/runtime/node/transport.test.ts) 驗證兩個 runtime 並行且 Cookie／身份／通知隔離、三種校曆路徑均使用 live 假 transport，Cloudflare scheduledRuntime 另有注入回歸。舊版先重現注入無效的登入 503；修復後完整回歸包含撤銷、期限、鎖、限流及通知重試。資料格式與公開 HTTP 契約未變。
+
+**Q-036／P2（2026-09-24）**：工具鏈維護者於第一版候選前在 `a8fdb94` 補齊 backend → UI／client、UI／client 的 cheerio／tough-cookie、常見全域 fetch 與無 node: 前綴內建模組檢查。[相依回歸](../scripts/check-boundaries.test.mjs) 的 首批 12 個新增違規案例先在舊版失敗，另重現並補上 client 目錄入口匯入；修復後全部拒絕；原審查五個案例均涵蓋。合法平台 transport、原生 SDK 邊界、contracts、教務 parser 與 gateway service binding 正例保留。靜態檢查仍不保證任意動態別名，人工架構審查維持必要。
+
+Q-035／Q-036 本機驗證：Node v24.11.1、`npm run format`、`npm run check` 通過 314 項測試、四組型別與 PWA 建置；文件連結及 `git diff --check` 通過。沒有修改 Workers config、儲存 schema 或 UI；此證據不代替 R-001–R-005 的候選／裝置驗收。
 
 **Q-032／P2（2026-09-24）**：依使用者決策，同步按鈕更新當下可取得的資料；未登入且未存帳密時只查公開校曆，保留原 owner／個人資料，忙碌時阻止重複操作。已存帳密時自動解鎖、登入並同步；過期只在已存帳密時恢復一次，失敗／取消不開啟登入表單、不降級保存。手動登入由設定進入。[公開同步瀏覽器回歸](../scripts/verify-public-sync-browser.js) 驗證桌面／手機載入、重複、失敗／離線與帳號保留；[session 回歸](../scripts/verify-session-browser.js) 驗證儲存帳密、自動重登、限流及裝置取消。
 

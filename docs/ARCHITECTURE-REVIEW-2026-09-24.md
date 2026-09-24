@@ -2,6 +2,8 @@
 
 審查基準：`2aa20934fa1da88536346c69cee129307fe37a8e`。範圍為 contracts、API client、API／session、教務 adapter、兩種 runtime、監測、gateway 及前端平台接線；以實際 import、依賴注入、狀態所有權與既有行為測試核對。這不是逐行安全稽核或候選發布驗收。
 
+以下審查保留原基準的發現；同日 Q-035／Q-036 已修復，實作與驗證見文末「後續修復」，目前狀態以 [QUALITY](QUALITY.md) 為準。
+
 ## 結論與目標對照
 
 目前大致符合責任分層，後端比前端平台切換完整。`backend/adapters/` 已承擔提案中 `backend/protocol/` 的責任，改名本身不會改善邊界。共用程式沒有直接引入 D1、Workers AI 或 Node 專屬 API；但網路依賴尚未完整由 runtime 接線，不能稱為全部副作用均已隔離。
@@ -59,3 +61,15 @@
 3. 保留 auth、monitoring、http 與 gateway 責任；不為對齊示意樹把它們塞回 api.ts 或 parser。
 
 本輪 Node v24.11.1 執行 `npm run check` 通過，含格式、相依、migration、既有自動測試、四組型別與 PWA 建置；另執行上述五個 checker 負例探針，均確認漏擋。本輪只新增審查文件與品質登錄，沒有修改 production 程式、執行真實帳號登入、發送通知、部署或進行原生實機驗收。完整 check 通過不關閉 Q-035／Q-036。
+
+## 後續修復
+
+使用者要求完成下一步後，在 `fix/runtime-transport-boundaries` 完成：
+
+- `76444db`：transport 成為 Runtime／MonitorEnvironment 的必要依賴；Node／Cloudflare 工廠提供預設 Web API fetch 包裝，可按實例覆寫。API／監測傳遞至既有 adapter，snapshot／timetable 的附帶校曆一併接線。SessionStore、Cookie jar、OCR、parser、重試及告警狀態所有權不變；沒有新框架、平台 SDK 滲入核心或儲存遷移。
+- `a8fdb94`：新增後端相依回流、parser／Cookie 套件、window／self／computed fetch 與 Node 內建模組的邊界檢查。既有工具仍只覆蓋可靜態辨識的寫法，不能取代人工審查。
+- 舊版重現：首批 12 個新增邊界負例失敗，最後覆核另重現並補上 client 目錄入口匯入漏擋；禁止真實網路的隔離程序中，新 runtime transport 回歸在舊 API 登入得到 503，確認未採用注入值。這個一次性重現程序的全域網路封鎖未加入正式測試。
+- 修復後：[transport 回歸](../backend/runtime/node/transport.test.ts) 在同程序並行兩個 runtime，驗證各自的登入、Cookie 往返、身份、課表、成績、公開／附帶校曆及告警／恢復／重複抑制。API、Node HTTP contract、監測與課表測試全改用注入 transport，後端測試不再修改全域 fetch／AisSession prototype。Cloudflare scheduledRuntime 注入亦有實際探測回歸。
+- Node v24.11.1 執行 `npm run format`、`npm run check`，314 項測試、四組型別與 PWA 建置通過。文件相對連結及 `git diff --check` 通過。Cloudflare 接線參考 [Workers 官方最佳實務](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/) 與當日取得的 Workers types；沒有修改依賴鎖或 Workers config。
+
+Q-035／Q-036 依上述本機證據關閉。R-005 原生交付仍待完成；本次未推送、部署、登入真實校方帳號、發送外部通知或執行瀏覽器／原生實機驗收。這是相依接線與工具鏈修正，不改 UI 或公開 HTTP 行為。

@@ -8,6 +8,8 @@ Node 自架是目前主部署目標，Cloudflare adapter 保留且專屬部署�
 - `backend/runtime/node/`：Node HTTP、設定檢查、SQLite session／監測／限流、本機 OCR 與程序生命週期；記憶體 adapter 保留給嵌入式測試。
 - `backend/scheduled.ts`：兩種 runtime 共用排程工作；session 清理在監測失敗時仍執行。
 
+`Runtime`／`MonitorEnvironment` 要求 `transport: typeof fetch`；Node 以 `nodeRuntime({ transport })`、Cloudflare 以 `cloudflareRuntime(env, transport)`／`scheduledRuntime(env, transport)` 注入。省略工廠參數時由 runtime 提供預設 fetch 包裝；直接組合 Runtime 的測試必須提供 transport。API 與監測流程沒有自己的全域 fetch 接線，校曆與通知亦沿用注入值；底層獨立 adapter 函式仍可使用其預設 transport。這只改變內部接線，不改公開 API、資料庫或憑證格式。
+
 SessionStore 接收 token hash 與密文；`acquire` 必須原子操作。`update(hash, payload, now, until)` 只有在 session 未撤銷、未到期且仍持有未過期的同一租約時才原子寫入並回傳 true；`release(hash, until)` 只能釋放該租約。memory、D1 與 Node SQLite 共用競爭情境回歸；Node SQLite 另驗證跨連線及重啟。Cookie、30 分鐘期限及加密演算法不因 runtime 改變。Node 不信任 Host、CF-Connecting-IP 或 X-Forwarded-For，來源由 API_ORIGIN 決定，限流使用 socket 位址。
 
 ## Node 單機實作
