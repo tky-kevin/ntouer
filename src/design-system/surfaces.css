@@ -159,6 +159,12 @@ progress::-moz-progress-bar {
   mask-size: var(--signal-pitch) 100%;
   mask-repeat: round no-repeat;
 }
+progress[value]::-webkit-progress-value {
+  animation: signal-pulse var(--signal-duration) ease-in-out infinite alternate;
+}
+progress[value]::-moz-progress-bar {
+  animation: signal-pulse var(--signal-duration) ease-in-out infinite alternate;
+}
 progress:not([value])::-webkit-progress-bar {
   mask-repeat: repeat no-repeat;
   animation: signal-scan var(--signal-duration) linear infinite;
@@ -173,11 +179,17 @@ progress:not([value])::-moz-progress-bar {
     mask-position: var(--signal-pitch) 0;
   }
 }
+@keyframes signal-pulse {
+  to {
+    opacity: 0.7;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  progress[value]::-webkit-progress-value,
   progress:not([value])::-webkit-progress-bar {
     animation: none;
   }
-  progress:not([value])::-moz-progress-bar {
+  progress::-moz-progress-bar {
     animation: none;
   }
 }
