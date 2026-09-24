@@ -62,7 +62,6 @@
   --duration-modal-exit: 170ms;
   --content-width: 1120px;
   --nav-height: 64px;
-  --header-height: 56px;
 }
 @media (max-width: 760px) {
   :root {

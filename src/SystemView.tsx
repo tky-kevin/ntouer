@@ -1,4 +1,5 @@
 import { ArrowRight } from 'lucide-react';
+import { InteractionExamples } from './design-system/InteractionExamples';
 import type { AcademicSnapshot } from '../packages/contracts';
 import { SystemExamples, SurfaceExamples, MotionSpec } from './design-system/SystemExamples';
 import { PalettePicker } from './design-system/PalettePicker';
@@ -39,6 +40,7 @@ export function SystemView({
     <>
       <p className="secondary system-intro">NTOUer / 共用元件與視覺規範</p>
       <SurfaceExamples />
+      <InteractionExamples />
       <section className="section-space">
         <SectionHeading title="配色" meta="COLOR" />
         <PalettePicker theme={theme} custom={custom} onSelect={onTheme} onSave={onCustom} />

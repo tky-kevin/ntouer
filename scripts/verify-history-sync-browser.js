@@ -104,12 +104,12 @@ async function verify(page) {
   await page.getByRole('navigation').getByRole('button', { name: '課表', exact: true }).click();
   if (calls.some((p) => p !== 'auth/session')) throw Error('Reload fetched data');
   await page.getByLabel('課表學期').selectOption('113-2');
-  await page.getByText('點右上「更新資料」，一併同步課表、成績與校曆。', { exact: true }).waitFor();
+  await page.getByText('到設定選擇「更新資料」。', { exact: true }).waitFor();
   if (calls.some((p) => p !== 'auth/session')) throw Error('Uncached semester triggered a request');
   if (await page.getByRole('button', { name: /重新取得|取得此學期課表/ }).count())
     throw Error('Independent semester request remains');
   calls = [];
-  await page.getByRole('button', { name: '更新資料', exact: true }).click();
+  await ui.refresh(page);
   await page.waitForFunction(() => document.querySelector('.sync-percent'));
   await page.getByLabel('課表學期').selectOption('114-1');
   await page.getByRole('navigation').getByRole('button', { name: '成績', exact: true }).click();
@@ -146,7 +146,7 @@ async function verify(page) {
   await page.locator('dialog').waitFor({ state: 'hidden' });
   calls = [];
   mode = 'limit';
-  await page.getByRole('button', { name: '更新資料', exact: true }).click();
+  await ui.refresh(page);
   await page.getByRole('dialog', { name: '無法完成操作' }).waitFor();
   if (calls.filter((p) => p.startsWith('timetable?')).length !== 1)
     throw Error('Limit did not stop history');
@@ -155,7 +155,7 @@ async function verify(page) {
   if ((await page.locator('.course-block').count()) !== 1) throw Error('Failure cleared cache');
   mode = 'account-change';
   calls = [];
-  await page.getByRole('button', { name: '更新資料', exact: true }).click();
+  await ui.refresh(page);
   await page.getByRole('dialog', { name: '無法完成操作' }).waitFor();
   await page.getByText('登入帳號已變更或無法確認，已停止同步。請重新登入要使用的帳號。').waitFor();
   if (calls.filter((p) => p.startsWith('timetable?')).length !== 1 || calls.includes('auth/login'))

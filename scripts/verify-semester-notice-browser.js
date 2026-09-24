@@ -118,7 +118,9 @@ async function verify(page) {
     if (!releaseCourses) throw Error('Courses request missing');
     releaseCourses();
     await notice.waitFor({ state: 'hidden' });
-    await page.waitForFunction(() => !document.querySelector('[aria-label="更新資料"]')?.disabled);
+    await page.waitForFunction(
+      () => document.querySelector('.nav-settings')?.getAttribute('aria-busy') === 'false',
+    );
     await page.reload();
     await page.getByRole('heading', { name: '課表', exact: true }).waitFor();
     if (await notice.count()) throw Error('Updated semester reminder survived reload');

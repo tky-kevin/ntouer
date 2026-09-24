@@ -8,6 +8,7 @@ async function verify(page) {
   );
   await page.goto('http://127.0.0.1:4173');
   await page.getByRole('button', { name: '開啟設定', exact: true }).click();
+  await ui.openPalette(page);
   await page.getByRole('button', { name: '查看設計系統' }).click();
   await page.locator('dialog').waitFor({ state: 'hidden' });
   for (const [width, height] of [

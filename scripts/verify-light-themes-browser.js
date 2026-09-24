@@ -8,6 +8,7 @@ async function verify(page) {
   );
   await page.goto('http://127.0.0.1:4173');
   await page.getByRole('button', { name: '開啟設定', exact: true }).click();
+  await ui.openPalette(page);
   for (const [name, id] of [
     ['日光奶黃', 'daylight'],
     ['晴海青綠', 'seafoam'],
@@ -55,12 +56,14 @@ async function verify(page) {
   )
     throw Error('Saved color changed');
   await page.getByRole('button', { name: '開啟設定', exact: true }).click();
+  await ui.openPalette(page);
   await page.getByRole('button', { name: '日光奶黃', exact: true }).click();
   await page.getByRole('button', { name: '關閉', exact: true }).click();
   await page.locator('dialog').waitFor({ state: 'hidden' });
   await page.setViewportSize({ width: 399, height: 799 });
   await page.screenshot({ path: 'output/light-home.png' });
   await page.getByRole('button', { name: '開啟設定', exact: true }).click();
+  await ui.openPalette(page);
   await page.getByRole('button', { name: '海港冰藍', exact: true }).click();
   if (
     (await page.evaluate(() =>

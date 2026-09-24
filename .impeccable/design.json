@@ -4,11 +4,10 @@
   "title": "Design System: 海大人 NTOUer",
   "extensions": {
     "header": {
-      "position": "sticky",
-      "top": "0px",
-      "desktopHeight": "56px",
-      "mobileHeight": "56px",
-      "description": "精簡 sticky 工具列；另計頂部安全區。保留 NTOUer 字標、設定、更新與模式標示，主要分頁標題僅供輔助科技。"
+      "position": "none",
+      "desktopHeight": "0px",
+      "mobileHeight": "0px",
+      "description": "不設獨立標題或工具列；四分頁旁保留設定入口，更新資料在設定內。"
     },
     "colorMeta": {
       "canvas": {
@@ -553,7 +552,13 @@
         "src/design-system/surfaces.css",
         "src/design-system/Surfaces.tsx",
         "src/design-system/Navigation.tsx",
-        "src/design-system/components.tsx"
+        "src/design-system/components.tsx",
+        "src/design-system/SelectionControls.tsx",
+        "src/design-system/FormField.tsx",
+        "src/design-system/Feedback.tsx",
+        "src/design-system/ActionMenu.tsx",
+        "src/design-system/Disclosure.tsx",
+        "src/design-system/patterns.css"
       ]
     }
   },
@@ -629,7 +634,7 @@
     ],
     "donts": [
       "Don't 把裝飾性的描邊字用於操作名稱或內文。",
-      "Don't 用巨大品牌字取代精簡工具列，或重複顯示主要分頁頁名。",
+      "Don't 用常駐品牌或工具列，或重複顯示主要分頁頁名。",
       "Don't 把首頁的雙欄編排或單一頁面的構圖限制套用到所有頁面。",
       "Don't 讓自訂色彩犧牲文字可讀性；調整色碼時明示結果。"
     ]

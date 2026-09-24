@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 export const navigation = [
   { id: 'home', label: '首頁' },
   { id: 'grades', label: '成績' },
@@ -11,14 +12,16 @@ export function Navigation({
   value,
   onChange,
   inline = false,
+  action,
 }: {
   value: string;
   onChange: (value: Destination) => void;
   inline?: boolean;
+  action?: ReactNode;
 }) {
   return (
     <nav
-      className={`bottom-nav ${inline ? 'navigation-example' : ''}`}
+      className={`bottom-nav ${inline ? 'navigation-example' : ''} ${action ? 'navigation-with-action' : ''}`}
       data-active={value}
       aria-label={inline ? '分頁互動示例' : '主要分頁'}
     >
@@ -34,6 +37,7 @@ export function Navigation({
           <span>{label}</span>
         </button>
       ))}
+      {action && <div className="nav-action">{action}</div>}
     </nav>
   );
 }

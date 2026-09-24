@@ -78,22 +78,28 @@ async function verify(page) {
     calls.length = 0;
     mode = 'waiting';
     release = undefined;
+    await ui.openSettings(page);
     const button = page.getByRole('button', { name: '更新資料', exact: true });
     await button.evaluate((el) => {
       el.click();
       el.click();
     });
-    await page.waitForFunction(() => document.querySelector('[aria-label="更新資料"]').disabled);
+    await page.waitForFunction(
+      () => document.querySelector('.nav-settings').getAttribute('aria-busy') === 'true',
+    );
     for (let i = 0; !release && i < 100; i++) await page.waitForTimeout(20);
     if (!release || calls.length !== 1) throw Error('Public update duplicated or missing');
     await page.screenshot({ path: `output/playwright/public-sync-loading-${width}.png` });
     release();
-    await page.waitForFunction(() => !document.querySelector('[aria-label="更新資料"]').disabled);
+    await page.waitForFunction(
+      () => document.querySelector('.nav-settings').getAttribute('aria-busy') === 'false',
+    );
+    await page.getByRole('dialog', { name: '設定', exact: true }).waitFor({ state: 'hidden' });
     if (await page.locator('dialog').count()) throw Error('Public sync opened dialog');
     for (const failure of ['failure', 'offline']) {
       mode = failure;
       calls.length = 0;
-      await button.click();
+      await ui.refresh(page);
       await page.getByRole('dialog', { name: '無法完成操作' }).waitFor();
       if (calls.length !== 1 || !calls[0].endsWith('/calendar'))
         throw Error('Public failure requested private data');

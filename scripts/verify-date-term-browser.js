@@ -157,15 +157,15 @@ async function verify(page) {
     await page.locator('dialog').waitFor({ state: 'hidden' });
     await page.context().setOffline(false);
     await nav('成績');
-    await page.getByRole('button', { name: '更新資料', exact: true }).click();
+    await ui.refresh(page);
     await page.getByRole('dialog', { name: '無法完成操作' }).waitFor();
     await page.getByRole('button', { name: '知道了', exact: true }).click();
     await page.getByRole('rowheader', { name: /保留成績/ }).waitFor();
-    await page.getByText(/以下保留上次保存的資料/).waitFor();
+    await page.getByText(/顯示上次保存的資料/).waitFor();
     await page.reload();
     await page.getByRole('rowheader', { name: /保留成績/ }).waitFor();
     mode = 'invalid';
-    await page.getByRole('button', { name: '更新資料', exact: true }).click();
+    await ui.refresh(page);
     await page.getByRole('dialog', { name: '無法完成操作' }).waitFor();
     await page.getByText('錯誤資訊', { exact: true }).click();
     await page.getByText('qa-dto', { exact: false }).waitFor();
@@ -177,6 +177,7 @@ async function verify(page) {
       .locator('[data-calendar-status]')
       .filter({ hasText: '校曆使用已驗證副本' })
       .waitFor();
+    await page.locator('[data-calendar-status] summary').click();
     if (!(await page.locator('[data-calendar-status]').innerText()).includes('2026年9月1日'))
       throw Error('Original calendar check date lost');
     await page.locator('dialog').waitFor({ state: 'hidden' });

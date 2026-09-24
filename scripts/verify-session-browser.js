@@ -142,6 +142,7 @@ async function verify(page) {
     ),
   );
   calls.length = 0;
+  await ui.openSettings(page);
   await page.getByRole('button', { name: '更新資料', exact: true }).evaluate((el) => {
     el.click();
     el.click();
@@ -167,7 +168,7 @@ async function verify(page) {
   if (calls.some((x) => x !== 'auth/session')) throw Error('Authenticated reload synced ' + calls);
   mode = 'expire';
   calls.length = 0;
-  await page.getByRole('button', { name: '更新資料', exact: true }).click();
+  await ui.refresh(page);
   await page.waitForTimeout(800);
   await page.locator('.sync-percent').waitFor({ state: 'hidden' });
   await dismissMissingGrades();
@@ -180,7 +181,7 @@ async function verify(page) {
   const recovery = [...calls];
   mode = 'syncLimit';
   calls.length = 0;
-  await page.getByRole('button', { name: '更新資料', exact: true }).click();
+  await ui.refresh(page);
   await page.getByRole('dialog', { name: '無法完成操作' }).waitFor();
   if (calls.length !== 1) throw Error('Rate limit cascaded ' + calls);
   await page.getByRole('button', { name: '知道了' }).click();
@@ -189,7 +190,7 @@ async function verify(page) {
   if (await page.locator('dialog').count()) throw Error('Duplicate rate dialog');
   mode = 'multiError';
   calls.length = 0;
-  await page.getByRole('button', { name: '更新資料', exact: true }).click();
+  await ui.refresh(page);
   await page.getByRole('dialog', { name: '無法完成操作' }).waitFor();
   await page.getByText('錯誤資訊', { exact: true }).click();
   await page.getByText('查詢編號：course-error').waitFor();
@@ -202,6 +203,7 @@ async function verify(page) {
   await page.reload();
   await page.waitForTimeout(350);
   calls.length = 0;
+  await ui.openSettings(page);
   await page.getByRole('button', { name: '更新資料', exact: true }).evaluate((el) => {
     el.click();
     el.click();
@@ -283,7 +285,7 @@ async function verify(page) {
   await page.reload();
   await page.waitForTimeout(350);
   calls.length = 0;
-  await page.getByRole('button', { name: '更新資料', exact: true }).click();
+  await ui.refresh(page);
   await page.getByRole('dialog', { name: '無法完成操作' }).waitFor();
   if (calls.includes('auth/login')) throw Error('Cancelled device attempted login');
   return {

@@ -24,7 +24,6 @@ export function HomeView({
   onDay: (date: string) => void;
   onSelect: (item: AgendaItem) => void;
 }) {
-  const demo = snapshot.source === 'demo';
   const dailyItems = agendaFor(
     today,
     snapshot.calendarEvents,
@@ -169,13 +168,6 @@ export function HomeView({
         </section>
       </div>
       <CalendarStatus snapshot={snapshot} />
-      <p className="footnote">
-        {demo
-          ? '日期、課程與活動皆為示範資料'
-          : snapshot.calendar?.status === 'available'
-            ? '依校方上課週次與公告停課日推算；臨時異動及教師另訂日期請依通知。'
-            : '尚未取得校曆，未套用停課資訊。'}
-      </p>
     </>
   );
 }

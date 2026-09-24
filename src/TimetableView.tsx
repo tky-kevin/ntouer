@@ -1,4 +1,5 @@
 import { SignalProgress } from './design-system/Surfaces';
+import { StatusNotice } from './design-system/Feedback';
 import { courseScheduleNote } from './lib/course-schedule';
 import { CalendarStatus } from './CalendarStatus';
 import { usePageState, useRelativeDate, validTerm } from './lib/page-state';
@@ -83,7 +84,6 @@ export function TimetableView({
       </div>
       {data ? (
         <>
-          <CalendarStatus snapshot={data} />
           <Timetable
             snapshot={data}
             week={week}
@@ -96,9 +96,7 @@ export function TimetableView({
             <p className="footnote">此學期僅有自訂課程，尚未取得教務課表。</p>
           )}
           {data.timetable?.status === 'partial' && (
-            <p className="footnote">
-              已略過 {data.timetable.ignoredCells} 個無法對應的格子，修課清單仍完整保留。
-            </p>
+            <StatusNotice>部分課程未顯示時段，完整修課清單見下方。</StatusNotice>
           )}
           <section className="section-space">
             <SectionHeading title="學期課程" meta={`${data.enrolledCourses?.length || 0} 門課`} />
@@ -118,6 +116,7 @@ export function TimetableView({
               ))}
             </div>
           </section>
+          <CalendarStatus snapshot={data} />
         </>
       ) : syncing ? (
         <div className="timetable-loading" role="status">
@@ -126,9 +125,7 @@ export function TimetableView({
         </div>
       ) : (
         <EmptyState title="尚未保存此學期課表">
-          {snapshot.source === 'demo'
-            ? '模擬資料未包含此學期課表。'
-            : '點右上「更新資料」，一併同步課表、成績與校曆。'}
+          {snapshot.source === 'demo' ? '模擬資料未包含此學期課表。' : '到設定選擇「更新資料」。'}
         </EmptyState>
       )}
     </div>

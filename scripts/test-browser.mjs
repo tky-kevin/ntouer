@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import * as ui from './browser-ui.mjs';
 import { spawn } from 'node:child_process';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -78,7 +79,7 @@ try {
     let timer;
     try {
       const source = await readFile(`scripts/${file}`, 'utf8');
-      const verify = new Function(`${source}\nreturn verify;`)();
+      const verify = new Function('ui', `${source}\nreturn verify;`)(ui);
       const result = await Promise.race([
         verify(page),
         new Promise((_, reject) => {

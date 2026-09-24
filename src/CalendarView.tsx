@@ -1,3 +1,4 @@
+import { SegmentedControl, FilterChip } from './design-system/SelectionControls';
 import type { CSSProperties } from 'react';
 import { CalendarStatus } from './CalendarStatus';
 import type { Workspace } from './platform/workspace-model';
@@ -91,7 +92,6 @@ export function CalendarView({
   );
   return (
     <section ref={motion} className="calendar-feature">
-      <CalendarStatus snapshot={snapshot} />
       <div className="calendar-content-heading">
         <h2>
           {mode === '週'
@@ -113,18 +113,12 @@ export function CalendarView({
         </div>
       </div>
       <div className="calendar-controls">
-        <div className="segmented" aria-label="行事曆檢視">
-          {(['時間表', '週', '月'] as const).map((value) => (
-            <button
-              key={value}
-              aria-pressed={mode === value}
-              className={mode === value ? 'selected' : ''}
-              onClick={() => setMode(value)}
-            >
-              {value}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          label="行事曆檢視"
+          value={mode}
+          options={(['時間表', '週', '月'] as const).map((value) => ({ value, label: value }))}
+          onChange={setMode}
+        />
         <div className="date-controls">
           <button
             className="icon-button"
@@ -150,23 +144,17 @@ export function CalendarView({
         <fieldset className="calendar-categories">
           <legend>日曆分類</legend>
           {categories.map((category) => (
-            <label
+            <FilterChip
               key={category.id}
-              style={{ '--calendar-color': category.color || 'var(--accent)' } as CSSProperties}
-            >
-              <input
-                type="checkbox"
-                checked={!hidden.includes(category.id)}
-                onChange={(event) =>
-                  setHidden(
-                    event.target.checked
-                      ? hidden.filter((id) => id !== category.id)
-                      : [...hidden, category.id],
-                  )
-                }
-              />
-              {category.name}
-            </label>
+              label={category.name}
+              color={category.color}
+              checked={!hidden.includes(category.id)}
+              onChange={(checked) =>
+                setHidden(
+                  checked ? hidden.filter((id) => id !== category.id) : [...hidden, category.id],
+                )
+              }
+            />
           ))}
           <button className="text-button" onClick={onManageCalendars}>
             管理分類
@@ -248,6 +236,7 @@ export function CalendarView({
           {daily.length ? daily.map(eventButton) : <EmptyState title="這天沒有符合分類的行程" />}
         </section>
       )}
+      <CalendarStatus snapshot={snapshot} />
     </section>
   );
 }

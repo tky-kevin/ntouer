@@ -1,5 +1,7 @@
+import { ActionToast, Skeleton } from './design-system/Feedback';
+import { restoreEvent, type DeletedEvent } from './lib/event-undo';
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Check, RefreshCw, Settings2 } from 'lucide-react';
+import { RefreshCw, Settings2 } from 'lucide-react';
 import type { AcademicSnapshot, CampusEvent, SyncSection } from '../packages/contracts';
 import { EventEditor } from './EventEditor';
 import { CalendarManager } from './CalendarManager';
@@ -24,7 +26,7 @@ import { usePageState, usePageScroll, validDate, useRelativeDate } from './lib/p
 import { useCurrentDate } from './lib/use-current-date';
 import { sectionForView } from './lib/sync';
 import type { AgendaItem } from './lib/model';
-import { ErrorNotice } from './design-system/Errors';
+import { ErrorNotice, useErrorDialog } from './design-system/Errors';
 import type { Operation } from './design-system/AsyncStatus';
 import { AuthRequired, Modal, ModalPresence } from './design-system/components';
 import { Navigation, navigation } from './design-system/Navigation';
@@ -85,7 +87,7 @@ export function App({
   useTheme(theme, custom);
   function saveCustom(palette: CustomPalette) {
     persistCustom(palette);
-    setNotice('已套用自訂配色');
+    showNotice('已套用自訂配色');
   }
   const [view, setView] = usePageState<View>('view', 'home', (v) =>
     ['home', 'grades', 'timetable', 'calendar', 'system'].includes(String(v)),
@@ -106,14 +108,34 @@ export function App({
   const [detail, setDetail] = useState<AgendaItem | null>(null);
   const [editingEvent, setEditingEvent] = useState<CampusEvent | undefined>();
   const [notice, setNotice] = useState('');
+  const [deletedEvent, setDeletedEvent] = useState<DeletedEvent | null>(null);
+  function showNotice(message: string) {
+    setDeletedEvent(null);
+    setNotice(message);
+  }
+  const [undoBusy, setUndoBusy] = useState(false);
+  const report = useErrorDialog();
+  async function undoDelete() {
+    if (!deletedEvent || undoBusy) return;
+    setUndoBusy(true);
+    try {
+      await onWorkspaceChange(restoreEvent(workspace, deletedEvent));
+      setDeletedEvent(null);
+      showNotice('活動已復原');
+    } catch (error) {
+      report(error);
+    } finally {
+      setUndoBusy(false);
+    }
+  }
   const upcoming = events
     .filter((e) => e.date >= today)
     .sort((a, b) => a.date.localeCompare(b.date));
   useEffect(() => {
-    if (!notice) return;
+    if (!notice || deletedEvent) return;
     const id = window.setTimeout(() => setNotice(''), 2600);
     return () => clearTimeout(id);
-  }, [notice]);
+  }, [notice, deletedEvent]);
   const captureScroll = usePageScroll(view, !initializing);
   useEffect(() => onViewChange(view), [view, onViewChange]);
   function go(next: View) {
@@ -144,45 +166,6 @@ export function App({
         跳至內容
       </a>
       <div className="app-shell">
-        <header className="app-header">
-          <div className="title-group">
-            {view === 'system' && (
-              <button className="icon-button" onClick={() => go('home')} aria-label="回首頁">
-                <ArrowLeft size={22} />
-              </button>
-            )}
-            <span className="app-wordmark" aria-label="海大人 NTOUer">
-              NTOUer
-            </span>
-            {import.meta.env.MODE === 'staging' && <SlantBadge>測試版</SlantBadge>}
-            {demo && <SlantBadge>模擬資料</SlantBadge>}
-          </div>
-          <div className="header-actions">
-            {!demo && (
-              <button
-                className="icon-button"
-                aria-label="更新資料"
-                title={authenticated ? '更新資料' : '更新公開校曆；已儲存帳密時自動登入同步'}
-                disabled={syncing}
-                onClick={onRefresh}
-              >
-                <RefreshCw className={syncing ? 'loading-spinner' : ''} size={21} />
-                {syncing && operation === 'snapshot' && (
-                  <span className="sync-percent" aria-label={`同步完成 ${syncProgress}%`}>
-                    {syncProgress}%
-                  </span>
-                )}
-              </button>
-            )}
-            <button
-              className="icon-button"
-              aria-label="開啟設定"
-              onClick={() => setDialog('settings')}
-            >
-              <Settings2 size={22} strokeWidth={1.5} />
-            </button>
-          </div>
-        </header>
         <main
           id="main"
           key={view}
@@ -193,6 +176,12 @@ export function App({
           <h1 id="page-title" className={view === 'system' ? 'system-title' : 'sr-only'}>
             {pageTitle}
           </h1>
+          {(demo || import.meta.env.MODE === 'staging') && (
+            <div className="environment-labels">
+              {import.meta.env.MODE === 'staging' && <SlantBadge>測試版</SlantBadge>}
+              {demo && <SlantBadge>模擬資料</SlantBadge>}
+            </div>
+          )}
           <ErrorNotice message={syncError} />
           {!initializing && view !== 'system' && (
             <SemesterNotice
@@ -210,7 +199,7 @@ export function App({
                   ? !snapshot.calendar
                   : !snapshot.timetable))) && (
             <div className="primary-loading" role="status">
-              <RefreshCw className="loading-spinner" size={36} />
+              <Skeleton />
               <p>
                 {initializing
                   ? '讀取本機資料…'
@@ -281,21 +270,51 @@ export function App({
               custom={custom}
               onTheme={setTheme}
               onCustom={saveCustom}
-              onNotice={setNotice}
+              onNotice={showNotice}
               onSelect={setDetail}
             />
           )}
         </main>
-        <Navigation value={view} onChange={go} />
+        <Navigation
+          value={view}
+          onChange={go}
+          action={
+            <button
+              className="nav-settings"
+              aria-label="開啟設定"
+              aria-busy={syncing}
+              onClick={() => setDialog('settings')}
+            >
+              {syncing ? (
+                <RefreshCw className="loading-spinner" size={20} />
+              ) : (
+                <Settings2 size={21} />
+              )}
+              {syncing && operation === 'snapshot' && (
+                <span className="sync-percent" aria-label={`同步完成 ${syncProgress}%`}>
+                  {syncProgress}%
+                </span>
+              )}
+            </button>
+          }
+        />
       </div>
-      <div className={`toast ${notice ? 'visible' : ''}`} role="status">
-        {notice && (
-          <>
-            <Check size={16} />
-            {notice}
-          </>
-        )}
-      </div>
+      <ActionToast
+        message={notice}
+        onDismiss={() => {
+          showNotice('');
+          setDeletedEvent(null);
+        }}
+        action={
+          deletedEvent
+            ? {
+                label: undoBusy ? '復原中…' : '復原',
+                onClick: () => void undoDelete(),
+                disabled: undoBusy || syncing,
+              }
+            : undefined
+        }
+      />
       <SettingsDialog
         open={dialog === 'settings'}
         onClose={() => setDialog(null)}
@@ -307,10 +326,13 @@ export function App({
         today={today}
         onDate={changeDemoDate}
         authenticated={authenticated}
-        calendarAvailable={snapshot.calendar?.status === 'available'}
         storageFailed={storageFailed}
         syncing={syncing}
         operation={operation}
+        onRefresh={() => {
+          setDialog(null);
+          onRefresh();
+        }}
         onLogout={onLogout}
         onDeleteLocal={onDeleteLocal}
         onLogin={() => {
@@ -328,7 +350,7 @@ export function App({
               onSave={(value) => {
                 saveShortcuts(value);
                 setDialog(null);
-                setNotice('常用功能已更新');
+                showNotice('常用功能已更新');
               }}
             />
           </Modal>
@@ -345,7 +367,7 @@ export function App({
               onSave={(value) => {
                 saveCountdowns(value);
                 setDialog(null);
-                setNotice('倒數已更新');
+                showNotice('倒數已更新');
               }}
             />
           </Modal>
@@ -357,6 +379,10 @@ export function App({
             <EventEditor
               key={editingEvent?.id || 'new'}
               event={editingEvent}
+              onRemoved={(event) => {
+                setDeletedEvent(event);
+                setNotice('活動已刪除');
+              }}
               date={selectedDate}
               workspace={workspace}
               onChange={onWorkspaceChange}

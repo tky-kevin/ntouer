@@ -1,3 +1,4 @@
+import { StatusNotice } from './design-system/Feedback';
 import { useEffect } from 'react';
 import type { AcademicSnapshot } from '../packages/contracts';
 import { EmptyState, AuthRequired, SectionHeading } from './design-system/components';
@@ -99,15 +100,11 @@ export function GradesView({
           </table>
         </div>
       </section>
-      <p className="footnote">
-        {demo
-          ? '示範成績 · 平均以本表學分加權計算，非正式成績單。'
-          : snapshot.gradesStatus === 'no_records_returned'
-            ? '本次查詢未回傳成績；以下保留上次保存的資料，請至原系統確認。'
-            : snapshot.gradesStatus === 'unavailable'
-              ? '本次無法取得成績；以下保留上次保存的資料，請至原系統確認。'
-              : '暫存成績可能調整，不計入平均；平均僅計入已公布的數值成績。'}
-      </p>
+      {(snapshot.gradesStatus === 'no_records_returned' ||
+        snapshot.gradesStatus === 'unavailable') && (
+        <StatusNotice>本次未取得成績，顯示上次保存的資料。</StatusNotice>
+      )}
+      <p className="footnote">{demo ? '示範成績 · ' : ''}GPA 與平均為試算結果。</p>
       <GradeAnalysis terms={gradeTerms} term={term} onTerm={setTerm} />
     </>
   ) : (

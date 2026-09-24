@@ -17,6 +17,7 @@ html[data-input-method='pointer'] :is(button, a, input, select, textarea, summar
 /* One moving selection surface connects the four destinations. */
 .bottom-nav {
   --nav-index: 0;
+  --nav-action-width: 0px;
   --nav-inset: 24px;
   isolation: isolate;
 }
@@ -37,7 +38,7 @@ html[data-input-method='pointer'] :is(button, a, input, select, textarea, summar
   top: 10px;
   bottom: calc(10px + env(safe-area-inset-bottom));
   left: var(--nav-inset);
-  width: calc((100% - var(--nav-inset) * 2) / 4);
+  width: calc((100% - var(--nav-inset) * 2 - var(--nav-action-width)) / 4);
   background: var(--accent);
   clip-path: var(--shape-slant);
   transform: translateX(calc(var(--nav-index) * 100%));

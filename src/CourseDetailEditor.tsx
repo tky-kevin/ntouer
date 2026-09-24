@@ -1,3 +1,4 @@
+import { FormField } from './design-system/FormField';
 import { SignalProgress } from './design-system/Surfaces';
 import { CourseColor } from './design-system/CourseColor';
 import { useState } from 'react';
@@ -55,10 +56,9 @@ export function CourseDetailEditor({
       }}
     >
       <fieldset className="editor-fields" disabled={busy}>
-        <label className="field">
-          課程備註
+        <FormField label="課程備註">
           <textarea name="note" defaultValue={edit.note} maxLength={2000} />
-        </label>
+        </FormField>
         <CourseColor name="color" value={color} onChange={setColor} />
         <div className="local-actions">
           <button className="button button-primary">儲存課程</button>

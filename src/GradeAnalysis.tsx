@@ -1,3 +1,5 @@
+import { SegmentedControl } from './design-system/SelectionControls';
+import { Disclosure } from './design-system/Disclosure';
 import { usePageState } from './lib/page-state';
 import type { Grade } from '../packages/contracts';
 import { analyzeGrades, GPA_SOURCE, gradeTrend } from './lib/grades';
@@ -28,17 +30,17 @@ export function GradeAnalysis({
       <SectionHeading
         title="學習軌跡"
         action={
-          <select
-            aria-label="圖表指標"
+          <SegmentedControl
+            label="圖表指標"
             value={metric}
-            onChange={(e) => setMetric(e.target.value as typeof metric)}
-          >
-            <option value="average">加權平均</option>
-            <option value="gpa">GPA</option>
-          </select>
+            options={[
+              { value: 'average', label: '平均' },
+              { value: 'gpa', label: 'GPA' },
+            ]}
+            onChange={setMetric}
+          />
         }
       />
-      <p className="secondary">每一份努力，都有累積。</p>
       {trend.some((t) => t[metric] !== null) ? (
         <svg
           key={metric}
@@ -120,12 +122,12 @@ export function GradeAnalysis({
           </div>
         ))}
       </div>
-      <details
+      <Disclosure
+        title="計算方式與資料範圍"
         className="grade-method"
         open={methodOpen}
         onToggle={(e) => setMethodOpen(e.currentTarget.open)}
       >
-        <summary>計算方式與資料範圍</summary>
         <p>
           採海大 4.0 制，80 分起為 4、70 分起為 3、60 分起為 2、50 分起為 1，其餘為
           0，逐科以學分加權。已公布的不及格數值成績仍計入。
@@ -137,7 +139,7 @@ export function GradeAnalysis({
         <a href={GPA_SOURCE} target="_blank" rel="noreferrer">
           海大教務處 GPA 說明
         </a>
-      </details>
+      </Disclosure>
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { Skeleton } from './Feedback';
 import {
   cloneElement,
   useLayoutEffect,
@@ -43,9 +44,7 @@ export function AuthRequired({ onLogin }: { onLogin: () => void }) {
   return (
     <div className="auth-required">
       <div className="auth-preview" aria-hidden="true">
-        <span />
-        <span />
-        <span />
+        <Skeleton />
       </div>
       <Panel className="auth-action" emphasis="raised">
         <p>登入後取得你的教務資料</p>
