@@ -1,3 +1,4 @@
+import { SignalProgress } from './design-system/Surfaces';
 import { useState, type FormEvent } from 'react';
 import type { CampusEvent } from '../packages/contracts';
 import type { Workspace } from './platform/workspace-model';
@@ -158,7 +159,7 @@ export function EventEditor({
           )}
         </div>
       </fieldset>
-      {busy && <progress aria-label="正在保存活動" />}
+      {busy && <SignalProgress label="正在保存活動" />}
     </form>
   );
 }

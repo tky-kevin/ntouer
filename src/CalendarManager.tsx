@@ -1,3 +1,4 @@
+import { SignalProgress } from './design-system/Surfaces';
 import { CourseColor } from './design-system/CourseColor';
 import { useState } from 'react';
 import { calendars, defaultCalendars } from './lib/calendar-categories';
@@ -102,7 +103,7 @@ export function CalendarManager({
         </button>
         <button className="button button-primary full-width">儲存分類</button>
       </fieldset>
-      {busy && <progress aria-label="正在保存分類" />}
+      {busy && <SignalProgress label="正在保存分類" />}
     </form>
   );
 }

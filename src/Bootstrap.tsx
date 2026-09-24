@@ -1,3 +1,4 @@
+import { SignalProgress } from './design-system/Surfaces';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createApiClient, ApiClientError } from '../packages/api-client';
 import type { AcademicSnapshot, SyncSection } from '../packages/contracts';
@@ -380,7 +381,7 @@ function WorkspaceApp() {
       {!ready && (
         <div className="primary-loading" role="status">
           <p>讀取本機資料…</p>
-          <progress aria-label="讀取本機資料" />
+          <SignalProgress label="讀取本機資料" />
         </div>
       )}
       {ready && (

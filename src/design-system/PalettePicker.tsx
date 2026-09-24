@@ -1,5 +1,6 @@
 import { useId, useState, type CSSProperties } from 'react';
 import { Check } from 'lucide-react';
+import { Panel } from './Surfaces';
 import { customTokens, isHex, themes, type Theme, type CustomPalette } from './palette';
 
 export function PalettePicker({
@@ -99,7 +100,7 @@ export function PalettePicker({
               請輸入完整色碼，例如 #80D8F7。
             </p>
           )}
-          <div className="palette-preview" style={previewStyle} aria-label="自訂配色預覽">
+          <Panel className="palette-preview" style={previewStyle} aria-label="自訂配色預覽">
             <span className="secondary">即時預覽</span>
             <div>
               <strong>56</strong>
@@ -111,7 +112,7 @@ export function PalettePicker({
               </span>
               <span className="preview-action">主要操作</span>
             </div>
-          </div>
+          </Panel>
           <p className="secondary">
             保留你選擇的強調色。文字與底色自動配對；彩色文字對比不足時，使用正文色。
           </p>

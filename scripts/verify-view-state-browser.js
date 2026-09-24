@@ -148,7 +148,7 @@ async function verify(page) {
   await page.getByRole('button', { name: '開啟設定' }).click();
   await page.getByRole('button', { name: '刪除本機資料', exact: true }).click();
   await page.getByRole('button', { name: '確認刪除本機資料', exact: true }).click();
-  await page.getByRole('heading', { name: '海大人', exact: true }).waitFor();
+  await page.getByRole('heading', { name: '首頁', exact: true }).waitFor();
   await page.waitForTimeout(200);
   const restored = await page.evaluate(() => ({
     view: sessionStorage.getItem('ntouer.views.v1:local:view'),

@@ -1,3 +1,4 @@
+import { SignalProgress } from './design-system/Surfaces';
 import { useErrorDialog } from './design-system/Errors';
 import { useRef, useState } from 'react';
 import { backupJSON, parseBackup, type Workspace } from './platform/workspace-model';
@@ -137,7 +138,7 @@ export function LocalDataTools({
       >
         移除已儲存的帳密
       </button>
-      {busy && <progress aria-label="處理本機資料" />}
+      {busy && <SignalProgress label="處理本機資料" />}
       {message && <p role="status">{message}</p>}
     </>
   );

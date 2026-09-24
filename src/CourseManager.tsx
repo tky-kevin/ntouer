@@ -1,3 +1,4 @@
+import { SignalProgress } from './design-system/Surfaces';
 import { CourseColor } from './design-system/CourseColor';
 import { useErrorDialog } from './design-system/Errors';
 import { useState, type FormEvent } from 'react';
@@ -140,7 +141,7 @@ export function CourseManager({
           新增課程
         </button>
       </form>
-      {busy && <progress aria-label="正在保存課表" />}
+      {busy && <SignalProgress label="正在保存課表" />}
     </>
   );
 }

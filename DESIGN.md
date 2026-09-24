@@ -1,6 +1,6 @@
 ---
 name: 海大人 NTOUer
-description: 近黑編排、清楚的校園資訊與醒目的時間數字
+description: 近黑編排、斜切選取、純色硬影與醒目的時間數字
 colors:
   canvas: "#101820"
   surface: "#19242e"
@@ -103,7 +103,8 @@ components:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.muted}"
   navigation-selected:
-    textColor: "{colors.accent}"
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.on-accent}"
   agenda:
     backgroundColor: "transparent"
     textColor: "{colors.text}"
@@ -114,7 +115,16 @@ components:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
     rounded: "{rounded.dialog}"
+    padding: "0"
+  dialog-content:
     padding: "24px"
+  dialog-heading:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.on-accent}"
+  panel:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    padding: "20px"
 ---
 
 # Design System: 海大人 NTOUer
@@ -125,7 +135,7 @@ components:
 
 以近黑底、醒目的數字與細分隔線，建立偏技術編排的校園資訊介面。延續已確認的 Futuremode 式編排方向：中文字體保持清楚一致，大型數字承擔資訊強調，功能文字使用實心字。
 
-色彩由使用者選擇：提供四組現成調色盤與一組可保存的自訂調色盤，海港冰藍為預設。元件以平面、俐落、可掃讀為主，讓學生快速讀取課程、時間與操作。
+色彩由使用者選擇：提供七組現成調色盤與一組可保存的自訂調色盤，海港冰藍為預設。元件以平面、俐落、可掃讀為主；平行四邊形標示選取，斜紋呈現進度，重點卡片與彈窗以純色硬影區分層級。
 
 **Key Characteristics:**
 
@@ -167,13 +177,13 @@ components:
 
 底部四項導覽貼齊視窗底端，預留 64px 導覽高度及裝置安全區；內容底部留白避免遮住最後一列。四個等寬粗體文字標籤，不重複放圖示；目前分頁使用主題色平行四邊形與反白文字；懸浮同尺寸同斜角，點擊區域維持完整矩形與鍵盤焦點。
 
-頂部標題列以 sticky 常駐上方，含標題與設定入口；使用不透明畫布色與底部細線，不加模糊。桌面高度 77px、手機 69px，內容上方留 16px；根捲動容器以 scroll-padding-top 預留標題列空間，避免鍵盤定位被遮住。
+頂部改為 sticky 工具列，桌面與手機均為 56px，另計裝置頂部安全區。保留小型 NTOUer 字標、更新、設定與測試／模擬資料標示，四個主要頁面不再重複顯示底部分頁的頁名。主要內容保留視覺隱藏的 h1 與可定位的 main；設計系統頁仍有可見標題及回首頁按鈕。內容上方留 16px，scroll-padding-top 包含工具列與安全區，避免鍵盤定位被遮住。
 
 頁面、彈窗與課表容器隱藏捲軸外觀，但保留原生捲動；不得以 overflow: hidden 取代隱藏捲軸。滑鼠滾輪、觸控、鍵盤與焦點帶入仍可操作。
 
 ## Elevation & Depth
 
-介面以平面與色階區分深度，現有元件沒有投影。細邊框界定區塊；原生對話框以半透明黑色遮罩隔開背景，提示訊息使用反相文字／底色。不要為一般資訊列增加浮起效果。
+深度採向右下偏移、零模糊的純色硬影。一般資訊列保持平面；一般 Panel 使用 1px 細框與表面色，raised Panel 使用 2px 正文色邊框與 4px 主題色硬影。彈窗使用 2px 正文色邊框、8px 主題色硬影及半透明黑色遮罩，標題帶使用 accent／on-accent。主操作按鈕以 3px 線條色硬影提供按壓回饋，按下時位移並收起陰影；停用時無陰影。不把每一行課程或成績都包成浮起卡片。
 
 ## Shapes
 
@@ -181,7 +191,35 @@ components:
 
 ## Components
 
-共用 React 元件為 `SectionHeading`、`AgendaList`、`EmptyState`、`Modal`、`ModalPresence`、`PalettePicker` 與 `FilledNavIcon`；按鈕、欄位、導覽、篩選與快捷入口由共用 CSS 組合。sidecar 是純 HTML/CSS 預覽，不是另一套執行元件庫。
+共用 React 元件包含 `SectionHeading`、`AgendaList`、`EmptyState`、`Modal`、`ModalPresence`、`PalettePicker`、`Panel`、`SlantBadge`、`SignalProgress` 與 `Navigation`。按鈕、欄位、篩選與快捷入口由共用 CSS 組合。App 內「設定 → 查看設計系統」直接使用實際元件，為互動展示入口；sidecar 僅是靜態 HTML/CSS 預覽。
+
+### 共用 token 與使用邊界
+
+`src/design-system/tokens.css` 集中配色、字級、間距與形狀／深度 token；`surfaces.css` 擁有卡片、標籤、進度條，`controls.css` 擁有控件狀態，`motion.css` 擁有動態。頁面只組合元件與配置內容，不各自建立陰影或載入紋理。
+
+| Token／元件 | 用途 |
+| --- | --- |
+| `--slant-cut`、`--shape-slant` | 導覽的 12px 斜切選取面；文字與完整矩形點擊區不裁切 |
+| `--signal-*` | 14px 高、110 度斜紋的分段大小、間隔與移動速度；成績 meter 共用外觀，保留量測語意 |
+| `--border-fine`、`--border-strong`、`--edge-strong` | 1px 分隔、2px 結構邊界與跟隨主題的正文色 |
+| `--shadow-control`、`--shadow-panel`、`--shadow-dialog` | 3／4／8px 硬影；`--shadow-step-*` 提供位移尺度 |
+| `--control-height`、`--focus-*` | 至少 44px 點擊區與可讀焦點；彩色標題內使用 on-accent 焦點色 |
+| `--page-gutter`、`--dialog-*`、`--panel-padding` | 頁面響應留白、彈窗尺寸與內容間距；手機預留硬影及安全區 |
+| `Panel` | 預設 quiet；`emphasis="raised"` 僅用於重點分組。容器不隱含點擊行為，操作放入原生按鈕 |
+| `SlantBadge` | 測試、示範等簡短標示，彩色面斜切、文字水平；不單憑顏色表示狀態 |
+| `SignalProgress` | `label` 必填；省略 `value` 表示未知進度，提供 0–100 才呈現完成比例，不估計等待時間 |
+| `Navigation` | 主頁與展示共用選取、滑入、點擊樣式；正式導覽用 aria-current，頁內示例用 aria-pressed |
+
+```tsx
+<Panel emphasis="raised">
+  <h3>需要留意的內容</h3>
+  <p>相關資訊與明確的下一步。</p>
+</Panel>
+<SignalProgress label="正在保存活動" />
+<SignalProgress label="同步完成比例" value={completedPercent} />
+```
+
+元件只擁有呈現與局部互動；不保存工作區、不呼叫 API，也不改變同步、帳密或備份責任。
 
 按鈕狀態集中於 `src/design-system/controls.css`，並在 `ControlStates` 展示。主操作預設為強調色底，滑入改為前景色底／畫布色文字，按下反相；其他按鈕滑入使用表面色，按下使用強調色與對應前景，並位移 1px。鍵盤焦點使用 2px 外框、3px 偏移；選中保留勾選／實心圖標／既有選取語意；停用透明度 .45、無滑入或按下回饋。滑入僅用於可懸停的精準指標，避免觸控後狀態黏住。
 
@@ -193,7 +231,7 @@ components:
 
 行程列：時間、標題／地點、類型與右上箭頭形成一致閱讀順序；細線分列、整列可點選，懸停使用表面色。桌面最小列高為 85px，手機為 76px；長標題可換行，極窄螢幕隱藏類型但保留主要資訊。
 
-空白狀態：項目標題與補充句構成輕量提示，不加裝飾短線或頂部分隔線。對話框使用原生 dialog 管理焦點、Escape 關閉與背景阻擋，關閉後歸還焦點；內容過長時內部捲動。
+空白狀態：項目標題與補充句構成輕量提示，不加裝飾短線或頂部分隔線。對話框使用原生 dialog 管理焦點、Escape 關閉與背景阻擋，關閉後歸還焦點；只有 modal-content 捲動，標題與至少 44px 的關閉按鈕持續可見。管理倒數沿用內部清單捲動及固定表單操作區。
 
 倒數：使用者可勾選多項並指定一個主要倒數，主要項使用窄體大數字及描邊 DAYS；其餘按日期排序，以緊湊雙欄呈現。選擇保存於本機；過期項隱藏，主要項過期時使用其餘第一項。可全部取消，保留明確空白狀態。星點背景保持低對比且不接收操作。
 
@@ -210,11 +248,11 @@ components:
 ### Don't:
 
 - Don't 把裝飾性的描邊字用於操作名稱或內文。
-- Don't 用巨大品牌字取代目前精簡的頁面標題。
+- Don't 用巨大品牌字取代精簡工具列，或在主要分頁上方重複顯示頁名。
 - Don't 把首頁的雙欄編排或單一頁面的構圖限制套用到所有頁面。
 - Don't 讓自訂色彩犧牲文字可讀性；調整色碼時明示結果。
 
-登入使用既有深色視覺與可讀表單；同步、重試、登出及空成績提供明確狀態。真實與示範課表均由七日表格呈現；只有模擬資料顯示資料來源徽章，測試環境在標題旁獨立顯示測試版。
+登入使用所選主題與可讀表單；同步、重試、登出及空成績提供明確狀態。真實與示範課表均由七日表格呈現；只有模擬資料顯示資料來源徽章，測試環境在工具列獨立顯示測試版。
 
 真實資料頁保留既有視覺，移除固定同步資訊區，保留同步失敗與載入回饋；更新圖示按鈕移至頂部設定旁。非數值成績使用一般文字字級，避免與數值成績混淆；修課學分不等同畢業學分認定。
 

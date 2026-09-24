@@ -1,3 +1,4 @@
+import { SignalProgress } from './design-system/Surfaces';
 import { useState } from 'react';
 import { calendars, calendarIdFor } from './lib/calendar-categories';
 import type { AgendaItem } from './lib/model';
@@ -56,7 +57,7 @@ export function CalendarAssignment({
       <button className="button" disabled={busy}>
         儲存活動分類
       </button>
-      {busy && <progress aria-label="正在保存活動分類" />}
+      {busy && <SignalProgress label="正在保存活動分類" />}
     </form>
   );
 }

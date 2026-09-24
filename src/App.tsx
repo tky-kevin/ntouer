@@ -1,14 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  ArrowLeft,
-  BookOpen,
-  CalendarDays,
-  Check,
-  Home,
-  LayoutGrid,
-  RefreshCw,
-  Settings2,
-} from 'lucide-react';
+import { ArrowLeft, Check, RefreshCw, Settings2 } from 'lucide-react';
 import type { AcademicSnapshot, CampusEvent, SyncSection } from '../packages/contracts';
 import { EventEditor } from './EventEditor';
 import { CalendarManager } from './CalendarManager';
@@ -36,14 +27,10 @@ import type { AgendaItem } from './lib/model';
 import { ErrorNotice } from './design-system/Errors';
 import type { Operation } from './design-system/AsyncStatus';
 import { AuthRequired, Modal, ModalPresence } from './design-system/components';
+import { Navigation, navigation } from './design-system/Navigation';
+import { SlantBadge, SignalProgress } from './design-system/Surfaces';
 
 type View = 'home' | 'grades' | 'timetable' | 'calendar' | 'system';
-const navigation = [
-  { id: 'home', label: '首頁', icon: Home },
-  { id: 'grades', label: '成績', icon: BookOpen },
-  { id: 'timetable', label: '課表', icon: LayoutGrid },
-  { id: 'calendar', label: '行事曆', icon: CalendarDays },
-] as const;
 export function App({
   onDeleteLocal,
   onLogin,
@@ -147,7 +134,7 @@ export function App({
   }
   const pageTitle =
     view === 'home'
-      ? '海大人'
+      ? '首頁'
       : view === 'system'
         ? '設計系統'
         : navigation.find((n) => n.id === view)!.label;
@@ -164,9 +151,11 @@ export function App({
                 <ArrowLeft size={22} />
               </button>
             )}
-            <h1>{pageTitle}</h1>
-            {import.meta.env.MODE === 'staging' && <span className="demo-badge">測試版</span>}
-            {demo && <span className="demo-badge">模擬資料</span>}
+            <span className="app-wordmark" aria-label="海大人 NTOUer">
+              NTOUer
+            </span>
+            {import.meta.env.MODE === 'staging' && <SlantBadge>測試版</SlantBadge>}
+            {demo && <SlantBadge>模擬資料</SlantBadge>}
           </div>
           <div className="header-actions">
             {!demo && (
@@ -194,7 +183,16 @@ export function App({
             </button>
           </div>
         </header>
-        <main id="main" key={view} className={`page-content view-${view}`}>
+        <main
+          id="main"
+          key={view}
+          className={`page-content view-${view}`}
+          aria-labelledby="page-title"
+          tabIndex={-1}
+        >
+          <h1 id="page-title" className={view === 'system' ? 'system-title' : 'sr-only'}>
+            {pageTitle}
+          </h1>
           <ErrorNotice message={syncError} />
           {!initializing && view !== 'system' && (
             <SemesterNotice
@@ -218,7 +216,7 @@ export function App({
                   ? '讀取本機資料…'
                   : `正在取得${view === 'grades' ? '成績' : view === 'calendar' ? '校曆' : '課表'}…`}
               </p>
-              <progress aria-label="載入目前頁面資料" />
+              <SignalProgress label="載入目前頁面資料" />
             </div>
           )}
           {view === 'home' && (
@@ -288,18 +286,7 @@ export function App({
             />
           )}
         </main>
-        <nav className="bottom-nav" data-active={view} aria-label="主要分頁">
-          {navigation.map((n) => (
-            <button
-              key={n.id}
-              className={`nav-tab ${view === n.id ? 'active' : ''}`}
-              aria-current={view === n.id ? 'page' : undefined}
-              onClick={() => go(n.id)}
-            >
-              <span>{n.label}</span>
-            </button>
-          ))}
-        </nav>
+        <Navigation value={view} onChange={go} />
       </div>
       <div className={`toast ${notice ? 'visible' : ''}`} role="status">
         {notice && (

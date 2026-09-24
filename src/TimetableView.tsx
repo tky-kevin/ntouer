@@ -1,3 +1,4 @@
+import { SignalProgress } from './design-system/Surfaces';
 import { courseScheduleNote } from './lib/course-schedule';
 import { CalendarStatus } from './CalendarStatus';
 import { usePageState, useRelativeDate, validTerm } from './lib/page-state';
@@ -120,7 +121,7 @@ export function TimetableView({
         </>
       ) : syncing ? (
         <div className="timetable-loading" role="status">
-          <progress aria-label="讀取學期課表" />
+          <SignalProgress label="讀取學期課表" />
           <p>正在背景取得 {term} 課表…</p>
         </div>
       ) : (

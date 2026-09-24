@@ -81,7 +81,7 @@ async function verify(page) {
   });
   await page.clock.setFixedTime(new Date('2026-09-22T23:59:59+08:00'));
   await page.goto('http://127.0.0.1:4173');
-  await page.getByRole('heading', { name: '海大人', exact: true }).waitFor();
+  await page.getByRole('heading', { name: '首頁', exact: true }).waitFor();
   const save = async (value) =>
     page.evaluate(async (value) => {
       const db = await new Promise((resolve) => {
@@ -112,7 +112,7 @@ async function verify(page) {
     await page.setViewportSize({ width, height });
     await save(workspace);
     await page.reload();
-    await page.getByRole('heading', { name: '海大人', exact: true }).waitFor();
+    await page.getByRole('heading', { name: '首頁', exact: true }).waitFor();
     const callCount = calls.length;
     await nav('行事曆');
     await page.locator('.calendar-date-cell.is-today[aria-label^="2026-09-22"]').waitFor();
@@ -223,7 +223,7 @@ async function verify(page) {
       buffer: Buffer.from(JSON.stringify(backup)),
     });
     await page.getByRole('button', { name: '確認取代並重新載入' }).click();
-    await page.getByRole('heading', { name: '海大人', exact: true }).waitFor();
+    await page.getByRole('heading', { name: '首頁', exact: true }).waitFor();
     if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
       throw Error('Layout overflow');
     await page.clock.setFixedTime(new Date('2026-09-22T23:59:59+08:00'));

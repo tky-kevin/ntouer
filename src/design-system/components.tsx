@@ -10,6 +10,7 @@ import {
 import { ArrowUpRight, X } from 'lucide-react';
 import { motionMilliseconds } from './motion-time';
 import { lockScroll } from './scroll-lock';
+import { Panel } from './Surfaces';
 import type { AgendaItem } from '../lib/model';
 export function SectionHeading({
   title,
@@ -46,12 +47,12 @@ export function AuthRequired({ onLogin }: { onLogin: () => void }) {
         <span />
         <span />
       </div>
-      <div className="auth-action">
+      <Panel className="auth-action" emphasis="raised">
         <p>登入後取得你的教務資料</p>
         <button className="button button-primary" onClick={onLogin}>
           登入教務帳號
         </button>
-      </div>
+      </Panel>
     </div>
   );
 }
@@ -207,11 +208,11 @@ export function Modal({
     >
       <div className="modal-heading">
         <h2 id={titleId}>{title}</h2>
-        <button className="icon-button" onClick={onClose} aria-label="關閉">
+        <button className="icon-button modal-close" onClick={onClose} aria-label="關閉">
           <X size={22} />
         </button>
       </div>
-      {children}
+      <div className="modal-content">{children}</div>
     </dialog>
   );
 }

@@ -1,0 +1,159 @@
+/* Theme-aware structural surfaces. Only raised groups and dialogs cast a hard shadow. */
+.panel {
+  min-width: 0;
+  padding: var(--panel-padding);
+  color: var(--text);
+  background: var(--surface);
+  border: var(--border-fine) solid var(--line);
+  border-radius: var(--radius-control);
+}
+.panel-raised {
+  border: var(--border-strong) solid var(--edge-strong);
+  box-shadow: var(--shadow-panel);
+}
+.panel.palette-preview {
+  background: var(--canvas);
+}
+.surface-examples {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: var(--space-6);
+  margin-block: var(--space-5) var(--space-8);
+}
+.surface-example-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.surface-feature {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.surface-feature > p {
+  max-width: 36ch;
+}
+.surface-feature > .button {
+  margin-top: auto;
+}
+.surface-description {
+  margin-top: var(--space-3);
+}
+.surface-levels {
+  margin: var(--space-4) 0 0;
+}
+.surface-levels > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-top: var(--border-fine) solid var(--line);
+  font-size: var(--text-caption);
+}
+.surface-levels dd {
+  margin: 0;
+}
+.geometry-tokens {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin: 0;
+}
+.geometry-tokens dt {
+  font-size: var(--text-caption);
+  color: var(--muted);
+}
+.geometry-tokens dd {
+  display: flex;
+  flex-direction: column;
+  margin: var(--space-2) 0 0;
+}
+.geometry-tokens code {
+  overflow-wrap: anywhere;
+}
+.geometry-tokens strong {
+  font: 700 32px/1.5 var(--font-display);
+}
+@media (max-width: 760px) {
+  .surface-examples {
+    grid-template-columns: 1fr;
+  }
+  .geometry-tokens {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.slant-badge {
+  --slant-cut: 5px;
+  --shape-slant: polygon(var(--slant-cut) 0, 100% 0, calc(100% - var(--slant-cut)) 100%, 0 100%);
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 12px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--on-accent);
+  white-space: nowrap;
+}
+.slant-badge::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--accent);
+  clip-path: var(--shape-slant);
+}
+/* Resolve the fill locally so custom palette previews inherit their own colors. */
+progress,
+meter {
+  --signal-fill: repeating-linear-gradient(
+    var(--signal-angle),
+    var(--accent) 0 var(--signal-segment),
+    var(--surface) var(--signal-segment) var(--signal-pitch)
+  );
+}
+progress,
+.async-status progress,
+.primary-loading progress,
+.grade-distribution meter {
+  appearance: none;
+  display: block;
+  height: var(--signal-height);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--line);
+  overflow: hidden;
+  accent-color: var(--accent);
+}
+progress::-webkit-progress-bar,
+meter::-webkit-meter-bar {
+  background: var(--line);
+  border: 0;
+  border-radius: var(--radius-control);
+  height: var(--signal-height);
+}
+progress::-webkit-progress-value,
+meter::-webkit-meter-optimum-value {
+  background: var(--signal-fill);
+  border-radius: 0;
+}
+progress::-moz-progress-bar,
+meter::-moz-meter-bar {
+  background: var(--signal-fill);
+}
+progress:not([value]) {
+  background: var(--signal-fill);
+  background-size: var(--signal-travel) 100%;
+  animation: signal-scan var(--signal-duration) linear infinite;
+}
+progress:not([value])::-webkit-progress-bar {
+  background: transparent;
+}
+@keyframes signal-scan {
+  to {
+    background-position: var(--signal-travel) 0;
+  }
+}

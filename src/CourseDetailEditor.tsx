@@ -1,3 +1,4 @@
+import { SignalProgress } from './design-system/Surfaces';
 import { CourseColor } from './design-system/CourseColor';
 import { useState } from 'react';
 import type { AgendaItem } from './lib/model';
@@ -79,7 +80,7 @@ export function CourseDetailEditor({
         </div>
         <p className="footnote">僅修改本機課表，不會變更教務選課。</p>
       </fieldset>
-      {busy && <progress aria-label="正在保存課程" />}
+      {busy && <SignalProgress label="正在保存課程" />}
     </form>
   );
 }
