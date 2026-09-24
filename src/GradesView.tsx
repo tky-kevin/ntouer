@@ -107,15 +107,13 @@ export function GradesView({
       <p className="footnote">{demo ? '示範成績 · ' : ''}GPA 與平均為試算結果。</p>
       <GradeAnalysis terms={gradeTerms} term={term} onTerm={setTerm} />
     </>
+  ) : !authenticated ? (
+    <AuthRequired onLogin={onLogin} />
   ) : (
     <EmptyState title="尚未取得成績">
-      {!authenticated ? (
-        <AuthRequired onLogin={onLogin} />
-      ) : snapshot.gradesStatus === 'no_records_returned' ? (
-        '教務系統未回傳成績列，請至原系統確認。'
-      ) : (
-        '同步完成後顯示成績。'
-      )}
+      {snapshot.gradesStatus === 'no_records_returned'
+        ? '教務系統未回傳成績列，請至原系統確認。'
+        : '同步完成後顯示成績。'}
     </EmptyState>
   );
 }

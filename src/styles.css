@@ -1947,38 +1947,16 @@ input[type='checkbox'] {
   border-radius: var(--radius-control);
 }
 .auth-required {
-  position: relative;
-  isolation: isolate;
   min-height: 176px;
-  display: grid;
-  place-items: center;
-  margin: 12px 0 24px;
-  overflow: hidden;
-  border-radius: var(--radius-control);
-}
-.auth-preview {
-  position: absolute;
-  inset: 16px;
-  display: grid;
-  gap: 14px;
-  filter: blur(5px);
-  opacity: 0.45;
-  pointer-events: none;
-}
-.auth-preview span {
-  background: var(--surface);
-  height: 32px;
-}
-.auth-preview span:nth-child(2) {
-  width: 72%;
-}
-.auth-action {
-  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  padding-block: var(--space-6);
   text-align: center;
-  padding: 20px;
 }
-.auth-action p {
-  margin: 0 0 16px;
+.auth-required p {
   color: var(--muted);
 }
 .danger-button {

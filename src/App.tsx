@@ -154,6 +154,14 @@ export function App({
     setDemoDate(day);
     chooseDay(day);
   }
+  const hasTimetableContent = Boolean(
+    demo ||
+    rawSnapshot.timetable ||
+    rawSnapshot.courses.length ||
+    rawSnapshot.enrolledCourses?.length ||
+    workspace.courses.length ||
+    Object.keys(workspace.timetables || {}).length,
+  );
   const pageTitle =
     view === 'home'
       ? '首頁'
@@ -227,9 +235,10 @@ export function App({
             <GradesView snapshot={snapshot} authenticated={authenticated} onLogin={onLogin} />
           )}
 
-          {view === 'timetable' && (
-            <>
-              {!authenticated && !rawSnapshot.timetable && <AuthRequired onLogin={onLogin} />}
+          {view === 'timetable' &&
+            (!authenticated && !hasTimetableContent ? (
+              <AuthRequired onLogin={onLogin} />
+            ) : (
               <TimetableView
                 snapshot={rawSnapshot}
                 workspace={workspace}
@@ -241,8 +250,7 @@ export function App({
                 today={today}
                 syncing={syncing}
               />
-            </>
-          )}
+            ))}
 
           {view === 'calendar' && (
             <>

@@ -243,9 +243,6 @@
 .skeleton-example .skeleton {
   margin-top: var(--space-3);
 }
-.auth-preview .skeleton {
-  opacity: 0.5;
-}
 .toast {
   max-width: calc(100% - 32px);
   white-space: normal;
