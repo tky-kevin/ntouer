@@ -111,7 +111,12 @@ async function verify(page) {
   calls = [];
   await ui.refresh(page);
   await page.waitForFunction(() => document.querySelector('.sync-percent'));
+  await page.getByRole('progressbar', { name: '讀取學期課表', exact: true }).waitFor();
+  if (await page.locator('.timetable').count())
+    throw Error('Missing history renders a blank table while loading');
   await page.getByLabel('課表學期').selectOption('114-1');
+  if (await page.locator('.primary-loading').count())
+    throw Error('Background refresh hides cached history');
   await page.getByRole('navigation').getByRole('button', { name: '成績', exact: true }).click();
   await page.getByRole('navigation').getByRole('button', { name: '課表', exact: true }).click();
   await page.waitForFunction(() => !document.querySelector('.sync-percent'));

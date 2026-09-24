@@ -2041,20 +2041,6 @@ input[type='checkbox'] {
   white-space: nowrap;
 }
 
-.timetable-loading {
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-  padding: 40px 16px;
-  text-align: center;
-}
-.timetable-loading progress {
-  width: min(240px, 100%);
-}
-.timetable-loading p {
-  margin: 0;
-}
-
 .editor-fields {
   border: 0;
   padding: 0;

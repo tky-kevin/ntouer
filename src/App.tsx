@@ -1,4 +1,6 @@
-import { ActionToast, Skeleton } from './design-system/Feedback';
+import { ActionToast } from './design-system/Feedback';
+import { PageLoading } from './design-system/ResourceView';
+import { hasTimetableContent } from './lib/resource-state';
 import { restoreEvent, type DeletedEvent } from './lib/event-undo';
 import { useEffect, useState } from 'react';
 import { RefreshCw, Settings2 } from 'lucide-react';
@@ -24,13 +26,12 @@ import { useTheme } from './design-system/use-theme';
 import type { CustomPalette } from './design-system/palette';
 import { usePageState, usePageScroll, validDate, useRelativeDate } from './lib/page-state';
 import { useCurrentDate } from './lib/use-current-date';
-import { sectionForView } from './lib/sync';
 import type { AgendaItem } from './lib/model';
 import { ErrorNotice, useErrorDialog } from './design-system/Errors';
 import type { Operation } from './design-system/AsyncStatus';
-import { AuthRequired, Modal, ModalPresence } from './design-system/components';
+import { Modal, ModalPresence } from './design-system/components';
 import { Navigation, navigation } from './design-system/Navigation';
-import { SlantBadge, SignalProgress } from './design-system/Surfaces';
+import { SlantBadge } from './design-system/Surfaces';
 
 type View = 'home' | 'grades' | 'timetable' | 'calendar' | 'system';
 export function App({
@@ -39,7 +40,7 @@ export function App({
   onViewChange,
   syncProgress = 0,
   pendingSections = [],
-  initializing = false,
+  pendingTimetableTerms = [],
   snapshot,
   onLogout,
   onRefresh,
@@ -57,7 +58,7 @@ export function App({
   onViewChange: (view: string) => void;
   syncProgress?: number;
   pendingSections?: SyncSection[];
-  initializing?: boolean;
+  pendingTimetableTerms?: string[];
   rawSnapshot: AcademicSnapshot;
   workspace: Workspace;
   onWorkspaceChange: (workspace: Workspace) => Promise<void>;
@@ -136,7 +137,7 @@ export function App({
     const id = window.setTimeout(() => setNotice(''), 2600);
     return () => clearTimeout(id);
   }, [notice, deletedEvent]);
-  const captureScroll = usePageScroll(view, !initializing);
+  const captureScroll = usePageScroll(view, true);
   useEffect(() => onViewChange(view), [view, onViewChange]);
   function go(next: View) {
     if (next !== view) captureScroll();
@@ -148,20 +149,22 @@ export function App({
   function chooseDay(day: string) {
     setSelectedDate(day);
   }
+  function openCourseEditor(snapshot: AcademicSnapshot) {
+    setEditingSnapshot(snapshot);
+    setDialog('courses');
+  }
   function changeDemoDate(day: string) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < '2026-01-01' || day > '2027-12-31') return;
     if (!demo) return;
     setDemoDate(day);
     chooseDay(day);
   }
-  const hasTimetableContent = Boolean(
-    demo ||
-    rawSnapshot.timetable ||
-    rawSnapshot.courses.length ||
-    rawSnapshot.enrolledCourses?.length ||
-    workspace.courses.length ||
-    Object.keys(workspace.timetables || {}).length,
-  );
+  const loadingHome =
+    pendingSections.includes('courses') &&
+    !hasTimetableContent(rawSnapshot, workspace, rawSnapshot.term.id) &&
+    !events.length;
+  const loadingCalendar =
+    pendingSections.includes('calendar') && !snapshot.calendar && !events.length;
   const pageTitle =
     view === 'home'
       ? '首頁'
@@ -191,7 +194,7 @@ export function App({
             </div>
           )}
           <ErrorNotice message={syncError} />
-          {!initializing && view !== 'system' && (
+          {view !== 'system' && (
             <SemesterNotice
               snapshot={rawSnapshot}
               today={today}
@@ -199,77 +202,68 @@ export function App({
               onRefresh={onRefresh}
             />
           )}
-          {(initializing ||
-            (pendingSections.includes(sectionForView(view)) &&
-              (view === 'grades'
-                ? !snapshot.gradesStatus
-                : view === 'calendar'
-                  ? !snapshot.calendar
-                  : !snapshot.timetable))) && (
-            <div className="primary-loading" role="status">
-              <Skeleton />
-              <p>
-                {initializing
-                  ? '讀取本機資料…'
-                  : `正在取得${view === 'grades' ? '成績' : view === 'calendar' ? '校曆' : '課表'}…`}
-              </p>
-              <SignalProgress label="載入目前頁面資料" />
-            </div>
-          )}
-          {view === 'home' && (
-            <HomeView
-              snapshot={snapshot}
-              today={today}
-              preferences={preferences}
-              onCountdowns={() => setDialog('countdown')}
-              onShortcuts={() => setDialog('shortcuts')}
-              onShortcut={(id) => (id === 'settings' ? setDialog('settings') : go(id))}
-              onDay={(date) => {
-                chooseDay(date);
-                go('calendar');
-              }}
-              onSelect={setDetail}
-            />
-          )}
-          {view === 'grades' && (
-            <GradesView snapshot={snapshot} authenticated={authenticated} onLogin={onLogin} />
-          )}
-
-          {view === 'timetable' &&
-            (!authenticated && !hasTimetableContent ? (
-              <AuthRequired onLogin={onLogin} />
+          {view === 'home' &&
+            (loadingHome ? (
+              <PageLoading message="正在取得課表…" />
             ) : (
-              <TimetableView
-                snapshot={rawSnapshot}
-                workspace={workspace}
-                onEdit={(s) => {
-                  setEditingSnapshot(s);
-                  setDialog('courses');
+              <HomeView
+                snapshot={snapshot}
+                today={today}
+                preferences={preferences}
+                onCountdowns={() => setDialog('countdown')}
+                onShortcuts={() => setDialog('shortcuts')}
+                onShortcut={(id) => (id === 'settings' ? setDialog('settings') : go(id))}
+                onDay={(date) => {
+                  chooseDay(date);
+                  go('calendar');
                 }}
                 onSelect={setDetail}
-                today={today}
-                syncing={syncing}
               />
             ))}
-
-          {view === 'calendar' && (
-            <>
-              <CalendarView
-                onAdd={() => {
-                  setEditingEvent(undefined);
-                  setDialog('new-event');
-                }}
-                workspace={workspace}
-                onManageCalendars={() => setDialog('calendars')}
-                snapshot={snapshot}
-                events={events}
-                today={today}
-                date={selectedDate}
-                onDate={chooseDay}
-                onSelect={setDetail}
-              />
-            </>
+          {view === 'grades' && (
+            <GradesView
+              snapshot={snapshot}
+              authenticated={authenticated}
+              onLogin={onLogin}
+              pending={pendingSections.includes('grades')}
+            />
           )}
+
+          {view === 'timetable' && (
+            <TimetableView
+              snapshot={rawSnapshot}
+              workspace={workspace}
+              onEdit={openCourseEditor}
+              onSelect={setDetail}
+              today={today}
+              authenticated={authenticated}
+              onLogin={onLogin}
+              pending={pendingSections.includes('courses')}
+              pendingTerms={pendingTimetableTerms}
+            />
+          )}
+
+          {view === 'calendar' &&
+            (loadingCalendar ? (
+              <PageLoading message="正在取得校曆…" />
+            ) : (
+              <>
+                <CalendarView
+                  onAdd={() => {
+                    setEditingEvent(undefined);
+                    setDialog('new-event');
+                  }}
+                  workspace={workspace}
+                  onManageCalendars={() => setDialog('calendars')}
+                  snapshot={snapshot}
+                  events={events}
+                  today={today}
+                  date={selectedDate}
+                  onDate={chooseDay}
+                  onSelect={setDetail}
+                />
+              </>
+            ))}
           {view === 'system' && (
             <SystemView
               snapshot={snapshot}
@@ -348,6 +342,7 @@ export function App({
           onLogin();
         }}
         onLocalData={() => setDialog('local-data')}
+        onAddCourse={() => openCourseEditor(rawSnapshot)}
         onSystem={() => go('system')}
       />
       <ModalPresence>

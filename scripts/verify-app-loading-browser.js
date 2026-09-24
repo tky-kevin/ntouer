@@ -41,6 +41,25 @@ async function verify(page) {
       await tab.getByRole('navigation').getByRole('button', { name: '課表', exact: true }).click();
       await ui.refresh(tab);
       await tab.getByRole('progressbar', { name: '載入目前頁面資料', exact: true }).waitFor();
+      for (const view of ['成績', '課表']) {
+        await tab.getByRole('navigation').getByRole('button', { name: view, exact: true }).click();
+        await tab.getByRole('progressbar', { name: '載入目前頁面資料', exact: true }).waitFor();
+        if (
+          await tab
+            .locator(
+              'main .empty-state, main .auth-required, main .timetable, main .timetable-controls',
+            )
+            .count()
+        )
+          throw Error('Loading is combined with a competing empty, sign-in or timetable state');
+        await tab.waitForFunction(() =>
+          document
+            .querySelector('main')
+            ?.getAnimations()
+            .every((animation) => animation.playState === 'finished'),
+        );
+        await tab.screenshot({ path: `output/playwright/loading-exclusive-${view}-${width}.png` });
+      }
       if (!!(await ui.refreshEnabled(tab))) throw Error('Duplicate refresh allowed');
       await tab.screenshot({ path: `output/playwright/app-loading-${width}.png` });
       release();

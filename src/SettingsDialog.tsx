@@ -55,6 +55,7 @@ function SettingsPanel({
   onRefresh,
   onRequestDelete,
   onLocalData,
+  onAddCourse,
   onSystem,
 }: {
   theme: Theme;
@@ -73,6 +74,7 @@ function SettingsPanel({
   onRefresh: () => void;
   onRequestDelete: () => void;
   onLocalData: () => void;
+  onAddCourse: () => void;
   onSystem: () => void;
 }) {
   return (
@@ -90,6 +92,9 @@ function SettingsPanel({
       )}
       <button className="button full-width" onClick={onLocalData}>
         本機資料與匯入／匯出
+      </button>
+      <button className="button full-width" onClick={onAddCourse}>
+        新增自訂課程
       </button>
       <Disclosure title="外觀配色">
         <PalettePicker theme={theme} custom={custom} onSelect={onTheme} onSave={onCustom} />

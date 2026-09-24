@@ -8,6 +8,10 @@
 
 ## 近期關閉
 
+**Q-039／P2（2026-09-24）**：前端載入判斷原本分散於 App 與各 View，會同時顯示載入、空白成績／課表，且把本機空快照及全域同步狀態誤用為資料／學期狀態。已以共用互斥狀態呈現、按學期的可用資料判斷及同步待處理學期佇列修正；既有快取在背景更新及離線時保留。回歸：[純狀態測試](../src/lib/resource-state.test.ts)、[同步佇列測試](../src/lib/sync.test.ts)、[載入互斥](../scripts/verify-app-loading-browser.js)、[歷史課表](../scripts/verify-history-sync-browser.js)。
+
+**Q-040／P2（2026-09-24）**：訪客空白課表移除後，首次／清空後無法從 UI 建立本機課程。已在設定補回共用新增入口，不恢復多餘的空白網格；[跨分頁與離線寫入回歸](../scripts/verify-local-concurrency-browser.js) 保留清空後離線新增、舊分頁不得復活資料的驗證。
+
 **Q-038／P3（2026-09-24）**：工具鏈／文件維護者已拆分現行待辦與歷史證據，改為按需讀取與單一證據來源；純文件使用連結檢查，程式每批交付一次完整 check。PR 的整合步驟按範圍分流，main／手動全套及兩個必要 job 保留；瀏覽器重用本批建置，測試自動收錄。驗證連結：[分流與 Git 差異回歸](../scripts/ci-scope.test.mjs)、[文件連結回歸](../scripts/check-docs.test.mjs)、[CI](../.github/workflows/ci.yml)。本機完整 check、Edge 合成瀏覽器回歸及 actionlint 通過；遠端 Actions 實跑尚待推送後確認，未量測 token 或 CI 耗時。
 
 ## 發布證據待補

@@ -133,7 +133,8 @@ async function verify(page) {
       .waitFor();
     if ((await read(page)).count !== 0) throw Error('Deleted records resurrected');
     await page.getByRole('navigation').getByRole('button', { name: '課表', exact: true }).click();
-    await page.getByRole('button', { name: '新增課程', exact: true }).click();
+    await ui.openSettings(page);
+    await page.getByRole('button', { name: '新增自訂課程', exact: true }).click();
     await page.getByLabel('課程名稱').fill('清空後新增');
     await page.getByLabel('開始時間').fill('16:00');
     await page.getByLabel('結束時間').fill('17:00');

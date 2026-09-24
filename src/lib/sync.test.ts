@@ -101,6 +101,41 @@ function syncHarness() {
   return { ports, calls, saved };
 }
 
+test('sync exposes remaining historical terms and clears them when the queue stops', async () => {
+  for (const stop of [false, true]) {
+    const { ports } = syncHarness();
+    let pendingTerms: string[] = [];
+    const observed: string[][] = [];
+    ports.progress = (_percent, _sections, terms) => {
+      pendingTerms = terms;
+      observed.push([...terms]);
+    };
+    const getTimetable = ports.api.getTimetable;
+    ports.api.getTimetable = async (term, signal) => {
+      assert.equal(pendingTerms[0], term);
+      if (stop) throw new ApiClientError('RATE_LIMITED', '稍後再試', 'queue-stop', 429);
+      return getTimetable(term, signal);
+    };
+    await runSync(ports);
+    assert.deepEqual(observed[0], ['114-1', '113-2']);
+    assert.deepEqual(pendingTerms, []);
+    assert.equal(
+      observed.some((terms) => terms.length === 1 && terms[0] === '113-2'),
+      !stop,
+    );
+  }
+});
+
+test('public-only sync never marks private historical timetables as loading', async () => {
+  const { ports } = syncHarness();
+  ports.authenticated = false;
+  ports.progress = (_percent, sections, terms) => {
+    assert.ok(sections.every((section) => section === 'calendar'));
+    assert.deepEqual(terms, []);
+  };
+  await runSync(ports);
+});
+
 test('no records preserves last known grades, records incomplete status and reports it', async () => {
   const { ports } = syncHarness();
   const getPart = ports.api.getPart;
