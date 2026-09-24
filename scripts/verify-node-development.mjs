@@ -153,7 +153,21 @@ try {
   );
   const page = await context.newPage();
   page.setDefaultTimeout(60000);
-  await page.goto(origin);
+  // Synthetic page only: record browser errors without response bodies/cookies.
+  page.on('pageerror', (error) => console.error('Development page error:', error.message));
+  page.on('requestfailed', (request) =>
+    console.error(
+      'Development request failed:',
+      new URL(request.url()).pathname,
+      request.failure()?.errorText,
+    ),
+  );
+  page.on('response', (response) => {
+    if (response.status() >= 400)
+      console.error('Development response:', response.status(), new URL(response.url()).pathname);
+  });
+  const document = await page.goto(origin);
+  assert.equal(document.status(), 200, 'Development gateway must wait for Vite');
   await page.getByRole('button', { name: 'Before 0' }).click();
   await page.evaluate(() => {
     window.devProbe = 'same-document';

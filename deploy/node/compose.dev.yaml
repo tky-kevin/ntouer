@@ -35,6 +35,12 @@ services:
       dockerfile: deploy/node/Dockerfile
       target: vite-dev
     init: true
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:5173/@vite/client').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      start_period: 15s
+      retries: 12
     environment:
       DEV_API_TARGET: http://api:8787
     security_opt: [no-new-privileges:true]
@@ -76,7 +82,7 @@ services:
       - '127.0.0.1:443:443'
     depends_on:
       vite:
-        condition: service_started
+        condition: service_healthy
     develop:
       watch:
         - action: rebuild
