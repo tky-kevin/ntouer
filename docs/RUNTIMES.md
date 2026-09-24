@@ -24,7 +24,7 @@ OCR 使用固定版本 ddddocr、CPU ONNX Runtime 與隨套件安裝的模型；
 
 ## 支援邊界
 
-部署限定單機單 API 程序；不支援多副本／NFS、叢集 scheduler 或代理 header 信任。經單一 Caddy 代理的使用者共用該 socket IP 的 NODE_LOGIN_IP_LIMIT（預設每分鐘 300 次），每帳號仍限每分鐘五次；不能透過傳入 header 繞過。NODE_MAX_IN_FLIGHT（預設 64）限制 HTTP 進行中工作，超限回 503 SERVICE_BUSY／Retry-After，health 仍可查。設定只是准入上限，全校使用仍須依 NODE-CAPACITY.md 在目標機驗收。Secure Cookie 不降級，瀏覽器使用 HTTPS 同源入口。
+部署限定單機單 API 程序；不支援多副本／NFS、叢集 scheduler 或代理 header 信任。經單一 Caddy 代理的使用者共用該 socket IP 的 NODE_LOGIN_IP_LIMIT，每帳號仍限每分鐘五次；不能透過傳入 header 繞過。NODE_MAX_IN_FLIGHT 限制 HTTP 進行中工作，超限回 503 SERVICE_BUSY／Retry-After，health 仍可查。可調參數的預設值與驗收集中於 [NODE-CAPACITY.md](NODE-CAPACITY.md)，實作以 [config.ts](../backend/runtime/node/config.ts) 為準；不在本文件重複維護數字。設定只是准入上限，仍須在目標機驗收。Secure Cookie 不降級，瀏覽器使用 HTTPS 同源入口。
 
 Caddy 只服務建置好的 PWA 及轉送 API，沒有教務邏輯；Node API 不服務工作目錄或資料庫。`/health` 僅代表 API 存活；`/status` 區分監測未設定、失敗與過期。Node 不會將未登入、未抓到的資料改成 demo；production 禁止 DATA_SOURCE=demo，獨立 demo endpoint 保留。
 
