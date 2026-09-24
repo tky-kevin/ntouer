@@ -19,6 +19,12 @@ jobs:
       - run: docker build -f deploy/node/Dockerfile --target api -t ntouer-node-api:local .
       - run: docker build -f deploy/node/Dockerfile --target web -t ntouer-node-web:local .
       - run: node scripts/verify-node-deployment.mjs
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: docker build -f deploy/node/Dockerfile --target api-dev -t ntouer-node-api-dev:local .
+      - run: docker build -f deploy/node/Dockerfile --target vite-dev -t ntouer-node-vite-dev:local .
+      - run: docker build -f deploy/node/Dockerfile --target web-dev -t ntouer-node-web-dev:local .
+      - run: npm run test:node-dev
   check:
     runs-on: ubuntu-24.04
     steps:

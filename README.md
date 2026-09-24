@@ -18,8 +18,11 @@ npm run dev     # 終端二；http://127.0.0.1:5173
 npm run format       # 手寫 TS／TSX／JS／CSS 格式化
 npm run check        # 格式、邊界、migration 基線、測試、型別與建置
 npm run build        # 型別檢查與正式模式資產建置，不部署
-npm run dev:full     # 使用已建置 assets 啟動兩個 Workers
+npm run dev:full     # https://localhost：Node／OCR／SQLite + 前端熱更新、後端自動重啟
+npm run dev:full:stop # 停止完整本機服務，保留資料
 ```
+
+完整熱更新模式需要 Docker Compose 2.32.0 以上及 `deploy/node/.env`；首次設定、PWA 快取切換與還原建置模式見 [本機開發指南](docs/NODE-DEVELOPMENT.md)。原本兩個 Workers 的靜態開發命令改名為 `npm run dev:cloudflare`。
 
 瀏覽器回歸只用合成教務回應與隔離的本機資料，不需帳密或啟動 API：
 

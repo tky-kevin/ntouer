@@ -28,6 +28,27 @@ EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD node -e "fetch('http://127.0.0.1:8787/api/v1/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
 CMD ["node", "backend/runtime/node/main.ts"]
 
+FROM api AS api-dev
+USER root
+RUN chown -R node:node /app/backend /app/packages
+USER node
+
+FROM node:24-bookworm-slim AS vite-dev
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci && chown -R node:node /app
+COPY --chown=node:node src ./src
+COPY --chown=node:node packages ./packages
+COPY --chown=node:node public ./public
+COPY --chown=node:node index.html vite.config.ts tsconfig.json ./
+USER node
+EXPOSE 5173
+CMD ["node", "node_modules/vite/bin/vite.js", "--host", "0.0.0.0", "--port", "5173", "--strictPort"]
+
+FROM caddy:2 AS web-dev
+COPY deploy/node/Caddyfile.dev /etc/caddy/Caddyfile
+COPY deploy/node/dev-sw.js /srv/sw.js
+
 FROM caddy:2 AS web
 COPY --from=build /app/dist /srv
 COPY deploy/node/Caddyfile /etc/caddy/Caddyfile

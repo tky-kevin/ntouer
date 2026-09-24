@@ -4,6 +4,8 @@ Node API + 本機 ddddocr／ONNX + SQLite，由 Caddy 提供 HTTPS 與靜態 PWA
 
 本次實際環境、測試與映像紀錄見 [2026-09-22 驗證紀錄](NODE-VERIFICATION-2026-09-22.md)。
 
+完整本機測試可用 `npm run dev:full` 啟動 HTTPS、前端熱更新及 Node／OCR 自動重啟；設定與模式切換見 [本機開發指南](NODE-DEVELOPMENT.md)。以下仍是建置後的部署／PWA 驗收模式。
+
 ## Docker Compose
 
 需要 Docker Engine／Compose、可解析到主機的網域及開放的 TCP 80／443；UDP 443 為可選 HTTP/3。從 repository 根目錄執行：

@@ -1,0 +1,95 @@
+# Local HTTPS only. Use together with compose.yaml; retain its state and TLS volumes.
+services:
+  api:
+    image: ntouer-node-api-dev:local
+    build:
+      target: api-dev
+    # Compose Watch writes only source directories owned by node.
+    read_only: false
+    environment:
+      API_ORIGIN: https://localhost
+      PUBLIC_WEB_ORIGIN: https://localhost
+      ENABLE_SCHEDULER: 'false'
+      DISCORD_WEBHOOK_URL: ''
+    develop:
+      watch:
+        - action: sync+restart
+          path: ../../backend
+          target: /app/backend
+          initial_sync: true
+          ignore: [runtime/node/ocr/requirements.txt]
+        - action: sync+restart
+          path: ../../packages
+          target: /app/packages
+          initial_sync: true
+        - action: rebuild
+          path: ../../package.json
+        - action: rebuild
+          path: ../../package-lock.json
+        - action: rebuild
+          path: ../../backend/runtime/node/ocr/requirements.txt
+        - action: rebuild
+          path: ./Dockerfile
+  vite:
+    image: ntouer-node-vite-dev:local
+    build:
+      context: ../..
+      dockerfile: deploy/node/Dockerfile
+      target: vite-dev
+    init: true
+    environment:
+      DEV_API_TARGET: http://api:8787
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    develop:
+      watch:
+        - action: sync
+          path: ../../src
+          target: /app/src
+          initial_sync: true
+        - action: sync
+          path: ../../packages
+          target: /app/packages
+          initial_sync: true
+        - action: sync
+          path: ../../public
+          target: /app/public
+          initial_sync: true
+        - action: sync
+          path: ../../index.html
+          target: /app/index.html
+          initial_sync: true
+        - action: sync+restart
+          path: ../../vite.config.ts
+          target: /app/vite.config.ts
+          initial_sync: true
+        - action: sync+restart
+          path: ../../tsconfig.json
+          target: /app/tsconfig.json
+          initial_sync: true
+        - action: rebuild
+          path: ../../package.json
+        - action: rebuild
+          path: ../../package-lock.json
+        - action: rebuild
+          path: ./Dockerfile
+  web:
+    image: ntouer-node-web-dev:local
+    build:
+      target: web-dev
+    environment:
+      SITE_ADDRESS: https://localhost
+    ports: !override
+      - '127.0.0.1:80:80'
+      - '127.0.0.1:443:443'
+    depends_on:
+      vite:
+        condition: service_started
+    develop:
+      watch:
+        - action: rebuild
+          path: ./Caddyfile.dev
+        - action: rebuild
+          path: ./dev-sw.js
+        - action: rebuild
+          path: ./Dockerfile

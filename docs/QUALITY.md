@@ -112,6 +112,8 @@ Wrangler 4.129.0 → 4.136.1、Miniflare → 5.20260921.0-alpha，間接 sharp �
 
 ## 發布證據待補
 
+本機開發補充（2026-09-24）：新增 Node 完整熱更新模式及隔離的 `test:node-dev`。Windows／Docker Compose 5.4.0／Edge 實測 HTTPS React state 保留、CSS 更新、Node 與 OCR Python 存檔後正常重啟、合成 session 保留、本機 OCR 5/5，以及開發 worker 退役後 IndexedDB／偏好保留。`npm run check` 299 項及 18 份既有瀏覽器回歸通過。流程與限制見 [NODE-DEVELOPMENT.md](NODE-DEVELOPMENT.md)；不代替下列發布證據。
+
 這些是候選驗收工作，不等同已發現程式缺陷；缺證據時仍不能宣稱通過。
 
 - **R-001**：發布維護者在 Node 候選前依 [PRODUCT.md](../PRODUCT.md) 記錄各功能、失敗、離線證據；精確 SHA／API 與 Web 映像 digest、必要 CI、目標機 TLS／監測／唯讀 smoke／備份及回復演練依 [RELEASES.md](RELEASES.md) 對齊候選。既有 Cloudflare release:prepare 不能取代 Node 取證；Cloudflare 專屬 Cron、binding 及部署證據暫緩。
