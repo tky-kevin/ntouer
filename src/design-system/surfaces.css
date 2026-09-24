@@ -160,15 +160,17 @@ progress::-moz-progress-bar {
   mask-repeat: round no-repeat;
 }
 progress:not([value])::-webkit-progress-bar {
-  animation: signal-wait var(--signal-duration) ease-in-out infinite alternate;
+  mask-repeat: repeat no-repeat;
+  animation: signal-scan var(--signal-duration) linear infinite;
 }
 progress:not([value])::-moz-progress-bar {
   width: 100%;
-  animation: signal-wait var(--signal-duration) ease-in-out infinite alternate;
+  mask-repeat: repeat no-repeat;
+  animation: signal-scan var(--signal-duration) linear infinite;
 }
-@keyframes signal-wait {
+@keyframes signal-scan {
   to {
-    opacity: 0.45;
+    mask-position: var(--signal-pitch) 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
