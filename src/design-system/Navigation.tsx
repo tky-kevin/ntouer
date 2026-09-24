@@ -13,23 +13,25 @@ export function Navigation({
   onChange,
   inline = false,
   action,
+  actionActive = false,
 }: {
   value: string;
   onChange: (value: Destination) => void;
   inline?: boolean;
   action?: ReactNode;
+  actionActive?: boolean;
 }) {
   return (
     <nav
       className={`bottom-nav ${inline ? 'navigation-example' : ''} ${action ? 'navigation-with-action' : ''}`}
-      data-active={value}
+      data-active={actionActive ? 'action' : value}
       aria-label={inline ? '分頁互動示例' : '主要分頁'}
     >
       {navigation.map(({ id, label }) => (
         <button
           key={id}
           type="button"
-          className={`nav-tab ${value === id ? 'active' : ''}`}
+          className={`nav-tab ${!actionActive && value === id ? 'active' : ''}`}
           aria-current={!inline && value === id ? 'page' : undefined}
           aria-pressed={inline ? value === id : undefined}
           onClick={() => onChange(id)}

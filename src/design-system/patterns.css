@@ -289,11 +289,11 @@
   place-items: center;
 }
 .bottom-nav .nav-settings {
-  min-height: var(--control-height);
-  height: var(--control-height);
-  width: var(--control-height);
+  min-height: var(--nav-height);
+  height: var(--nav-height);
+  width: 100%;
 }
-.nav-settings[aria-busy='true'] {
+.nav-settings[aria-busy='true']:not(.active) {
   color: var(--accent-text);
 }
 .environment-labels {

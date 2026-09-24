@@ -280,10 +280,13 @@ export function App({
         <Navigation
           value={view}
           onChange={go}
+          actionActive={dialog === 'settings'}
           action={
             <button
-              className="nav-settings"
+              className={`nav-tab nav-settings ${dialog === 'settings' ? 'active' : ''}`}
               aria-label="開啟設定"
+              aria-haspopup="dialog"
+              aria-expanded={dialog === 'settings'}
               aria-busy={syncing}
               onClick={() => setDialog('settings')}
             >
