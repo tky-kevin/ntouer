@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="470" viewBox="0 0 1180 470" role="img" aria-labelledby="title desc">
+  <title id="title">NTOUer architecture</title>
+  <desc id="desc">A React PWA talks over HTTPS through Caddy to a TypeScript API on Node. The API reads the NTOU academic system through adapters, solves login captchas with a local Python OCR worker, and keeps sessions and monitor state in SQLite. A Cloudflare Workers adapter remains optional.</desc>
+
+  <rect width="1180" height="470" fill="#0f1720"/>
+  <text x="40" y="40" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#94a7b6">One server, no cloud dependency: the browser keeps your data, the API only reads the school system</text>
+
+  <!-- Client -->
+  <rect x="40" y="78" width="252" height="176" rx="12" fill="#16212b" stroke="#2a3a47"/>
+  <text x="64" y="110" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="16" font-weight="600" fill="#e8eef3">React 19 PWA</text>
+  <text x="64" y="136" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#94a7b6">Vite · TypeScript · installable</text>
+  <text x="64" y="162" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#94a7b6">Today · timetable · grades</text>
+  <text x="64" y="184" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#94a7b6">Calendar · countdowns · edits</text>
+  <rect x="64" y="204" width="150" height="26" rx="13" fill="#1d2f3b"/>
+  <text x="76" y="221" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="11.5" fill="#80d8f7">IndexedDB + SW cache</text>
+
+  <!-- Client -> proxy -->
+  <path d="M292 166 H330" stroke="#4b6272" stroke-width="2"/>
+  <path d="M330 166 l-8 -5 v10 z" fill="#4b6272"/>
+  <text x="294" y="154" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#6f8798">HTTPS</text>
+
+  <!-- Caddy -->
+  <rect x="336" y="118" width="132" height="96" rx="12" fill="#16212b" stroke="#2a3a47"/>
+  <text x="402" y="154" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="14" font-weight="600" fill="#e8eef3">Caddy</text>
+  <text x="402" y="177" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#94a7b6">TLS · static files</text>
+  <text x="402" y="195" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#94a7b6">same-origin proxy</text>
+
+  <!-- proxy -> api -->
+  <path d="M468 166 H506" stroke="#4b6272" stroke-width="2"/>
+  <path d="M506 166 l-8 -5 v10 z" fill="#4b6272"/>
+  <text x="466" y="154" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#6f8798">JSON</text>
+
+  <!-- API -->
+  <rect x="512" y="78" width="268" height="176" rx="12" fill="#16212b" stroke="#2a3a47"/>
+  <text x="536" y="110" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="16" font-weight="600" fill="#e8eef3">TypeScript API</text>
+  <text x="536" y="136" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#94a7b6">Node 24 · one process</text>
+  <text x="536" y="162" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#94a7b6">DTO validation · error mapping</text>
+  <text x="536" y="184" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12.5" fill="#94a7b6">Login, snapshot, monitor routes</text>
+  <rect x="536" y="204" width="196" height="26" rx="13" fill="#1d2f3b"/>
+  <text x="548" y="221" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="11.5" fill="#80d8f7">rate limit · encrypted session</text>
+
+  <!-- API -> AIS -->
+  <path d="M780 118 H832" stroke="#4b6272" stroke-width="2"/>
+  <path d="M832 118 l-8 -5 v10 z" fill="#4b6272"/>
+  <text x="776" y="106" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#6f8798">scrape</text>
+
+  <rect x="838" y="68" width="304" height="100" rx="12" fill="#16212b" stroke="#2a3a47"/>
+  <text x="862" y="98" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="600" fill="#e8eef3">NTOU academic system</text>
+  <text x="862" y="122" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#94a7b6">read-only timetable · grades · calendar</text>
+  <text x="862" y="144" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="11" fill="#6f8798">cheerio · tough-cookie</text>
+
+  <!-- API -> sqlite -->
+  <path d="M780 200 H832" stroke="#4b6272" stroke-width="2"/>
+  <path d="M832 200 l-8 -5 v10 z" fill="#4b6272"/>
+  <text x="786" y="188" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#6f8798">read / write</text>
+
+  <rect x="838" y="184" width="304" height="84" rx="12" fill="#16212b" stroke="#2a3a47"/>
+  <text x="862" y="212" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="600" fill="#e8eef3">SQLite</text>
+  <text x="862" y="236" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#94a7b6">sessions · login limiter · monitor state</text>
+  <text x="862" y="256" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="11" fill="#6f8798">node:sqlite</text>
+
+  <!-- OCR sidecar -->
+  <path d="M646 254 V292" stroke="#4b6272" stroke-width="2"/>
+  <path d="M646 292 l-5 -8 h10 z" fill="#4b6272"/>
+  <text x="658" y="280" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#6f8798">captcha image</text>
+
+  <rect x="512" y="298" width="268" height="88" rx="12" fill="#16212b" stroke="#2a3a47"/>
+  <text x="536" y="328" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="600" fill="#e8eef3">Local OCR worker</text>
+  <text x="536" y="351" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#94a7b6">Python + ddddocr / ONNX</text>
+  <text x="536" y="371" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#94a7b6">no third-party OCR service</text>
+
+  <!-- monitor -->
+  <rect x="40" y="298" width="440" height="88" rx="12" fill="#16212b" stroke="#2a3a47"/>
+  <text x="64" y="328" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="600" fill="#e8eef3">External monitor</text>
+  <text x="64" y="351" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#94a7b6">scheduled checks of the public entry point</text>
+  <text x="64" y="371" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#94a7b6">alerts through a Discord webhook</text>
+
+  <!-- optional workers -->
+  <rect x="838" y="298" width="304" height="88" rx="12" fill="none" stroke="#3b5364" stroke-dasharray="5 5"/>
+  <text x="862" y="326" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="14" font-weight="600" fill="#7f93a3">Cloudflare Workers adapter</text>
+  <text x="862" y="348" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#6f8798">same API behind a Worker gateway</text>
+  <text x="862" y="366" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#6f8798">retained, deployment on hold</text>
+
+  <text x="40" y="440" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11.5" fill="#6f8798">The client never talks to the school system directly; credentials are only sent to your own server, never stored in the browser.</text>
+</svg>
