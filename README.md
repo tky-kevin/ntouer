@@ -1,48 +1,89 @@
 # 海大人 NTOUer
 
-國立臺灣海洋大學校務整合 PWA。第一版提供唯讀教務資料、本機課表／活動與離線檢視；後續原生版沿用 Web UI。範圍及驗收見 [PRODUCT.md](PRODUCT.md)，目前品質待辦見 [QUALITY.md](docs/QUALITY.md)。
+**One place for everything a National Taiwan Ocean University student checks daily** — today's classes, the week's timetable, grades and the campus calendar — as an installable PWA that keeps working offline.
 
-## 本機啟動
+[![CI](https://github.com/tky-kevin/ntouer/actions/workflows/ci.yml/badge.svg)](https://github.com/tky-kevin/ntouer/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/node-24-5FA04E?logo=node.js&logoColor=white)](package.json)
 
-使用 Node.js 24（至少 24.11.0）與 npm lockfile：
+[**Live demo (staging)**](https://staging.ntouer.workers.dev) · [Product scope](PRODUCT.md) · [Architecture](docs/ARCHITECTURE.md)
+
+| Home | Grades | Timetable | Calendar |
+| :--: | :----: | :-------: | :------: |
+| ![Home: countdown and today's schedule](docs/screenshots/home.png) | ![Grades: GPA, weighted average and course scores](docs/screenshots/grades.png) | ![Timetable: week grid with courses](docs/screenshots/timetable.png) | ![Calendar: month view with courses and events](docs/screenshots/calendar.png) |
+
+## What it does
+
+| | |
+| --- | --- |
+| **Today at a glance** | Countdown to the next exam or deadline, today's classes and events, and four editable shortcuts. |
+| **Timetable** | Week grid with real period times, multiple semesters, partial-timetable warnings and announced class cancellations. |
+| **Grades** | Semester GPA on the NTOU 4.0 scale, credit-weighted average, per-course scores, and a trend across terms. |
+| **Calendar** | Month, week and agenda views with shared category filters, all-day and overlapping events laid out side by side. |
+| **Offline-first** | The academic snapshot, personal courses and events live in IndexedDB. After logout you can still read what was saved. |
+| **Explicit sync** | Nothing logs in or syncs on page load. Updates run only when you ask, so a saved account is never used silently. |
+| **Local editing** | Add personal events, rename courses, set colours, hide courses — without touching the school's enrolment data. |
+
+## Architecture
+
+![Architecture: React PWA to Caddy to a TypeScript API, then the NTOU system, SQLite and a local OCR worker](docs/architecture.svg)
+
+A React 19 SPA (Vite, TypeScript) is served by Caddy next to a TypeScript API. The API logs in to the school system server-side, solves the login captcha with a local Python `ddddocr`/ONNX worker, scrapes the pages with `cheerio`, and keeps sessions plus monitor state in SQLite via `node:sqlite`. The browser never talks to the school system directly, and credentials never leave your own server.
+
+Two properties shaped the code:
+
+- **One API, two runtimes.** The same request handler runs on Node (the current deployment) and behind a Cloudflare Worker (adapter retained, deployment on hold), so the adapters, DTOs and tests are shared.
+- **The client owns its data.** Sync writes a full snapshot at once; there is no per-row merge with the server. That keeps offline reads correct and backup/restore a plain JSON file.
+
+## Quick start
+
+Node.js 24 (24.11 or newer) and the npm lockfile:
 
 ```sh
 npm ci
-npm run dev:node # 終端一；Node API，預設不啟用真實登入
-npm run dev     # 終端二；http://127.0.0.1:5173
+npm run dev:node   # terminal 1 — Node API on :8787, real login disabled
+npm run dev        # terminal 2 — http://127.0.0.1:5173
 ```
 
-主部署是 Node、SQLite 與本機 ddddocr／ONNX 的單機自架，不需雲端 OCR。真實登入需另設定 Node 環境及授權帳號；不會自動讀取 .dev.vars。Docker Compose、HTTPS、本機啟動及備份回復見 [Node 部署指南](docs/NODE-DEPLOYMENT.md)，容量與客戶端計畫見 [NODE-CAPACITY](docs/NODE-CAPACITY.md)、[CLIENTS](docs/CLIENTS.md)。Cloudflare adapter 保留但部署驗收暫緩；明確使用 `dev:api` 才會啟用 Workers 開發，Workers AI 會使用遠端額度。
+The staging build starts empty until you log in. Every screen can be exercised without an account: the API also serves a fixed sample snapshot at `/api/v1/demo`, which is what the screenshots and browser tests replay. A real login needs `deploy/node/.env`; see the [deployment guide](docs/NODE-DEPLOYMENT.md). The `.dev.vars` file is never read automatically.
+
+Full stack with Docker (Node API, OCR, SQLite, Caddy with HTTPS, hot reload):
 
 ```sh
-npm run format       # 手寫 TS／TSX／JS／CSS 格式化
-npm run check:docs   # 純文件：本機 Markdown 連結；另人工核對內容
-npm run check        # 程式每批交付：連結、格式、邊界、migration、測試、型別與建置
-npm run build        # 型別檢查與正式模式資產建置，不部署
-npm run dev:full     # https://localhost：Node／OCR／SQLite + 前端熱更新、後端自動重啟
-npm run dev:full:stop # 停止完整本機服務，保留資料
+npm run dev:full       # needs Docker Compose 2.38.2+ and deploy/node/.env
+npm run dev:full:stop
 ```
 
-完整熱更新模式需要 Docker Compose 2.38.2 以上及 `deploy/node/.env`；首次設定、PWA 快取切換與還原建置模式見 [本機開發指南](docs/NODE-DEVELOPMENT.md)。原本兩個 Workers 的靜態開發命令改名為 `npm run dev:cloudflare`。
-
-瀏覽器回歸只用合成教務回應與隔離的本機資料，不需帳密或啟動 API：
+## Checks
 
 ```sh
-npx playwright install chromium  # 首次安裝；Linux CI 加 --with-deps
-npm run test:browser             # 建置、啟停 preview、逐份執行全部情境
-npm run test:browser:built       # 同批 check 已建置且程式未變時，重用 dist
-npm run test:browser -- date-term # 只執行名稱符合的情境
+npm run check          # docs links, formatting, boundaries, migrations, tests, types, build
+npm test               # unit tests (node:test)
+npm run test:browser   # Playwright regression with synthesised academic responses
 ```
 
-執行前釋放 4173 port。runner 使用 lockfile 固定的 Playwright、每份情境建立新 context，結束關閉瀏覽器及 preview；任一失敗回傳非零並保存 `output/playwright/results.json` 與截圖。離線重載情境啟用實際 PWA service worker，其餘封鎖 service worker；外部請求與未提供合成回應的 API 不會送到校方。若無法下載 Chromium，可指定已安裝的瀏覽器，例如 PowerShell `$env:PLAYWRIGHT_CHANNEL='msedge'`，驗證紀錄須註明此差異。CI 依 [變更範圍](docs/DEVELOPMENT.md#ci-分流) 執行同一 runner 並重用 check 的建置，失敗上傳 `output/`。
+Browser tests need no account and never hit the school: they build, start a preview server, and replay fixtures. Failures keep `output/playwright/results.json` and screenshots. CI runs the same checks plus Docker builds of both images.
 
-## 資料與發布
+## Project layout
 
-教務登入與查詢由後端執行，示範資料使用獨立 API。教務快照、自訂課程與活動保存於 IndexedDB，登出／到期後仍可查看本機內容；遠端更新須登入。JSON 備份不含帳密、Cookie 或 token，完整契約見 [LOCAL-DATA.md](docs/LOCAL-DATA.md)。
+```
+src/                  UI, presentation, local platform (IndexedDB, preferences)
+packages/contracts/   shared DTOs and runtime validation
+packages/api-client/  HTTP client and error mapping
+backend/              API routes, academic adapters, monitoring, runtimes
+deploy/node/          Dockerfile, Compose and Caddy configuration
+docs/                 architecture, protocol, local data, operations, releases
+```
 
-Node 部署使用 [Compose 程序](docs/NODE-DEPLOYMENT.md)，沒有預設 `npm run deploy`，避免誤部署到 Cloudflare。舊流程改由明確的 `npm run deploy:cloudflare`（仍只部署測試版）啟動；目前不執行。正式發布須完成品質與候選驗證，再取得使用者對精確 commit 的核准；合併 main 不代表發布許可。環境網址、遷移與回復統一見 [RELEASES.md](docs/RELEASES.md)。
+## 中文說明
 
-## 開發文件
+國立臺灣海洋大學校務整合 PWA。第一版提供唯讀教務資料、本機課表／活動與離線檢視；範圍及驗收見 [PRODUCT.md](PRODUCT.md)，目前品質待辦見 [QUALITY.md](docs/QUALITY.md)。
+
+**資料與隱私**：教務登入與查詢由後端執行，示範資料走獨立 API。快照、自訂課程與活動存在 IndexedDB，登出或到期後仍可查看本機內容；遠端更新須登入。JSON 備份不含帳密、Cookie 或 token，完整契約見 [LOCAL-DATA.md](docs/LOCAL-DATA.md)。
+
+**部署**：主部署為單機 Node + SQLite + 本機 OCR，使用 [Compose 程序](docs/NODE-DEPLOYMENT.md)，沒有預設 `npm run deploy`。Cloudflare adapter 保留但部署驗收暫緩；舊流程改由 `npm run deploy:cloudflare` 明確啟動。正式發布須完成品質與候選驗證，並取得對精確 commit 的核准。
+
+**文件導覽**：
 
 | 需要做的事 | 文件 |
 | --- | --- |
@@ -53,4 +94,6 @@ Node 部署使用 [Compose 程序](docs/NODE-DEPLOYMENT.md)，沒有預設 `npm 
 | 部署、監測、容量及正式發布 | [OPERATIONS.md](docs/OPERATIONS.md)、[MONITORING.md](docs/MONITORING.md)、[CAPACITY.md](docs/CAPACITY.md)、[RELEASES.md](docs/RELEASES.md) |
 | 檢視第一版未解問題與驗收缺口 | [QUALITY.md](docs/QUALITY.md) |
 
-日常按任務閱讀上表對應契約；[已修問題](docs/QUALITY-HISTORY.md) 與日期報告按需追查，不要求通讀或每次新增報告。歷史證據不代表當前版本已通過；文件分工與更新規則見 DEVELOPMENT。
+## License
+
+[MIT](LICENSE). Unofficial student project; not affiliated with or endorsed by National Taiwan Ocean University.
